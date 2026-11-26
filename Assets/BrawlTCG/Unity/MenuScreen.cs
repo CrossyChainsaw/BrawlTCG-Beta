@@ -186,11 +186,17 @@ namespace BrawlTCG.UnityApp
         {
             var items = new (string title, string subtitle, Action action)[]
             {
+#if UNITY_WEBGL // online rooms don't work in the browser yet (the deck exchange stalls over WebSockets): point to the desktop build
+                ("PLAY ONLINE", "Desktop version only", () => _app.Toast("Online play is only in the desktop version. Download it for Windows from the itch.io page.", 6)),
+#else
                 ("PLAY ONLINE", "Host or join a match over the network", () => TogglePanel(Panel.Online)),
+#endif
                 ("VS BOT", "No one around? Battle the computer", () => TogglePanel(Panel.Bot)),
                 ("LOCAL MATCH", "Two players, one screen", () => TogglePanel(Panel.Local)),
                 ("DECK BUILDER", "Build and tune your decks", () => { if (!_busy) _app.ShowDeckBuilder(); }),
+#if !UNITY_WEBGL
                 ("QUIT", "See you next brawl", Quit),
+#endif
             };
             float y = 310;
             for (int i = 0; i < items.Length; i++)
@@ -198,10 +204,13 @@ namespace BrawlTCG.UnityApp
                 var item = NavItem.Create(transform, items[i].title, items[i].subtitle, 92, y, 500, 88, items[i].action, i * 0.07f);
                 _nav.Add(item);
                 y += 100;
+                if (items[i].title == "PLAY ONLINE") _navOnline = item;
+#if UNITY_WEBGL
+                if (items[i].title == "PLAY ONLINE") item.Disabled = true;
+#endif
+                else if (items[i].title == "VS BOT") _navBot = item;
+                else if (items[i].title == "LOCAL MATCH") _navLocal = item;
             }
-            _navOnline = _nav[0];
-            _navBot = _nav[1];
-            _navLocal = _nav[2];
         }
 
         void BuildProfile()
@@ -356,7 +365,7 @@ namespace BrawlTCG.UnityApp
             _localPanel.SetActive(panel == Panel.Local);
             _botPanel.SetActive(panel == Panel.Bot);
             _showcase.gameObject.SetActive(panel == Panel.None);
-            _navOnline.Selected = panel == Panel.Online;
+            if (_navOnline != null) _navOnline.Selected = panel == Panel.Online; // no PLAY ONLINE in the web build
             _navBot.Selected = panel == Panel.Bot;
             _navLocal.Selected = panel == Panel.Local;
             if (panel == Panel.Bot)
@@ -401,7 +410,9 @@ namespace BrawlTCG.UnityApp
             var modes = new[]
             {
                 (OnlineMode.CreateRoom, "CREATE ROOM"), (OnlineMode.JoinRoom, "JOIN ROOM"),
-                (OnlineMode.LanHost, "LAN HOST"), (OnlineMode.LanJoin, "LAN JOIN"),
+#if !UNITY_WEBGL
+                (OnlineMode.LanHost, "LAN HOST"), (OnlineMode.LanJoin, "LAN JOIN"), // browsers can't open TCP sockets
+#endif
             };
             float segW = (694 - 12) / (float)modes.Length;
             for (int i = 0; i < modes.Length; i++)
@@ -453,11 +464,16 @@ namespace BrawlTCG.UnityApp
             _status.verticalOverflow = VerticalWrapMode.Truncate;
             _cancel = Theme.Ghost(t, "CANCEL", 592, 646, 150, 44, CancelConnect, 18).gameObject;
 
+#if UNITY_WEBGL
+            Theme.Label(t, "Rooms work over the internet: create one and send your friend the code.",
+                15, Theme.TextFaint, 50, 718, 694, 44);
+#else
             Theme.Label(t, "Rooms work over the internet without opening ports. LAN modes need port 5000 reachable; " +
                 "on one PC, LAN host in one window and LAN join 127.0.0.1 in the other.",
                 15, Theme.TextFaint, 50, 718, 694, 44);
+#endif
 
-            SetMode((OnlineMode)Mathf.Clamp(PlayerPrefs.GetInt(PrefMode, 0), 0, 3));
+            SetMode((OnlineMode)Mathf.Clamp(PlayerPrefs.GetInt(PrefMode, 0), 0, modes.Length - 1));
             SetBusy(false, "Not connected");
         }
 
@@ -744,9 +760,16 @@ namespace BrawlTCG.UnityApp
 
         void BuildFooter()
         {
-            Theme.Label(transform, $"v{Application.version} BETA  ·  UNITY EDITION", 16, Theme.TextDim, 96, 1018, 600, 22, display: true);
+#if UNITY_WEBGL
+            const string edition = "WEB EDITION";
+#else
+            const string edition = "UNITY EDITION";
+#endif
+            Theme.Label(transform, $"v{Application.version} BETA  ·  {edition}", 16, Theme.TextDim, 96, 1018, 600, 22, display: true);
             Theme.Label(transform, "Fan-made project. Not affiliated with Blue Mammoth Games. Art credits in CREDITS.txt.", 14, Theme.TextFaint, 96, 1042, 900, 20);
+#if !UNITY_WEBGL
             Theme.Ghost(transform, "DECKS FOLDER", 1660, 1016, 220, 44, OpenDecksFolder, 17);
+#endif
         }
 
         // ───────────────────────────── Shared helpers ─────────────────────────────
@@ -1056,6 +1079,9 @@ namespace BrawlTCG.UnityApp
 
         public bool Selected { get; set; }
 
+        /// <summary>Greyed out: no hover slide or arrow. Clicks still run the action (to explain why it's off).</summary>
+        public bool Disabled { get; set; }
+
         public static NavItem Create(Transform parent, string title, string subtitle, float x, float y, float w, float h, Action onClick, float delay)
         {
             var bg = Theme.RoundedPanel(parent, new Color(1, 1, 1, 0), x, y, w, h, 16, "Nav " + title);
@@ -1088,9 +1114,9 @@ namespace BrawlTCG.UnityApp
             float dt = Time.unscaledDeltaTime;
             _intro = Mathf.Min(1, _intro + dt / 0.5f * (Time.unscaledTime > _delay ? 1 : 0));
             float ie = Theme.EaseOut(_intro);
-            _group.alpha = ie;
+            _group.alpha = ie * (Disabled ? 0.4f : 1);
 
-            float goal = _over || Selected ? 1 : 0;
+            float goal = !Disabled && (_over || Selected) ? 1 : 0;
             _t = Mathf.MoveTowards(_t, goal, dt * 7);
             float e = Theme.EaseOut(_t);
 

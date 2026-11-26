@@ -93,6 +93,7 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         static void MigrateFromOldFolder()
         {
+#if !UNITY_WEBGL // the web build never had the old folder
             try
             {
                 if (Directory.Exists(Folder)) return;
@@ -109,6 +110,7 @@ namespace BrawlTCG.UnityApp
             {
                 Debug.LogWarning("Could not copy decks from the old folder: " + e.Message);
             }
+#endif
         }
 
         /// <summary>

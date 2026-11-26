@@ -26,7 +26,11 @@ namespace BrawlTCG.UnityApp
     /// </summary>
     public sealed class RelaySession : NetSession
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        const string ConnectionType = "wss"; // browsers can't use UDP, so the web build talks to Relay over secure WebSockets
+#else
         const string ConnectionType = "dtls";
+#endif
         const string KeyRelay = "relay";
         const float HeartbeatSeconds = 15f;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
@@ -53,7 +57,11 @@ namespace BrawlTCG.UnityApp
             settings.WithRelayParameters(ref relay);
             settings.WithReliableStageParameters(windowSize: 64);
             settings.WithFragmentationStageParameters(payloadCapacity: 16 * 1024);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _driver = NetworkDriver.Create(new WebSocketNetworkInterface(), settings);
+#else
             _driver = NetworkDriver.Create(settings);
+#endif
             _pipe = _driver.CreatePipeline(typeof(FragmentationPipelineStage), typeof(ReliableSequencedPipelineStage));
 
             var go = new GameObject("RelayPump") { hideFlags = HideFlags.HideInHierarchy };

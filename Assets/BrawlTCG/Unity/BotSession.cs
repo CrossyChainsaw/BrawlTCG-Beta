@@ -75,7 +75,13 @@ namespace BrawlTCG.UnityApp
 
             // The bot never sees your hand: in its copy your hand is redealt from the cards it hasn't seen.
             Game snapshot = _game.CloneForSearch(_seeds.Next(), hideHandOf: 1 - BotIndex);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Browsers have no worker threads: think on the main thread (a short pause while it searches).
+            try { _thinking = Task.FromResult(_bot.Decide(snapshot)); }
+            catch (Exception e) { _thinking = Task.FromException<GameCommand>(e); }
+#else
             _thinking = Task.Run(() => _bot.Decide(snapshot));
+#endif
         }
     }
 }

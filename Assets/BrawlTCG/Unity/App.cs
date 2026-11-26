@@ -15,7 +15,7 @@ namespace BrawlTCG.UnityApp
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
         static void ForceFullscreen()
         {
-            if (Application.isEditor) return;
+            if (Application.isEditor || Application.platform == RuntimePlatform.WebGLPlayer) return; // the browser page sizes the game
             var native = Screen.mainWindowDisplayInfo;
             Screen.SetResolution(native.width, native.height, FullScreenMode.FullScreenWindow);
         }
