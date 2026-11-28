@@ -78,7 +78,7 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         public static void PaintNoStrikes(RectTransform face, Card card)
         {
-            int slot = For(card).Count + (card is LegendCard l ? (l.IsBurned ? 1 : 0) + (Game.IsWanted(l) ? 1 : 0) : 0); // after burn and wanted
+            int slot = For(card).Count + (card is LegendCard l ? StatusBadges(l) + (Game.IsWanted(l) ? 1 : 0) : 0); // after burn, bleeding and wanted
             var holder = Badge(face, "NoStrikes", slot, NoStrikesColor);
             Glyph(holder, _sword ??= Glyph(SwordCut), new Color32(238, 232, 240, 255), Size * 0.12f);
             Glyph(holder, _slash ??= Glyph(Slash), NoStrikesColor, 1);
@@ -93,20 +93,35 @@ namespace BrawlTCG.UnityApp
             Glyph(holder, Flame, FireColor, Size * 0.14f);
         }
 
+        public static readonly Color BloodColor = new Color32(220, 30, 50, 255);
+
+        /// <summary>Bleeding (-2 HP each time it attacks): a red drop, in the badge row after the burn badge.</summary>
+        public static void PaintBleeding(RectTransform face, Card card)
+        {
+            int slot = For(card).Count + (card is LegendCard l && l.IsBurned ? 1 : 0);
+            var holder = Badge(face, "Bleeding", slot, BloodColor);
+            Glyph(holder, SolidFlame, BloodColor, Size * 0.16f);
+        }
+
+        /// <summary>Burn and bleeding badges in front of a later badge in the row.</summary>
+        static int StatusBadges(LegendCard l) => (l.IsBurned ? 1 : 0) + (l.IsBleeding ? 1 : 0);
+
         /// <summary>Wanted-poster parchment, for the Wanted badge (#47).</summary>
         public static readonly Color WantedColor = new Color32(232, 196, 140, 255);
 
         /// <summary>Wanted (#47): a wild-west slab-serif W, in the badge row after the burn badge.</summary>
         public static void PaintWanted(RectTransform face, Card card)
         {
-            int slot = For(card).Count + (card is LegendCard l && l.IsBurned ? 1 : 0);
+            int slot = For(card).Count + (card is LegendCard l ? StatusBadges(l) : 0);
             var holder = Badge(face, "Wanted", slot, WantedColor);
             Glyph(holder, WantedW, WantedColor, Size * 0.13f);
         }
 
         // ───────────── Effects on a legend (detail panel): small inline icons ─────────────
 
-        public enum EffectIcon { NoStrikes, Stunned, Burned, AttackUp, AttackDown, HealthUp, HealthDown, Attacked, Wanted, Armor }
+        public enum EffectIcon { NoStrikes, Stunned, Burned, AttackUp, AttackDown, HealthUp, HealthDown, Attacked, Wanted, Armor, Bleeding, Frozen }
+
+        public static readonly Color IceColor = new Color32(150, 215, 255, 255);
 
         /// <summary>Steel blue, for armor.</summary>
         public static readonly Color ArmorColor = new Color32(150, 190, 235, 255);
@@ -146,6 +161,8 @@ namespace BrawlTCG.UnityApp
             {
                 case EffectIcon.Stunned: c = StunnedColor; s = StunnedCard; pad = 0.18f; break;
                 case EffectIcon.Burned: c = FireColor; s = Flame; pad = 0.2f; break;
+                case EffectIcon.Bleeding: c = BloodColor; s = SolidFlame; pad = 0.22f; break;
+                case EffectIcon.Frozen: c = IceColor; s = Snowflake; pad = 0.16f; break;
                 case EffectIcon.AttackUp: c = BuffColor; s = FullSword; pad = 0.18f; break;
                 case EffectIcon.AttackDown: c = DebuffColor; s = FullSword; pad = 0.18f; break;
                 case EffectIcon.HealthUp: c = BuffColor; s = Heart; break;
@@ -322,7 +339,23 @@ namespace BrawlTCG.UnityApp
 
         // ───────────── Glyphs, drawn once into small textures ─────────────
 
-        static Sprite _bolt, _infinity, _cycle, _skull, _sword, _slash, _hammer, _fullSword, _heart, _flame, _solidFlame, _stunned, _wantedW, _shield;
+        static Sprite _bolt, _infinity, _cycle, _skull, _sword, _slash, _hammer, _fullSword, _heart, _flame, _solidFlame, _stunned, _wantedW, _shield, _snowflake;
+
+        /// <summary>Snowflake (frozen): three bars through the middle with small branches near their ends.</summary>
+        static Sprite Snowflake => _snowflake ??= Glyph((x, y) =>
+        {
+            float dx = x - 0.5f, dy = y - 0.5f;
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * Mathf.PI / 3;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                float along = dx * ca + dy * sa, across = -dx * sa + dy * ca;
+                if (Mathf.Abs(along) < 0.42f && Mathf.Abs(across) < 0.045f) return true; // the bar
+                float t = Mathf.Abs(along);
+                if (t > 0.22f && t < 0.36f && Mathf.Abs(Mathf.Abs(across) - (t - 0.22f)) < 0.04f) return true; // a V near each end
+            }
+            return false;
+        });
 
         /// <summary>Shield (armor): flat top with rounded shoulders, sides that curve in to a point at the bottom.</summary>
         static Sprite Shield => _shield ??= Glyph((x, y) =>
@@ -354,7 +387,7 @@ namespace BrawlTCG.UnityApp
         // No domain reload on Play: the glyph sprites from the previous run are destroyed, so make them again.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() =>
-            _bolt = _infinity = _cycle = _skull = _sword = _slash = _hammer = _fullSword = _heart = _flame = _solidFlame = _stunned = _shield = null;
+            _bolt = _infinity = _cycle = _skull = _sword = _slash = _hammer = _fullSword = _heart = _flame = _solidFlame = _stunned = _shield = _snowflake = null;
 
         /// <summary>Whole sword, tip top-right (ATK changes).</summary>
         static Sprite FullSword => _fullSword ??= Glyph((x, y) => { Vector2 p = SwordSpace(x, y); return Sword(p.x, p.y); });

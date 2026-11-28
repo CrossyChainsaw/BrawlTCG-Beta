@@ -16,6 +16,14 @@ namespace BrawlTCG.Core
             $"All non-Fire Legends lose {MustafarDamage} health.",
             (target, card, game, played) => StartTurnDamage(game, MustafarDamage, Element.Fire));
 
+        /// <summary>Mustafar's heat: no legend can be frozen. Game.ApplyStageRules melts every freeze while it is in play.</summary>
+        public static readonly Effect Mustafar_WhileInPlay = new Effect(
+            "Legends can't be frozen",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend) legend.Shatter();
+            });
+
         // #43: grows Magic and Nature legends instead of healing them.
         const int FangwildMaxHealth = 2;
         public static readonly Effect Fangwild = new Effect(
@@ -407,11 +415,11 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect YmirsBreath = new Effect(
-            "Stun all opposing legends",
+            "Freeze all opposing legends",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.InactivePlayer.PlayingField)
-                    legend.Stun();
+                    legend.Freeze();
             });
 
         /// <summary>Tombstone (#46): the targeted opposing legend is eliminated, whatever its HP.</summary>
@@ -469,9 +477,9 @@ namespace BrawlTCG.Core
         /// <summary>Wanted (#47): stays stacked on the legend; see <see cref="Game.WantedAllows"/>.</summary>
         public const int WantedId = 535;
 
-        /// <summary>Beta Cupcake: one of your legends is no longer stunned or burned.</summary>
+        /// <summary>Beta Cupcake: one of your legends is no longer stunned, frozen, burned or bleeding.</summary>
         public static readonly Effect BetaCupcake = new Effect(
-            "Cures a legend of every status effect (stun and burn)",
+            "Cures a legend of every status effect (stun, freeze, burn and bleeding)",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) legend.CureStatuses();
@@ -526,8 +534,11 @@ namespace BrawlTCG.Core
         {
             foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
             {
-                if (!immuneElements.Contains(legend.Element))
+                if (!immuneElements.Contains(legend.Element) && damage > 0)
+                {
                     legend.LoseHealth(damage);
+                    legend.Shatter(); // stage damage breaks the ice too, so a frozen legend isn't stuck taking it forever
+                }
             }
         }
 

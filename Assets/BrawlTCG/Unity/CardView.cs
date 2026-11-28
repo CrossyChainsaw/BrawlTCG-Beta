@@ -243,7 +243,8 @@ namespace BrawlTCG.UnityApp
             if (card is LegendCard legend) PaintLegendFooter(face, legend, accent, detailed);
             else PaintTextBox(face, card, accent);
             TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
-            if (stunned) PaintStunnedOverlay(face);
+            if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
+            else if (stunned) PaintStunnedOverlay(face);
         }
 
         static void PaintArtWindow(RectTransform face, Card card, Color elem, Color accent, bool cover)
@@ -273,6 +274,7 @@ namespace BrawlTCG.UnityApp
 
             // Burned: a flame badge in the badge row, left of the ability badges.
             if (card is LegendCard legend && legend.IsBurned) TriggerIcons.PaintBurned(face, card);
+            if (card is LegendCard bleeding && bleeding.IsBleeding) TriggerIcons.PaintBleeding(face, card);
             if (card is LegendCard wanted && Game.IsWanted(wanted)) TriggerIcons.PaintWanted(face, card); // #47
             if (card is LegendCard armored) TriggerIcons.PaintArmor(face, armored);
         }
@@ -472,6 +474,32 @@ namespace BrawlTCG.UnityApp
             Quiet(UI.Panel(band.transform, Theme.Gold, 0, 0, FW + 80, 3, "Top"));
             Quiet(UI.Panel(band.transform, Theme.Gold, 0, 59, FW + 80, 3, "Bottom"));
             var label = Theme.Label(band.transform, "STUNNED", 36, Theme.Gold, 0, 0, FW + 80, 62, TextAnchor.MiddleCenter, display: true);
+            UI.Stretch(label.rectTransform);
+        }
+
+        static readonly Color Ice = new Color32(150, 215, 255, 255);
+
+        /// <summary>Frozen legends: an icy blue film with frost at the edges and a diagonal FROZEN ribbon.</summary>
+        static void PaintFrozenOverlay(RectTransform face)
+        {
+            var clip = Theme.RoundedPanel(face, Color.white, 0, 0, FW, FH, 22, "FrozenClip");
+            clip.raycastTarget = false;
+            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            Quiet(UI.Panel(clip.transform, new Color(0.45f, 0.75f, 1f, 0.38f), 0, 0, FW, FH, "FrozenFilm"));
+            var frostTop = UI.Panel(clip.transform, new Color(0.9f, 0.97f, 1f, 0.75f), 0, 0, FW, 90, "FrostTop");
+            frostTop.sprite = Theme.Gradient(false, 0.8f, 0f);
+            frostTop.raycastTarget = false;
+            var frostBottom = UI.Panel(clip.transform, new Color(0.9f, 0.97f, 1f, 0.75f), 0, FH - 90, FW, 90, "FrostBottom");
+            frostBottom.sprite = Theme.Gradient(false, 0f, 0.8f);
+            frostBottom.raycastTarget = false;
+            var band = UI.Panel(clip.transform, new Color(0.06f, 0.16f, 0.3f, 0.9f), 0, 0, FW + 80, 62, "FrozenBand");
+            band.raycastTarget = false;
+            band.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            band.rectTransform.anchoredPosition = new Vector2(FW / 2, -FH / 2 + 20);
+            band.rectTransform.localRotation = Quaternion.Euler(0, 0, 14);
+            Quiet(UI.Panel(band.transform, Ice, 0, 0, FW + 80, 3, "Top"));
+            Quiet(UI.Panel(band.transform, Ice, 0, 59, FW + 80, 3, "Bottom"));
+            var label = Theme.Label(band.transform, "FROZEN", 36, Ice, 0, 0, FW + 80, 62, TextAnchor.MiddleCenter, display: true);
             UI.Stretch(label.rectTransform);
         }
 

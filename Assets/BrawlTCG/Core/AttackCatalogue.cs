@@ -15,6 +15,7 @@ namespace BrawlTCG.Core
             {
                 bool blocked = legend.TakeHit(damage); // armor can block it
                 if (burn) legend.SetBurn(true);
+                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, legend);
                 return blocked;
             }
             if (target is Player player)
@@ -22,11 +23,45 @@ namespace BrawlTCG.Core
             return false;
         }
 
-        /// <summary>A hit that also stuns (Freeze, Snow Arrow). When armor blocks the hit, the stun is blocked too.</summary>
-        static void HitAndStun(LegendCard attacker, object target, Attack attack)
+        /// <summary>
+        /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk.
+        /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen.
+        /// Either is credited to the weapon.
+        /// </summary>
+        static void ApplyWeaponPerks(LegendCard attacker, LegendCard target)
         {
-            if (!DefaultAttack(attacker, target, attack))
-                EffectCatalogue.StunLegendCard(target);
+            if (attacker == null) return;
+            foreach (WeaponCard w in attacker.StackedWeapons)
+            {
+                if (w.HasPerk(WeaponPerk.Burn) && !target.IsBurned)
+                {
+                    EffectContext.Push(w.Name);
+                    try { target.SetBurn(true); }
+                    finally { EffectContext.Pop(); }
+                }
+                if (w.HasPerk(WeaponPerk.Freeze) && !target.IsFrozen)
+                {
+                    EffectContext.Push(w.Name);
+                    try { target.Freeze(); }
+                    finally { EffectContext.Pop(); }
+                }
+                if (w.HasPerk(WeaponPerk.Bleed) && !target.IsBleeding)
+                {
+                    EffectContext.Push(w.Name);
+                    try { target.SetBleed(true); }
+                    finally { EffectContext.Pop(); }
+                }
+            }
+        }
+
+        /// <summary>
+        /// A hit that also freezes (Freeze, Snow Arrow). When armor blocks the hit, the freeze is blocked too. On a frozen
+        /// legend the hit shatters the ice first (extra damage), then freezes it again.
+        /// </summary>
+        static void HitAndFreeze(LegendCard attacker, object target, Attack attack)
+        {
+            if (!DefaultAttack(attacker, target, attack) && target is LegendCard legend)
+                legend.Freeze();
         }
 
         static void OneHitKO(object target)
@@ -80,8 +115,8 @@ namespace BrawlTCG.Core
         public static readonly Attack Any_BlowAKiss = new Attack("Blow a Kiss", Status, Weapon.Any, 1,
             (a, t, atk, g) => EffectCatalogue.StunLegendCard(t),
             kind: AttackKind.Hex);
-        public static readonly Attack Any_Freeze = new Attack("Freeze", 0, Weapon.Any, 1,
-            (a, t, atk, g) => HitAndStun(a, t, atk), effectText: "STUNS TARGET");
+        public static readonly Attack Gauntlets_Freeze = new Attack("Freeze", 0, Weapon.Gauntlets, 1,
+            (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET");
 
         // ───────────── Insta effects ─────────────
         public static readonly Attack Any_BurnForThreeCard = new Attack("Draw Three Cards", Status, Weapon.Any, 1,
@@ -178,7 +213,7 @@ namespace BrawlTCG.Core
         public static readonly Attack Owl_WingAttack = new Attack("Wing Attack", 0, Weapon.Any, 0, Default);
         public static readonly Attack Owl_IcicleThrow = new Attack("Icicle Throw", 5, Weapon.Katars, 1, Default, weaponOneBurnAmount: 1);
         public static readonly Attack Stalker_SnowArrow = new Attack("Snow Arrow", -2, Weapon.Bow, 2,
-            (a, t, atk, g) => HitAndStun(a, t, atk), effectText: "STUNS TARGET");
+            (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET");
         public static readonly Attack Stalker_SummonOwlSpirit = new Attack("Summon Owl Spirit", Status, Weapon.Bow, 1,
             (a, t, atk, g) => g.GenerateAndPlayLegend(7003), instaEffect: true,
             precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,

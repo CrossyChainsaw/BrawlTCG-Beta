@@ -282,6 +282,7 @@ namespace BrawlTCG.Core
                     if (me.Essence < card.Cost) return "Not enough Essence";
                     if (!InRange(cmd.LegendIndex, me.PlayingField.Count)) return "Play the weapon on one of your legends.";
                     LegendCard legend = me.PlayingField[cmd.LegendIndex];
+                    if (legend.IsFrozen) return "This legend is frozen: nothing can be played on it.";
                     return legend.HasWeapon(weapon.Weapon) ? null : $"You cannot play a {weapon.Weapon} on this legend";
                 }
 
@@ -299,6 +300,9 @@ namespace BrawlTCG.Core
                     Player side = battle.FriendlyFire ? me : enemy;
                     if (!InRange(cmd.TargetIndex, side.PlayingField.Count))
                         return battle.FriendlyFire ? "Play this on one of your legends." : "Play this on an enemy legend.";
+                    // Frozen: its owner can't play cards on it, except the cure (Beta Cupcake), which thaws it.
+                    if (battle.FriendlyFire && side.PlayingField[cmd.TargetIndex].IsFrozen && battle.WhenPlayedEffect != EffectCatalogue.BetaCupcake)
+                        return "This legend is frozen: nothing can be played on it.";
                     return null;
                 }
 
@@ -314,7 +318,19 @@ namespace BrawlTCG.Core
             string error = Validate(cmd);
             if (error != null) return error;
             Execute(cmd);
+            ApplyStageRules();
             return null;
+        }
+
+        /// <summary>
+        /// Rules a stage keeps in force all the time (not just when a legend arrives), checked after every command.
+        /// Mustafar: no legend can be frozen, so a freeze melts straight away.
+        /// </summary>
+        void ApplyStageRules()
+        {
+            if (ActiveStage?.Id != EffectCatalogue.MustafarId) return;
+            foreach (LegendCard legend in GetAllLegendsOnPlayingField())
+                legend.Shatter();
         }
 
         void Execute(GameCommand cmd)
@@ -375,7 +391,7 @@ namespace BrawlTCG.Core
 
         static bool InRange(int index, int count) => index >= 0 && index < count;
 
-        /// <summary>Any legend on that side, stunned or not: being stunned only switches off its own attacks and abilities.</summary>
+        /// <summary>Any legend on that side, stunned or frozen or not: those only switch off its own attacks (and, frozen, abilities).</summary>
         static bool IsTargetableLegend(Player side, int index) => InRange(index, side.PlayingField.Count);
 
         // ───────────────────────────── Playing cards ─────────────────────────────
@@ -465,7 +481,7 @@ namespace BrawlTCG.Core
             ResolveDeaths();
             foreach (LegendCard legend in GetAllLegendsOnPlayingField())
             {
-                if (legend.WhileInPlayEffect != null && legend.OnPlayingField && !legend.IsStunned)
+                if (legend.WhileInPlayEffect != null && legend.OnPlayingField && !legend.IsFrozen) // frozen: abilities off
                     legend.WhileInPlayEffect.Invoke(null, legend, this, playedCard);
             }
             ResolveDeaths();
@@ -485,6 +501,7 @@ namespace BrawlTCG.Core
             if (IsOver) return "The game is over.";
             if (legend.Owner != ActivePlayer) return "It is not your turn!";
             if (!legend.OnPlayingField) return "This legend is not on the playing field.";
+            if (legend.IsFrozen) return "This legend is frozen.";
             if (legend.IsStunned) return "This legend is stunned.";
             if (legend.AttackedThisTurn) return "This legend already attacked this turn";
             // Silent Galaxy turns CanAttack off for non-Cosmic legends: they can't deal damage, but can still craft, set, summon...
@@ -571,6 +588,12 @@ namespace BrawlTCG.Core
                 BurnWeapons(legend, attack.WeaponTwo, attack.WeaponTwoBurnAmount);
             }
             legend.AttackedThisTurn = true;
+            // Bleeding: using an attack (any kind) costs the legend HP, after the attack has resolved.
+            if (legend.IsBleeding)
+            {
+                legend.TakeBleedDamage();
+                Notify($"{legend.Name} is bleeding and loses {LegendCard.BleedDamage} HP.");
+            }
 
             ResolveDeaths();
             CheckGameOver();
@@ -660,6 +683,7 @@ namespace BrawlTCG.Core
                     int usable = UsableAttacks(-1);
                     int best = slot.Candidates.Where(i => !burned.Contains(i))
                         .OrderBy(i => usable - UsableAttacks(i))                 // attacks lost by burning it
+                        .ThenBy(i => ((WeaponCard)legend.StackedCards[i]).Perk != WeaponPerk.None ? 1 : 0) // keep 3-cost perk weapons
                         .ThenBy(i => Bonus((WeaponCard)legend.StackedCards[i]))  // bonus lost by burning it
                         .First();                                                // stable: ties keep stack order
                     burned.Add(best);
@@ -870,7 +894,7 @@ namespace BrawlTCG.Core
                 sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsBurned}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

@@ -35,16 +35,19 @@ namespace BrawlTCG.UnityApp
         readonly bool _playableOnly;
         readonly string _selected;
         readonly Action<string, DeckKind> _onPick;
+        /// <summary>Extra choices shown as buttons in the header ("Random deck"...): picking one passes its text to onPick.</summary>
+        readonly IList<string> _extraOptions;
         InputField _search;
         RectTransform _content;
         ScrollRect _scroll;
 
-        DeckOverview(RectTransform layer, bool playableOnly, string selected, Action<string, DeckKind> onPick)
+        DeckOverview(RectTransform layer, bool playableOnly, string selected, Action<string, DeckKind> onPick, IList<string> extraOptions)
         {
             _layer = layer;
             _playableOnly = playableOnly;
             _selected = selected;
             _onPick = onPick;
+            _extraOptions = extraOptions;
         }
 
         /// <summary>
@@ -52,8 +55,10 @@ namespace BrawlTCG.UnityApp
         /// decks and makes unfinished ones unpickable; <paramref name="selected"/> gets a gold outline. A click closes the
         /// grid and calls <paramref name="onPick"/> with the deck's name and kind.
         /// </summary>
-        public static void Open(RectTransform layer, bool playableOnly, string selected, Action<string, DeckKind> onPick)
-            => new DeckOverview(layer, playableOnly, selected, onPick).Build();
+        /// <param name="extraOptions">Optional choices that aren't decks (the bot's "Random deck"), shown as buttons.</param>
+        public static void Open(RectTransform layer, bool playableOnly, string selected, Action<string, DeckKind> onPick,
+            IList<string> extraOptions = null)
+            => new DeckOverview(layer, playableOnly, selected, onPick, extraOptions).Build();
 
         void Build()
         {
@@ -73,7 +78,18 @@ namespace BrawlTCG.UnityApp
             string hint = _playableOnly
                 ? "Click a deck to play with it. Win against the bot in VS BOT to unlock more decks."
                 : "Click a deck to open it. Stars show how strong a deck is: four stars win 70%+ of games, three 60-70%, two 50-60%, one under 50%.";
-            Theme.Label(t, hint, 17, Theme.TextDim, 62, 86, 1100, 26);
+            int extras = _extraOptions?.Count ?? 0;
+            const float extraW = 240, extraGap = 14;
+            Theme.Label(t, hint, 17, Theme.TextDim, 62, 86, extras > 0 ? OverviewW - 120 - extras * (extraW + extraGap) - 40 : 1100, 26);
+            for (int i = 0; i < extras; i++)
+            {
+                string option = _extraOptions[i];
+                float bx = OverviewW - 48 - (extras - i) * (extraW + extraGap) + extraGap;
+                void PickExtra() { Close(); _onPick(option, default); }
+                // Under the search box and close button (they end at y 88), above the grid (y 130).
+                if (option == _selected) Theme.Cta(t, option.ToUpperInvariant(), bx, 90, extraW, 36, PickExtra, 16);
+                else Theme.Ghost(t, option.ToUpperInvariant(), bx, 90, extraW, 36, PickExtra, 16);
+            }
             _search = Theme.Field(t, null, "Search decks…", "", OverviewW - 520, 34, 380);
             _search.onValueChanged.AddListener(_ => Layout());
             var close = Theme.Ghost(t, "×", OverviewW - 104, 36, 56, 52, Close, 32);

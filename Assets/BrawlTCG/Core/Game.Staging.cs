@@ -120,6 +120,22 @@ namespace BrawlTCG.Core
             finally { EffectContext.Pop(); }
         }
 
+        public void StageFreeze(LegendCard legend, string source)
+        {
+            ThrowIfStarted();
+            EffectContext.Push(source);
+            try { legend.Freeze(); }
+            finally { EffectContext.Pop(); }
+        }
+
+        public void StageBleed(LegendCard legend, string source)
+        {
+            ThrowIfStarted();
+            EffectContext.Push(source);
+            try { legend.SetBleed(true); }
+            finally { EffectContext.Pop(); }
+        }
+
         public void StageBurn(LegendCard legend, string source)
         {
             ThrowIfStarted();

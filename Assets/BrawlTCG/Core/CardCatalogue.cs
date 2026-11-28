@@ -23,6 +23,14 @@ namespace BrawlTCG.Core
         static WeaponCard W2(int id, string name, Element element, string art, Weapon weapon)
             => new WeaponCard(id, name, 2, element, art, weapon);
 
+        /// <summary>A special 3-cost weapon: +2 elemental bonus, and every attack of its legend gets <paramref name="perk"/>.</summary>
+        static WeaponCard W3(int id, string name, Element element, string art, Weapon weapon, WeaponPerk perk)
+            => new WeaponCard(id, name, 3, element, art, weapon, perk);
+
+        /// <summary>A special 4-cost weapon: +3 elemental bonus, and every attack of its legend gets <paramref name="perk"/>.</summary>
+        static WeaponCard W4(int id, string name, Element element, string art, Weapon weapon, WeaponPerk perk)
+            => new WeaponCard(id, name, 4, element, art, weapon, perk, elementalBonus: 3);
+
         /// <summary>Card prototypes in catalogue order. Never handed out directly; <see cref="Create"/> clones them.</summary>
         static readonly Card[] Prototypes =
         {
@@ -30,7 +38,7 @@ namespace BrawlTCG.Core
             new EssenceCard(0, "Essence", 0, Element.Magic, "Essence", EC.Essence),
 
             // Stages
-            new StageCard(100, "Mustafar", 2, Element.Fire, "Mustafar", startTurnEffect: EC.Mustafar),
+            new StageCard(100, "Mustafar", 2, Element.Fire, "Mustafar", startTurnEffect: EC.Mustafar, whileInPlayEffect: EC.Mustafar_WhileInPlay),
             new StageCard(101, "Fangwild", 4, Element.Nature, "Fangwild", startTurnEffect: EC.Fangwild),
             new StageCard(102, "Matrix", 1, Element.Cosmic, "Matrix"),
             new StageCard(103, "The Workshop", 2, Element.Fire, "TheWorkshop", startTurnEffect: EC.Workshop_StartTurn, whenPlayedEffect: EC.Workshop_WhenPlayed, whenDiscardedEffect: EC.Workshop_Discarded),
@@ -91,10 +99,10 @@ namespace BrawlTCG.Core
             Legend(6002, "Dander", 1, Element.Wild, "Dander", 5, 2, Weapon.Katars, null, A(AC.Katar_Slash)),
             Legend(6003, "The Rock", 5, Element.Wild, "TheRock", 4, 20, Weapon.Hammer, Weapon.Katars, A(AC.Hammer_Swing, AC.Katar_Slash)),
             // Arctic legends
-            Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Any_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
+            Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Gauntlets_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),
             Legend(7002, "Alpine Kaya", 4, Element.Arctic, "AlpineKaya", 2, 16, Weapon.Spear, Weapon.Bow, A(AC.Kaya_CraftSnowball, AC.Kaya_BuildASnowman)),
-            Legend(7003, "Owl Spirit", 2, Element.Arctic, "OwlSpirit", 3, 3, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
+            Legend(7003, "Owl Spirit", 3, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
             Legend(7004, "Snow Stalker", 5, Element.Arctic, "SnowStalker", 8, 18, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
 
             // Weapons
@@ -103,8 +111,13 @@ namespace BrawlTCG.Core
             W(13002, "Boiling Point", Element.Fire, "BoilingPoint", Weapon.Axe),
             W2(13003, "Bifrost Edge", Element.Cosmic, "BifrostEdge", Weapon.Axe),
             W(13004, "Darkheart Axe", Element.Shadow, "DarkheartAxe", Weapon.Axe),
+            W4(13005, "Permafrost", Element.Arctic, "Permafrost", Weapon.Axe, WeaponPerk.Freeze | WeaponPerk.Bleed),
+            W3(13006, "Chopsicle", Element.Arctic, "Chopsicle", Weapon.Axe, WeaponPerk.Freeze),
+            W(13007, "Snow Shovel", Element.Arctic, "SnowShovel", Weapon.Axe),
+            W2(13008, "Goofy Goober", Element.Arctic, "GoofyGoober", Weapon.Axe),
+            W3(13009, "Flashfire", Element.Fire, "Flashfire", Weapon.Axe, WeaponPerk.Burn),
             W(14000, "Molten Boots", Element.Fire, "MoltenBoots", Weapon.BattleBoots),
-            W2(15000, "Blazing Fire", Element.Fire, "BlazingFire", Weapon.Blasters),
+            W3(15000, "Blazing Fire", Element.Fire, "BlazingFire", Weapon.Blasters, WeaponPerk.Burn),
             W(15001, "Revolvers", Element.Shadow, "Revolvers", Weapon.Blasters),
             W(15002, "Aqua Blasters", Element.Arctic, "Aqua_Blasters", Weapon.Blasters),
             W(15003, "Splish Splash", Element.Arctic, "Splish_Splash", Weapon.Blasters),
@@ -132,7 +145,7 @@ namespace BrawlTCG.Core
             W2(22000, "Remnant of Fate", Element.Magic, "RemnantOfFate", Weapon.Orb),
             W(22001, "Sacred Relic", Element.Nature, "SacredRelic", Weapon.Orb),
             W(22002, "Scrying Glass", Element.Cosmic, "ScryingGlass", Weapon.Orb),
-            W2(22003, "The Firehawk", Element.Fire, "TheFirehawk", Weapon.Orb),
+            W3(22003, "The Firehawk", Element.Fire, "TheFirehawk", Weapon.Orb, WeaponPerk.Burn),
             W(23000, "Searing Blade", Element.Fire, "SearingBlade", Weapon.Scythe),
             W(23001, "Shooting Star", Element.Cosmic, "ShootingStar", Weapon.Scythe),
             W(23002, "Starry Scythe", Element.Cosmic, "StarryScythe", Weapon.Scythe),
@@ -149,7 +162,7 @@ namespace BrawlTCG.Core
             W(24007, "Shadow Spear", Element.Shadow, "ShadowSpear", Weapon.Spear),
             W(25000, "Shadow Edge", Element.Shadow, "ShadowEdge", Weapon.Sword),
             W(25001, "Mahou Shoujo", Element.Magic, "MahouShoujo", Weapon.Sword),
-            W(25002, "Frozen Edge", Element.Arctic, "FrozenEdge", Weapon.Sword),
+            W3(25002, "Frozen Edge", Element.Arctic, "FrozenEdge", Weapon.Sword, WeaponPerk.Freeze),
             W(25003, "Ancestor's Flame", Element.Fire, "Ancestors_Flame", Weapon.Sword),
 
             // Battle cards
@@ -177,7 +190,7 @@ namespace BrawlTCG.Core
             new BattleCard(521, "Adrenaline", 2, "When Played: Legend can attack again", Element.Nature, "Adrenaline", true, false, true, EC.Adrenaline),
             new BattleCard(522, "Death's Hour", 7, "When Played: Every legend's HP becomes 1", Element.Shadow, "DeathsHour", true, false, false, EC.DeathsHour, targetRequired: false),
             new BattleCard(523, "Cursed Kunai", 3, "When Played: Craft a random Katars legend and a random Katars weapon", Element.Shadow, "CursedKunai", true, false, false, EC.CursedKunai, targetRequired: false),
-            new BattleCard(524, "Ymir's Breath", 5, "When Played: Stun all opposing legends", Element.Arctic, "YmirsBreath", true, false, false, EC.YmirsBreath, targetRequired: false),
+            new BattleCard(524, "Ymir's Breath", 6, "When Played: Freeze all opposing legends", Element.Arctic, "YmirsBreath", true, false, false, EC.YmirsBreath, targetRequired: false),
             new BattleCard(525, "Cody Travis", 5, "When Played: A legend's power becomes 0", Element.Wild, "finger", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.The_Finger),
             new BattleCard(526, "Scythe Forever", 3, "When Played: Craft 3 random Scythe weapons", Element.Cosmic, "sandstorm", true, false, false, EC.ScytheForever, targetRequired: false),
             new BattleCard(527, "Did Shaw Win Yet?", 3, "When Played: Craft 2x The Rock", Element.Wild, "shaw", true, false, false, EC.DidShawWinYet, targetRequired: false),
@@ -187,7 +200,7 @@ namespace BrawlTCG.Core
             new BattleCard(531, "Superfan Brynn", 4, "When Played: Boosts all your Spear and Axe legends +2/+2. Craft a random Spear and a random Axe", Element.Arctic, "Avatar_Superfan_Brynn", true, false, true, EC.SuperfanBrynn, powerModifier: 2, healthModifier: 2, targetRequired: false),
             new BattleCard(532, "Art Class", 3, "When Played: Craft 2 random legends that cost 2 or less", Element.Magic, "ArtClass", true, false, false, EC.ArtClass, targetRequired: false),
             new BattleCard(533, "Afterlife", 3, "When Played: Return a legend of your choice from your discard pile to your hand", Element.Shadow, "Afterlife", true, false, false, EC.Afterlife, picksFromDiscard: true),
-            new BattleCard(534, "Beta Cupcake", 3, "When Played: Cures a legend of every status effect (stun and burn)", Element.Magic, "BetaCupcake", true, false, true, EC.BetaCupcake),
+            new BattleCard(534, "Beta Cupcake", 3, "When Played: Cures a legend of every status effect (stun, freeze, burn and bleeding)", Element.Magic, "BetaCupcake", true, false, true, EC.BetaCupcake),
             new BattleCard(536, "Full Armor", 5, "When Played: Gives a legend 2 armor. Each armor blocks one hit from an attack, whatever the damage", Element.Fire, "FullArmor", true, false, true, EC.FullArmor),
             new BattleCard(EC.WantedId, "Wanted", 3, "Play on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
         };

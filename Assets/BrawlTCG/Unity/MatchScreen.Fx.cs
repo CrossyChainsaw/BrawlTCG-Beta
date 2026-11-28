@@ -37,7 +37,7 @@ namespace BrawlTCG.UnityApp
             public GameCommand Cmd;
             public int Viewer;
             public Dictionary<Card, Placement> Layout;
-            public readonly Dictionary<LegendCard, (int hp, int power, int armor)> Legends = new Dictionary<LegendCard, (int, int, int)>(RefEq<LegendCard>.Instance);
+            public readonly Dictionary<LegendCard, (int hp, int power, int armor, bool frozen)> Legends = new Dictionary<LegendCard, (int, int, int, bool)>(RefEq<LegendCard>.Instance);
             public readonly int[] Hp = new int[2];
             public readonly int[] EssenceCards = new int[2];
             public LegendCard Attacker, Target;
@@ -81,7 +81,7 @@ namespace BrawlTCG.UnityApp
             {
                 s.Hp[p.Index] = p.Health;
                 s.EssenceCards[p.Index] = p.EssenceField.Count;
-                foreach (LegendCard l in p.PlayingField) s.Legends[l] = (l.CurrentHP, l.Power, l.Armor);
+                foreach (LegendCard l in p.PlayingField) s.Legends[l] = (l.CurrentHP, l.Power, l.Armor, l.IsFrozen);
             }
             if (cmd.PlayerIndex < 0 || cmd.PlayerIndex > 1) return s;
             Player me = _game.Players[cmd.PlayerIndex];
@@ -369,7 +369,7 @@ namespace BrawlTCG.UnityApp
             }
 
             // ── Legends: damage, healing, buffs, K.O.s ──
-            foreach (KeyValuePair<LegendCard, (int hp, int power, int armor)> kv in s.Legends)
+            foreach (KeyValuePair<LegendCard, (int hp, int power, int armor, bool frozen)> kv in s.Legends)
             {
                 LegendCard l = kv.Key;
                 bool alive = l.OnPlayingField;
@@ -399,6 +399,20 @@ namespace BrawlTCG.UnityApp
                 int dHp = l.CurrentHP - kv.Value.hp;
                 int dPow = l.Power - kv.Value.power;
                 int dArmor = l.Armor - kv.Value.armor;
+                // Frozen legends: "SHATTER" when a hit broke the ice, "FROZEN" when it just froze.
+                if (kv.Value.frozen && dHp < 0)
+                {
+                    Color ice = TriggerIcons.IceColor;
+                    Fx.Sparks(_fx, c, ice, 30, 640, impact);
+                    Fx.Shockwave(_fx, c, ice, 300, impact, 0.4f);
+                    Fx.Float(_top, "SHATTER", c + new Vector2(0, 56), ice, 40, impact + 0.1f, 70);
+                }
+                if (!kv.Value.frozen && l.IsFrozen)
+                {
+                    Color ice = TriggerIcons.IceColor;
+                    Fx.Glow(_fx, c, new Color(ice.r, ice.g, ice.b, 0.7f), 320, impact + 0.2f, 0.6f);
+                    Fx.Float(_top, "FROZEN", c + new Vector2(0, 56), ice, 38, impact + 0.25f, 70);
+                }
                 if (dArmor < 0)
                 {
                     // Armor took the hit: a steel flash and "ARMOR" instead of a damage number.
