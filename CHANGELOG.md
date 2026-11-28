@@ -1,5 +1,47 @@
 # Changelog
 
+## v1.12.0 Beta
+
+Freezing and bleeding, special weapons that power up every attack, and 40 brand-new premade decks. **Can't play online with v1.11.x.**
+
+### Stunned, Frozen and Bleeding
+
+- **Stun is now two statuses.**
+  - **Stunned** (Blow a Kiss, Bubble): the legend can't attack on its next turn. Its abilities still work and you can still play cards on it.
+  - **Frozen** (Freeze, Snow Arrow, Ymir's Breath and the ice weapons): the legend can't attack, its abilities are off and its owner can't play cards on it, except Beta Cupcake. It **stays frozen until a hit or stage damage shatters it**.
+  - Freezing a stunned legend makes it frozen. A frozen legend can't be stunned on top.
+- **Bleeding** (new): a bleeding legend loses **2 HP every time it attacks**, until Beta Cupcake cures it.
+- **Mustafar:** while it's in play, **legends can't be frozen**. Playing it thaws every frozen legend.
+- **Armor** blocks the freeze of a freezing attack, and the burn, freeze or bleeding a special weapon adds, along with the hit.
+
+### Special weapons
+
+- **Special weapons cost 3 or more** and give every attack of the legend holding them an effect, on top of the elemental bonus.
+  - **Blazing Fire** (Blasters) and **The Firehawk** (Orb) now cost **3** and set every target on fire.
+  - **Frozen Edge** (Sword) now costs **3** and freezes every target.
+  - **Flashfire** (new, Fire Axe, 3): sets every target on fire.
+  - **Chopsicle** (new, Arctic Axe, 3): freezes every target.
+  - **Permafrost** (new, Arctic Axe, 4, **+3** elemental bonus): freezes every target and makes it bleed.
+- **New Arctic axes:** **Snow Shovel** (1) and **Goofy Goober** (2, +2).
+- When an attack burns weapons, the default choice and the bot keep a special weapon and burn a plain one first.
+
+### Card changes
+
+- **Owl Spirit:** 3 Essence, **5 ATK / 5 HP** (was 2 Essence, 3 / 3).
+- **Snowman Kor's Freeze** needs **1 Gauntlets** (was any weapon).
+- **Ymir's Breath** costs **6** (was 5) and freezes every enemy legend.
+
+### New premade decks
+
+- **All 64 premade decks are replaced by 40 new ones,** each built around one or two key cards and ranked in a 31,200-game round robin with the Hard bot (`docs/DECK_ANALYSIS_NEW40.md`).
+  - **Hard bot:** ranks 1–10. **Normal:** 11–20. **Easy:** 21–30.
+  - **Starter pool:** ranks 31–40.
+- **Old unlocks are gone:** bot decks you had unlocked are removed, and your starter decks are replaced by 3 decks from the new pool. Your own decks stay.
+
+### VS BOT
+
+- **Random deck:** once every bot deck is unlocked, the bot can play a random deck from everything you own (next to "Random bot deck"). The ALL DECKS list has both random options too.
+
 ## v1.11.0 Beta
 
 A new mechanic, Armor, three new cards, a reward for beating every bot deck, and balance changes. **Can't play online with v1.10.x.**
