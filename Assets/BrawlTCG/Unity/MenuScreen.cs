@@ -43,6 +43,8 @@ namespace BrawlTCG.UnityApp
         const string PrefCoinFlip = "BrawlTCG.LocalCoinFlip", PrefOnlineCoinFlip = "BrawlTCG.OnlineCoinFlip";
         const string PrefBotMyDeck = "BrawlTCG.BotMyDeck", PrefBotLevel = "BrawlTCG.BotLevel", PrefBotDeck = "BrawlTCG.BotDeck";
         const string BotDeckRandom = "Random bot deck";
+        /// <summary>A random deck from everything the player can play (starters, unlocked bot decks, their own decks).</summary>
+        const string BotDeckAnyRandom = "Random deck";
         enum OnlineMode { CreateRoom, JoinRoom, LanHost, LanJoin }
 
         App _app;
@@ -596,7 +598,8 @@ namespace BrawlTCG.UnityApp
             _botChooser = UI.Stretch(UI.Rect("BotDeckChooser", t)).gameObject;
             _botDeck = new ThemedSelector(_botChooser.transform, "Bot's deck", 48, 276, 694, BotDeckOptions(), PlayerPrefs.GetString(PrefBotDeck, BotDeckRandom));
             Theme.Ghost(_botChooser.transform, "ALL DECKS", 612, 270, 130, 30, () =>
-                DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name)), 14);
+                DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name),
+                    extraOptions: new[] { BotDeckRandom, BotDeckAnyRandom }), 14);
 
             var levels = new List<string> { "Easy", "Normal", "Hard" };
             _botLevel = new ThemedSelector(t, "Difficulty", 48, 396, 694, levels, PlayerPrefs.GetString(PrefBotLevel, "Normal"));
@@ -624,10 +627,13 @@ namespace BrawlTCG.UnityApp
             _botPool.color = locked > 0 ? Theme.Text : Theme.Success;
         }
 
-        /// <summary>The bot-deck chooser's options: a random bot deck first, then every deck the player can play.</summary>
+        /// <summary>
+        /// The bot-deck chooser's options: a random bot deck of the chosen difficulty, a random deck of any kind, then
+        /// every deck the player can play.
+        /// </summary>
         static List<string> BotDeckOptions()
         {
-            var options = new List<string> { BotDeckRandom };
+            var options = new List<string> { BotDeckRandom, BotDeckAnyRandom };
             options.AddRange(DeckLibrary.Playable());
             return options;
         }
@@ -640,7 +646,16 @@ namespace BrawlTCG.UnityApp
 
             // The bot's deck: chosen by the player once every bot deck is unlocked, else a surprise (null).
             string botDeck = null;
-            if (Collection.AllBotDecksUnlocked && _botDeck.Index > 0)
+            if (Collection.AllBotDecksUnlocked && _botDeck.Value == BotDeckAnyRandom)
+            {
+                if (LegalPlayableDecks().Count == 0)
+                {
+                    _app.Toast("No deck is ready to play.", 5);
+                    return;
+                }
+                botDeck = BotDeckAnyRandom; // picked in LaunchBotMatch, so PLAY AGAIN draws a new one
+            }
+            else if (Collection.AllBotDecksUnlocked && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
             {
                 botDeck = _botDeck.Value;
                 string invalid = DeckRules.ValidateForPlay(DeckLibrary.Load(botDeck));
@@ -666,9 +681,21 @@ namespace BrawlTCG.UnityApp
         /// PLAY AGAIN can call it after the menu is gone; every match picks again, so a win moves on to the next deck.
         /// <paramref name="botDeck"/> is the deck the player chose for the bot (all bot decks unlocked), or null to pick one.
         /// </summary>
+        /// <summary>Every deck the player can play that is legal right now (their own decks may be unfinished).</summary>
+        static List<string> LegalPlayableDecks() =>
+            DeckLibrary.Playable().Where(n => DeckRules.ValidateForPlay(DeckLibrary.Load(n)) == null).ToList();
+
+        /// <param name="botDeck">Null: a random bot deck of <paramref name="level"/>. <see cref="BotDeckAnyRandom"/>: a random
+        /// deck of any kind, picked again for every rematch. Otherwise the name of the deck the bot plays.</param>
         static void LaunchBotMatch(App app, string myName, List<int> myDeck, Bot.Level level, string botDeck = null)
         {
             var rng = new Random();
+            string requested = botDeck;
+            if (botDeck == BotDeckAnyRandom)
+            {
+                List<string> legal = LegalPlayableDecks();
+                botDeck = legal.Count > 0 ? legal[rng.Next(legal.Count)] : null;
+            }
             // A picked bot deck is usually one the player doesn't own yet, so it comes straight from the premade list:
             // DeckLibrary.Load only returns premade decks the player owns. A chosen deck is one they can play, so Load works.
             string botDeckName;
@@ -702,7 +729,7 @@ namespace BrawlTCG.UnityApp
                 Avatars = avatars,
                 BotDeck = botDeckName,
                 CoinFlip = true,
-                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, botDeck),
+                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, requested),
             });
         }
 

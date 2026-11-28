@@ -101,7 +101,7 @@ namespace BrawlTCG.Core
             public string Name;
             public Element Element;
             public List<int> Cards;
-            /// <summary>Place in the 75-deck Hard-bot round robin (1 = strongest).</summary>
+            /// <summary>Place in the 40-deck Hard-bot round robin (1 = strongest).</summary>
             public int Rank;
             /// <summary>Win rate in that round robin, in percent.</summary>
             public float WinRate;
@@ -115,14 +115,14 @@ namespace BrawlTCG.Core
             public bool IsStarterPool => Rank >= StarterPoolFirstRank;
 
             /// <summary>
-            /// The bot difficulty that plays this deck, and that you beat to unlock it: ranks 1-16 Hard, 17-32 Normal,
-            /// 33-48 Easy. Starter-pool decks report Easy but are in no bot's pool.
+            /// The bot difficulty that plays this deck, and that you beat to unlock it: ranks 1-10 Hard, 11-20 Normal,
+            /// 21-30 Easy. Starter-pool decks report Easy but are in no bot's pool.
             /// </summary>
             public Bot.Level UnlockLevel => Rank <= DecksPerBot ? Bot.Level.Hard : Rank <= 2 * DecksPerBot ? Bot.Level.Normal : Bot.Level.Easy;
         }
 
         /// <summary>Starter decks are picked from these ranks of <see cref="Premade"/>.</summary>
-        public const int DecksPerBot = 16, StarterPoolFirstRank = 3 * DecksPerBot + 1, StarterPoolLastRank = 64, StarterDeckCount = 3;
+        public const int DecksPerBot = 10, StarterPoolFirstRank = 3 * DecksPerBot + 1, StarterPoolLastRank = 40, StarterDeckCount = 3;
 
         public static IEnumerable<Starter> StarterPool => Premade.Where(s => s.Rank >= StarterPoolFirstRank && s.Rank <= StarterPoolLastRank);
 
@@ -165,204 +165,132 @@ namespace BrawlTCG.Core
         };
 
         /// <summary>
-        /// The 64 decks that ship with the game, strongest first: the top 64 of a 75-deck round robin with the Hard bot
-        /// (13,875 games, v1.5.0 rules). docs/DECK_ANALYSIS_75.md has the strategies, results and how the
-        /// decks were built. Ranks 1-48 are bot decks (16 per difficulty), ranks 49-64 the starter pool.
+        /// The 40 decks that ship with the game, strongest first: a 40-deck round robin with the Hard bot (31,200 games,
+        /// v1.11 rules), each deck built around one or two key cards. docs/DECK_ANALYSIS_NEW40.md has the plans,
+        /// results and how the decks were built. Ranks 1-30 are bot decks (10 per difficulty), ranks 31-40 the starter pool.
         /// </summary>
         public static readonly IReadOnlyList<Starter> Premade = new[]
         {
-            // #1, 80.0%
-            Make(1, 80.0f, "Galaxy Fans", Element.Cosmic, "Silent Galaxy lock with Cosmic spear legends, boosted by Superfan Brynn.",
-                (0, 13), (107, 3), (512, 2), (531, 3), (3001, 3), (3002, 3), (3003, 4), (3005, 3), (24002, 2), (24003, 4)),
-            // #2, 79.2%
-            Make(2, 79.2f, "Cosmic Lockdown", Element.Cosmic, "All-Cosmic deck: Silent Galaxy shuts off non-Cosmic attackers, then Aurora Brynn and Artemis beat down.",
-                (0, 13), (107, 3), (500, 1), (506, 4), (512, 1), (525, 1), (526, 1), (3000, 3), (3001, 2), (3002, 1), (3003, 4), (3005, 1), (23001, 1), (24002, 1), (24003, 3)),
-            // #3, 72.7%
-            Make(3, 72.7f, "Hideout Rush", Element.Shadow, "Fast Shadow and Wild aggro pumped by Evil Hideout's +3 power.",
-                (0, 12), (104, 3), (500, 2), (516, 4), (517, 1), (5000, 3), (5003, 4), (5006, 1), (6000, 1), (6002, 2), (13002, 1), (17001, 1), (20000, 4), (25000, 1)),
-            // #4, 71.6%
-            Make(4, 71.6f, "Hideout Ninjas", Element.Shadow, "Evil Hideout turns 1-HP Ninja Spirits into 6-power attackers. Dullahan Jiro keeps summoning more.",
-                (0, 12), (104, 4), (500, 2), (516, 2), (523, 1), (528, 2), (5003, 4), (5004, 3), (5005, 4), (5006, 2), (25000, 4)),
-            // #5, 71.6%
-            Make(5, 71.6f, "Cosmic Lancers", Element.Cosmic, "Artemis and Orion Flamethrower with Galaxy Lances. Aurora Brynn and Silent Galaxy close it out.",
-                (0, 11), (107, 2), (512, 4), (3000, 4), (3001, 4), (3003, 2), (3005, 2), (21000, 4), (23001, 2), (24002, 2), (24003, 3)),
-            // #6, 71.1%
-            Make(6, 71.1f, "Galaxy Fists", Element.Cosmic, "Silent Galaxy plus Wu Shang's multi-hit Down Sig. Breaker Shang crafts extra Cosmic cards.",
-                (0, 13), (107, 4), (512, 2), (525, 1), (3002, 4), (3003, 4), (3005, 3), (17003, 3), (17004, 2), (24003, 3), (24005, 1)),
-            // #7, 71.0%
-            Make(7, 71.0f, "Galaxy Lock", Element.Cosmic, "Four Silent Galaxies, so only Cosmic legends deal damage. Aurora Brynn and Wu Shang's Down Sig win.",
-                (0, 13), (107, 4), (512, 2), (3000, 3), (3002, 3), (3003, 4), (3005, 3), (17003, 3), (23002, 2), (24003, 3)),
-            // #8, 70.4%
-            Make(8, 70.4f, "Treasure Hunt", Element.Magic, "Card advantage: chests, Witch Party and crafting legends outlast the opponent.",
-                (0, 16), (506, 3), (513, 3), (514, 1), (516, 3), (518, 3), (521, 1), (525, 1), (2002, 1), (3005, 3), (4004, 2), (23004, 1), (24002, 2)),
-            // #9, 69.0%
-            Make(9, 69.0f, "Cursed Kunai", Element.Shadow, "Katar legends and Cursed Kunai crafting under four Evil Hideouts.",
-                (0, 11), (104, 4), (500, 1), (516, 2), (522, 1), (523, 4), (5000, 1), (5003, 2), (6002, 4), (6003, 4), (20000, 3), (20001, 3)),
-            // #10, 68.9%
-            Make(10, 68.9f, "Wild Axe", Element.Wild, "Danders pressure early, The Minotaur and Raymesis take over late. Chests refill the hand.",
-                (0, 14), (500, 2), (506, 4), (513, 4), (521, 1), (525, 1), (527, 1), (2001, 1), (2004, 1), (5001, 1), (6000, 2), (6002, 3), (13001, 1), (13002, 1), (20000, 3)),
-            // #11, 67.6%
-            Make(11, 67.6f, "Matrix Masters", Element.Shadow, "Mastermind and Witch Scarlet set Matrix to erase enemy stages. Dark Mage and Kitsune Hattori hit hard.",
-                (0, 13), (500, 3), (516, 3), (523, 1), (528, 1), (4002, 4), (5001, 1), (5002, 4), (5006, 3), (23005, 4), (25000, 3)),
-            // #12, 67.3%
-            Make(12, 67.3f, "Galaxy Lancers", Element.Cosmic, "Four Silent Galaxies. Artemis and Orion Flamethrower, Aurora Brynn finishes with spears.",
-                (0, 12), (107, 4), (512, 3), (3000, 2), (3001, 3), (3003, 3), (3005, 3), (21000, 4), (24002, 2), (24003, 4)),
-            // #13, 67.0%
-            Make(13, 67.0f, "Tombstone Control", Element.Shadow, "Big Shadow bodies (Raymesis, Dark Mage) behind removal: Tombstone, Bouncy Bomb and Death's Hour.",
-                (0, 13), (500, 2), (516, 3), (517, 2), (528, 3), (3000, 1), (4002, 3), (5000, 1), (5001, 3), (5002, 1), (13002, 2), (17000, 2), (23005, 4)),
-            // #14, 65.1%
-            Make(14, 65.1f, "Hideout Brutes", Element.Shadow, "Raymesis and The Minotaur swing their axes for 13 or more under Evil Hideout.",
-                (0, 13), (104, 4), (500, 3), (516, 2), (1003, 2), (5001, 4), (6000, 4), (13000, 3), (13001, 4), (13002, 1)),
-            // #15, 65.1%
-            Make(15, 65.1f, "Scythe Executioners", Element.Cosmic, "Stack three scythes for Scythe Gimp one-hit KOs. Scythe Forever crafts the scythes.",
-                (0, 14), (512, 3), (526, 2), (2000, 2), (3000, 4), (4002, 4), (5002, 1), (6003, 1), (21000, 1), (23001, 4), (23002, 4)),
-            // #16, 64.5%
-            Make(16, 64.5f, "Scorched Earth", Element.Fire, "All Fire: Mustafar melts non-Fire legends while the Fire legends attack.",
-                (0, 12), (100, 2), (500, 1), (503, 1), (506, 2), (514, 3), (2000, 2), (2001, 1), (2003, 3), (2004, 1), (2005, 4), (2006, 2), (2007, 1), (23000, 1), (23003, 2), (24000, 1), (25003, 1)),
-            // #17, 64.2%
-            Make(17, 64.2f, "Superfan Spears", Element.Arctic, "Superfan Brynn buffs every spear legend and hands out weapons: Aurora Brynn, Orion, Alpine Kaya and Ada.",
-                (0, 13), (509, 2), (512, 1), (531, 4), (3001, 3), (3002, 3), (3003, 3), (7001, 2), (7002, 3), (24003, 3), (24004, 3)),
-            // #18, 63.6%
-            Make(18, 63.6f, "Galaxy Commanders", Element.Cosmic, "Silent Galaxy stops non-Cosmic attackers, so Astro Commander's 14-attack glass cannon survives.",
-                (0, 12), (107, 4), (500, 1), (512, 2), (516, 1), (517, 1), (525, 1), (3002, 3), (3004, 4), (3005, 3), (15001, 4), (17003, 4)),
-            // #19, 63.5%
-            Make(19, 63.5f, "Frozen Tide", Element.Arctic, "Arctic control: Atlantis weakens and drains, Snowman Kor freezes, walls hold.",
-                (0, 13), (106, 3), (500, 2), (506, 4), (515, 4), (525, 1), (5004, 1), (6003, 3), (7000, 2), (7001, 3), (19002, 3), (24004, 1)),
-            // #20, 63.2%
-            Make(20, 63.2f, "Fallout Control", Element.Fire, "Molten Kor walls and Iron Lady grind; Fallout resets the board whenever the opponent gets ahead.",
-                (0, 14), (514, 2), (530, 3), (2000, 3), (2001, 3), (2002, 1), (2003, 3), (2006, 2), (23000, 3), (23003, 2), (24000, 4)),
-            // #21, 63.0%
-            Make(21, 63.0f, "Kitsune Blades", Element.Shadow, "Sword and blaster midrange: Hellshot Hattori double shots, Kitsune Hattori finishes, Tombstone removes walls.",
-                (0, 12), (500, 3), (516, 2), (528, 2), (4002, 2), (5003, 1), (5004, 3), (5005, 3), (5006, 2), (15001, 4), (23005, 2), (25000, 4)),
-            // #22, 62.4%
-            Make(22, 62.4f, "Fangwild Garden", Element.Nature, "Fangwild grows Nature and Magic legends every turn. Arcadia's Pink Roses hit, Briar Rose stuns.",
-                (0, 12), (101, 4), (1000, 3), (1001, 3), (1008, 3), (4000, 4), (18000, 4), (24001, 4), (24006, 3)),
-            // #23, 61.2%
-            Make(23, 61.2f, "Galaxy Reapers", Element.Cosmic, "Silent Galaxy stops the enemy while Artemis Scythe Gimps anything. Scythe Forever refills.",
-                (0, 13), (107, 4), (526, 2), (3000, 4), (3001, 3), (3003, 4), (23001, 2), (23002, 4), (24002, 4)),
-            // #24, 59.5%
-            Make(24, 59.5f, "Ninja Swarm", Element.Shadow, "Cheap Ninja Spirits and Danders flood the board under Evil Hideout. Caspian refills.",
-                (0, 11), (104, 2), (500, 3), (516, 1), (528, 1), (1008, 1), (5000, 1), (5003, 4), (5005, 3), (5006, 2), (6002, 4), (20000, 3), (25000, 4)),
-            // #25, 59.1%
-            Make(25, 59.1f, "Briar Garden", Element.Nature, "Faerie Queen grows every Nature legend as Nature cards are played. Briar Rose stuns.",
-                (0, 10), (101, 2), (521, 1), (1000, 4), (1001, 3), (1003, 4), (1008, 4), (13000, 2), (17004, 2), (18000, 4), (24001, 4)),
-            // #26, 56.5%
-            Make(26, 56.5f, "Space Time Giants", Element.Shadow, "Space Time digs to Kitsune Hattori and Aurora Brynn faster. Swords and spears.",
-                (0, 14), (105, 4), (5006, 4), (3003, 4), (5004, 3), (3002, 1), (24003, 4), (25000, 4), (528, 2)),
-            // #27, 56.2%
-            Make(27, 56.2f, "Matrix Witches", Element.Cosmic, "Matrix erases enemy stages. Witch Party arms Artemis and Iron Lady for Meltdown.",
-                (0, 12), (102, 4), (506, 3), (518, 3), (2000, 2), (3000, 4), (3006, 1), (4004, 2), (21000, 3), (23002, 2), (23004, 4)),
-            // #28, 55.1%
-            Make(28, 55.1f, "Sozin's Inferno", Element.Fire, "Ramp with Iron Lady, Ulgrim and Heatblast into Sozin's Comet (+5/+5 to Fire).",
-                (0, 14), (108, 1), (514, 3), (2000, 4), (2001, 3), (2002, 1), (2003, 3), (2004, 1), (2006, 2), (13002, 2), (15000, 3), (23000, 3)),
-            // #29, 53.6%
-            Make(29, 53.6f, "Rock Wall", Element.Wild, "The Rock (20 HP) times seven: Did Shaw Win Yet? crafts more. Super Saiyan and Cody Travis.",
-                (0, 14), (500, 2), (503, 2), (510, 2), (525, 2), (527, 3), (6000, 1), (6001, 2), (6003, 4), (19001, 4), (19002, 3), (20000, 1)),
-            // #30, 53.5%
-            Make(30, 53.5f, "Space Time Rush", Element.Shadow, "An extra card every turn for a cheap Dander, Ninja Spirit and Jiro flood.",
-                (0, 11), (105, 4), (516, 1), (523, 1), (526, 1), (2005, 3), (5003, 4), (5004, 3), (6002, 4), (20000, 4), (25000, 4)),
-            // #31, 52.7%
-            Make(31, 52.7f, "Last Hour", Element.Shadow, "Death's Hour sets every legend to 1 HP, then 0-cost Orbs and Ninja Spirits sweep up.",
-                (0, 10), (104, 2), (500, 3), (504, 2), (516, 2), (517, 1), (522, 3), (523, 1), (528, 3), (1006, 3), (5003, 4), (6002, 4), (20000, 2)),
-            // #32, 52.6%
-            Make(32, 52.6f, "Mustafar Burn", Element.Fire, "Molten Kor sets Mustafar and Heatblast burns. Fire legends are immune while the rest melt.",
-                (0, 11), (100, 2), (514, 4), (2001, 3), (2003, 3), (2004, 2), (2005, 3), (2006, 3), (15000, 3), (17002, 2), (25003, 4)),
-            // #33, 52.4%
-            Make(33, 52.4f, "Workshop Forge", Element.Fire, "Ulgrim's Workshop crafts every turn. Seven's cannons and crafted weapons arm the board.",
-                (0, 14), (514, 2), (2000, 1), (2001, 2), (2002, 4), (2003, 2), (2007, 4), (13002, 4), (24000, 4), (26000, 3)),
-            // #34, 52.3%
-            Make(34, 52.3f, "Reef Ninjas", Element.Shadow, "Mako's Reef with Ninja Spirits and Dullahan Jiro: every 1-HP ninja kills whatever it hits.",
-                (0, 12), (110, 4), (516, 3), (532, 2), (5000, 3), (5003, 4), (5005, 4), (23005, 2), (25000, 4), (25001, 2)),
-            // #35, 52.2%
-            Make(35, 52.2f, "Atlantis Snowfall", Element.Arctic, "Atlantis slows the enemy while Snowballs, Sunken Chests and Kaya's crafted Snowballs hit the player.",
-                (0, 11), (106, 4), (500, 3), (502, 3), (509, 1), (515, 4), (5006, 3), (7001, 4), (7002, 3), (24004, 4)),
-            // #36, 50.5%
-            Make(36, 50.5f, "Matrix Reapers", Element.Shadow, "Cheap Matrix wipes the enemy stage. Dark Mage and Mastermind slash with scythes.",
-                (0, 12), (102, 4), (500, 1), (4002, 4), (5002, 3), (5003, 3), (5005, 4), (23003, 3), (23005, 3), (25000, 3)),
-            // #37, 50.5%
-            Make(37, 50.5f, "Treasure Engine", Element.Magic, "Chests, Witch Party and crafting and drawing legends bury the opponent in cards.",
-                (0, 12), (506, 4), (518, 3), (519, 2), (2000, 2), (3005, 3), (4003, 2), (4004, 4), (5000, 2), (17000, 2), (23004, 4)),
-            // #38, 49.2%
-            Make(38, 49.2f, "Deathcap Storm", Element.Nature, "Orb weapons for Deathcap's board-wide Storm. Fait draws, Forest Spirits trade.",
-                (0, 13), (101, 2), (1000, 3), (1002, 4), (1006, 1), (1008, 3), (4004, 4), (22000, 2), (22001, 4), (24001, 4)),
-            // #39, 49.0%
-            Make(39, 49.0f, "Mustafar Walls", Element.Fire, "Iron Lady and Molten Kor tank while Mustafar melts the enemy. Scythes and lances finish.",
-                (0, 14), (100, 4), (510, 1), (514, 2), (2000, 4), (2003, 4), (2005, 2), (21000, 2), (23000, 4), (23003, 3)),
-            // #40, 47.7%
-            Make(40, 47.7f, "Enchanted Court", Element.Magic, "Arcadia's Pink Roses, Enchantress buffs and curses, Promotion for extra health.",
-                (0, 11), (506, 4), (507, 2), (518, 1), (519, 1), (4000, 4), (4001, 2), (4004, 4), (18000, 2), (22000, 4), (23004, 2), (24006, 3)),
-            // #41, 44.9%
-            Make(41, 44.9f, "Fire Nation", Element.Fire, "Fire swarm: Fury Shang and Fire Nation grow every Fire legend. Ancestor's Flame swords.",
-                (0, 10), (100, 1), (508, 3), (2001, 2), (2004, 3), (2005, 4), (2006, 4), (2007, 1), (5003, 2), (17002, 1), (23003, 2), (24000, 3), (25003, 4)),
-            // #42, 44.3%
-            Make(42, 44.3f, "Workshop Smiths", Element.Cosmic, "The Workshop plus crafting legends: Breaker Shang, Seven and Wu Shang with spears and gauntlets.",
-                (0, 12), (103, 4), (2006, 4), (2007, 3), (3002, 3), (3005, 4), (17003, 4), (24000, 3), (24003, 3)),
-            // #43, 44.3%
-            Make(43, 44.3f, "Space Time Chests", Element.Cosmic, "Space Time and Cosmic Chests flood the hand. Breaker Shang crafts more Cosmic cards.",
-                (0, 13), (105, 4), (3005, 4), (3001, 3), (3000, 3), (3003, 2), (512, 4), (506, 3), (21000, 2), (24003, 2)),
-            // #44, 43.2%
-            Make(44, 43.2f, "Wild Stampede", Element.Wild, "Dander rush into The Minotaur. A-Oooooo and Evil Hideout pump the pack.",
-                (0, 13), (104, 1), (513, 3), (521, 2), (529, 2), (6000, 4), (6001, 1), (6002, 3), (6003, 2), (13001, 3), (17001, 1), (19001, 1), (20000, 4)),
-            // #45, 43.0%
-            Make(45, 43.0f, "Petra Hideout", Element.Shadow, "Evil Hideout pumps Danders, Caspians and Raymesis; Petra comes down as a 21-power finisher.",
-                (0, 13), (104, 3), (500, 1), (528, 2), (5000, 3), (5001, 3), (5007, 2), (6002, 4), (13001, 1), (17000, 2), (17001, 3), (20000, 3)),
-            // #46, 42.7%
-            Make(46, 42.7f, "Astro Blasters", Element.Cosmic, "Glass cannons: Astro Commander (14 attack) and Hellshot Hattori, with Adrenaline for double shots.",
-                (0, 12), (500, 3), (515, 1), (525, 1), (3003, 1), (3004, 4), (3005, 4), (5004, 4), (15001, 4), (15003, 2), (24002, 2), (25000, 2)),
-            // #47, 42.4%
-            Make(47, 42.4f, "Lava Blasters", Element.Fire, "Mustafar melts non-Fire boards while Heatblast burns and Jhala slashes.",
-                (0, 10), (100, 4), (515, 2), (527, 1), (2001, 3), (2003, 4), (2004, 4), (2005, 4), (2006, 1), (15000, 3), (25003, 4)),
-            // #48, 42.2%
-            Make(48, 42.2f, "Hour Hideout", Element.Shadow, "Evil Hideout aggro with Danders and Ninjas; Death's Hour breaks walls.",
-                (0, 14), (104, 3), (504, 1), (513, 2), (522, 2), (5000, 3), (5003, 4), (5005, 1), (6002, 4), (20000, 4), (25000, 2)),
-            // #49, 42.0%
-            Make(49, 42.0f, "Fallout Blaze", Element.Fire, "Cheap Fire aggro with Fire Nation; Fallout clears the way when the board stalls.",
-                (0, 12), (100, 2), (508, 2), (514, 1), (530, 3), (2001, 2), (2002, 1), (2003, 1), (2004, 1), (2005, 2), (2006, 3), (2007, 2), (24000, 4), (25003, 4)),
-            // #50, 41.6%
-            Make(50, 41.6f, "Hideout Claws", Element.Wild, "Evil Hideout makes Dander a 9-power 1-drop. The Rock and The Minotaur hold the line with hammers.",
-                (0, 13), (104, 4), (513, 2), (529, 2), (6000, 3), (6002, 4), (6003, 3), (19001, 3), (20000, 4), (20001, 2)),
-            // #51, 40.9%
-            Make(51, 40.9f, "Art School", Element.Magic, "Chests and Art Class flood the board with cheap legends; Fait and Arcadia carry the weapons.",
-                (0, 13), (101, 2), (506, 4), (518, 1), (532, 4), (3006, 2), (4000, 3), (4004, 3), (18000, 1), (22000, 2), (23004, 2), (24006, 3)),
-            // #52, 40.7%
-            Make(52, 40.7f, "Final Form", Element.Shadow, "Shadow ramp: lots of Essence, Raymesis and Caspian hold the board, Final Form Petra ends it.",
-                (0, 15), (501, 2), (517, 2), (520, 1), (528, 2), (5000, 3), (5001, 3), (5007, 4), (6003, 1), (17000, 3), (17001, 1), (22000, 3)),
-            // #53, 40.4%
-            Make(53, 40.4f, "Workshop Thieves", Element.Magic, "The Workshop crafts while Caspian and Fait draw three. Dark Mage and Raymesis finish.",
-                (0, 12), (103, 4), (500, 1), (4002, 3), (4003, 2), (4004, 4), (5000, 3), (5001, 1), (17000, 4), (23003, 1), (23004, 1), (23005, 4)),
-            // #54, 40.4%
-            Make(54, 40.4f, "Shadow Giants", Element.Shadow, "Big Shadow bodies: Kitsune Hattori, Dark Mage, then Final Form Petra, with Tombstone and Vials.",
-                (0, 15), (501, 3), (506, 1), (516, 1), (519, 2), (522, 1), (528, 2), (4002, 3), (4003, 1), (5006, 2), (5007, 2), (17000, 2), (23005, 3), (25000, 2)),
-            // #55, 40.1%
-            Make(55, 40.1f, "Art Garden", Element.Nature, "Faerie Queen grows the Nature board with every Nature card; Art Class adds bodies.",
-                (0, 12), (101, 2), (521, 3), (532, 3), (1000, 3), (1001, 3), (1006, 3), (1008, 3), (18000, 4), (24001, 4)),
-            // #56, 39.9%
-            Make(56, 39.9f, "Ulgrim's Forge", Element.Fire, "The Workshop crafts a card every turn. Ulgrim, Seven and Heatblast with spears and axes.",
-                (0, 14), (103, 4), (514, 1), (2001, 2), (2002, 4), (2003, 1), (2006, 2), (2007, 4), (13002, 4), (24000, 4)),
-            // #57, 39.7%
-            Make(57, 39.7f, "Hour Sweep", Element.Shadow, "Death's Hour at 5 sets everything to 1 HP; Orbs, Ninja Spirits and Hellshot sweep up.",
-                (0, 13), (504, 3), (522, 4), (5000, 3), (5003, 4), (5004, 3), (5005, 3), (5007, 1), (15001, 2), (25000, 4)),
-            // #58, 39.2%
-            Make(58, 39.2f, "Axe Fans", Element.Wild, "Axe legends with Superfan Brynn and Evil Hideout: The Minotaur, Rayman and Jhala.",
-                (0, 13), (104, 2), (521, 2), (529, 1), (531, 4), (1003, 3), (2004, 2), (6000, 4), (13000, 3), (13001, 4), (13002, 2)),
-            // #59, 38.6%
-            Make(59, 38.6f, "Hideout Bombers", Element.Shadow, "Caspian draws and crafts Bouncy Bombs while Dander and Raymesis punch.",
-                (0, 10), (104, 4), (500, 1), (514, 1), (516, 1), (528, 1), (5000, 3), (5001, 1), (6002, 3), (6003, 3), (17000, 4), (17001, 4), (20000, 4)),
-            // #60, 38.1%
-            Make(60, 38.1f, "Blaster Barrage", Element.Shadow, "Every blaster legend (Hellshot Hattori, Heatblast, Astro Commander) with Revolvers and Blazing Fire.",
-                (0, 13), (500, 3), (521, 1), (2001, 2), (3004, 4), (5004, 4), (5006, 1), (15000, 4), (15001, 4), (15002, 2), (25000, 2)),
-            // #61, 37.2%
-            Make(61, 37.2f, "Frozen Fortress", Element.Arctic, "Alpine Kaya crafts Snowballs and Snowman Kor. Atlantis drains the rest.",
-                (0, 11), (106, 4), (109, 1), (502, 2), (509, 2), (515, 2), (7000, 2), (7001, 3), (7002, 4), (15002, 3), (19002, 2), (24004, 4)),
-            // #62, 36.1%
-            Make(62, 36.1f, "Fangwild Brawlers", Element.Nature, "Rayman Power Punches twice with Adrenaline. Fangwild keeps the punchers alive.",
-                (0, 13), (101, 4), (521, 2), (1003, 4), (1004, 2), (1006, 2), (1008, 3), (4003, 2), (13000, 4), (17004, 4)),
-            // #63, 35.9%
-            Make(63, 35.9f, "Fangwild Witches", Element.Magic, "Fait draws, Enchantress curses and Deathcap storms under Fangwild.",
-                (0, 13), (101, 4), (506, 4), (1002, 2), (4001, 2), (4004, 4), (22000, 4), (22001, 3), (23004, 4)),
-            // #64, 35.1%
-            Make(64, 35.1f, "Mustafar Spears", Element.Fire, "Fury Shang, Heatblast and Seven with spears and gauntlets under Mustafar. Fire Nation pumps.",
-                (0, 12), (100, 4), (505, 1), (508, 4), (516, 1), (2001, 2), (2003, 2), (2006, 4), (2007, 3), (17002, 4), (24000, 3)),
+            // #1, 72.0%
+            Make(1, 72.0f, "Frostbite Blades", Element.Arctic, "Frozen Edge on Ninja Spirit freezes a legend every turn; Dullahan Jiro makes more Ninja Spirits.",
+                (0, 14), (104, 2), (500, 1), (501, 2), (2004, 1), (5003, 4), (5004, 2), (5005, 3), (5006, 2), (7003, 1), (24007, 1), (25000, 3), (25002, 4)),
+            // #2, 70.4%
+            Make(2, 70.4f, "Ymir's Winter", Element.Arctic, "Snowman Kor and Ymir's Breath freeze the enemy board while the Arctic legends hit.",
+                (0, 15), (109, 1), (502, 2), (524, 3), (7000, 3), (7001, 2), (7002, 1), (7003, 2), (7004, 2), (15002, 1), (16001, 2), (17001, 2), (17004, 2), (24004, 2)),
+            // #3, 69.8%
+            Make(3, 69.8f, "Phantom Legion", Element.Shadow, "Dullahan Jiro summons a free Ninja Spirit every turn; Afterlife and Cursed Kunai refill.",
+                (0, 13), (500, 2), (516, 2), (523, 1), (533, 2), (5002, 2), (5003, 4), (5005, 4), (5006, 2), (6003, 2), (23005, 1), (24007, 1), (25000, 4)),
+            // #4, 69.4%
+            Make(4, 69.4f, "Scorch Axes", Element.Fire, "Big axe legends with Flashfire set every target on fire; Molten Kor brings Mustafar.",
+                (0, 14), (500, 2), (501, 1), (505, 2), (1003, 2), (2002, 2), (2003, 2), (2004, 2), (5001, 2), (6000, 2), (13002, 3), (13004, 2), (13009, 4)),
+            // #5, 69.0%
+            Make(5, 69.0f, "Bifrost Titans", Element.Cosmic, "Aurora Brynn with Bifrost Edge and Shattering Star; Superfan Brynn pumps every axe and spear.",
+                (0, 14), (503, 2), (512, 1), (531, 3), (3001, 2), (3002, 1), (3003, 4), (5001, 2), (6000, 2), (13003, 4), (24003, 3), (24005, 2)),
+            // #6, 66.4%
+            Make(6, 66.4f, "Permafrost Lords", Element.Arctic, "Axe legends with Chopsicle and Permafrost freeze every target they hit; Superfan Brynn pumps.",
+                (0, 15), (512, 1), (531, 3), (1003, 2), (3003, 3), (5001, 2), (6000, 2), (7002, 1), (13003, 1), (13005, 2), (13006, 3), (13007, 2), (13008, 1), (24003, 2)),
+            // #7, 65.7%
+            Make(7, 65.7f, "Silent Commander", Element.Cosmic, "Astro Commander hits for 14 and Silences the stage: only Cosmic legends can deal damage.",
+                (0, 14), (107, 3), (512, 2), (536, 2), (3000, 2), (3001, 2), (3002, 2), (3004, 4), (15004, 4), (17003, 1), (21000, 2), (24003, 2)),
+            // #8, 65.6%
+            Make(8, 65.6f, "Rock Bottom", Element.Wild, "Did Shaw Win Yet? crafts The Rocks; Minotaurs and hammers hit back.",
+                (0, 15), (104, 2), (507, 2), (513, 2), (525, 2), (527, 4), (6000, 3), (6003, 3), (19001, 4), (19004, 2), (20000, 1)),
+            // #9, 63.4%
+            Make(9, 63.4f, "Cody Control", Element.Wild, "Cody Travis and Tombstone remove threats; Raymesis, Dark Mage and Mastermind win the long game.",
+                (0, 15), (501, 1), (513, 1), (516, 2), (525, 3), (528, 3), (4002, 2), (5001, 2), (5002, 2), (6003, 2), (13004, 2), (17000, 1), (19001, 1), (23005, 3)),
+            // #10, 62.8%
+            Make(10, 62.8f, "Owl Parliament", Element.Arctic, "Snow Stalker summons a free Owl Spirit every turn; Atlantis and Ymir's Breath hold the rest.",
+                (0, 14), (106, 1), (502, 2), (509, 2), (510, 1), (524, 1), (7002, 2), (7003, 3), (7004, 4), (16000, 2), (16001, 3), (20001, 3), (24004, 2)),
+            // #11, 62.1%
+            Make(11, 62.1f, "Shadow Summit", Element.Shadow, "Kitsune Hattori finishes; Dark Duo, Forgeborne Chests and Tombstone keep the cards coming.",
+                (0, 14), (501, 1), (516, 1), (517, 3), (528, 3), (4002, 2), (5000, 1), (5004, 2), (5006, 4), (15001, 1), (23005, 2), (24007, 3), (25000, 3)),
+            // #12, 60.6%
+            Make(12, 60.6f, "Queen's Court", Element.Nature, "Every Nature card grows the board while Faerie Queen is out; Fangwild keeps them alive.",
+                (0, 13), (101, 1), (521, 2), (1000, 4), (1001, 2), (1003, 2), (1006, 3), (1008, 4), (13000, 1), (17004, 2), (18000, 2), (18001, 1), (24001, 3)),
+            // #13, 56.7%
+            Make(13, 56.7f, "Devourer", Element.Shadow, "Raymesis Devours the biggest legend and heals to full; Evil Hideout and Tombstone help.",
+                (0, 13), (104, 2), (501, 2), (516, 2), (528, 1), (5000, 2), (5001, 4), (5002, 2), (6000, 2), (13001, 2), (13004, 4), (17000, 2), (20002, 2)),
+            // #14, 56.2%
+            Make(14, 56.2f, "Lance Constellation", Element.Cosmic, "Orion and Artemis with Galaxy Lances; Silent Galaxy stops the non-Cosmic legends.",
+                (0, 13), (107, 1), (512, 1), (521, 2), (526, 2), (2000, 2), (3000, 4), (3001, 4), (21000, 4), (21001, 2), (23001, 3), (23002, 2)),
+            // #15, 56.0%
+            Make(15, 56.0f, "Knuckle Grove", Element.Nature, "Rayman's Power Punch with plenty of Gauntlets; Adrenaline punches twice.",
+                (0, 12), (107, 1), (501, 1), (507, 2), (521, 3), (1003, 4), (3002, 2), (3005, 2), (5000, 2), (5003, 1), (13000, 2), (17001, 2), (17003, 2), (17004, 4)),
+            // #16, 55.7%
+            Make(16, 55.7f, "Last Ember", Element.Fire, "Walls and Promotion stall; when the board is lost, Fallout wipes it and Iron Lady rebuilds first.",
+                (0, 15), (501, 1), (519, 2), (530, 3), (1004, 2), (2000, 2), (2002, 2), (2003, 3), (6003, 2), (19001, 2), (21001, 3), (23000, 2), (23003, 1)),
+            // #17, 55.0%
+            Make(17, 55.0f, "Pack Howl", Element.Wild, "Danders swarm early; A-Oooooo gives every Wild legend +4 attack.",
+                (0, 14), (104, 1), (513, 2), (523, 2), (527, 1), (529, 3), (6000, 2), (6001, 2), (6002, 4), (6003, 1), (13001, 2), (19001, 2), (20000, 4)),
+            // #18, 54.2%
+            Make(18, 54.2f, "Arcadia's Bloom", Element.Magic, "Arcadia's Pink Roses with Magic spears and Nature greatswords.",
+                (0, 13), (506, 2), (507, 2), (521, 2), (1000, 2), (1001, 2), (1008, 2), (4000, 4), (18000, 4), (18001, 3), (24006, 4)),
+            // #19, 53.2%
+            Make(19, 53.2f, "Workshop Meltdown", Element.Fire, "Ulgrim sets The Workshop; Iron Lady's Meltdown and Artemis's Gimp finish.",
+                (0, 14), (505, 2), (514, 2), (2000, 3), (2002, 4), (2007, 2), (3000, 2), (13002, 2), (21001, 4), (23000, 3), (23003, 2)),
+            // #20, 53.0%
+            Make(20, 53.0f, "Wildfire Blasters", Element.Fire, "Blasters legends with Blazing Fire set every target on fire; Mustafar adds chip damage.",
+                (0, 13), (500, 2), (505, 2), (521, 1), (2001, 4), (2003, 2), (3002, 1), (3004, 2), (5004, 3), (15000, 4), (15001, 3), (24000, 2), (25000, 1)),
+            // #21, 52.8%
+            Make(21, 52.8f, "Starfall Fists", Element.Cosmic, "Space Time draws extra cards; Wu Shang's Dsig hits every enemy legend.",
+                (0, 13), (105, 3), (500, 1), (512, 2), (521, 1), (3002, 4), (3005, 3), (4004, 2), (5000, 1), (5003, 1), (5006, 1), (17001, 2), (17003, 4), (24002, 2)),
+            // #22, 49.9%
+            Make(22, 49.9f, "Bouncy Bombers", Element.Shadow, "Caspian crafts a Bouncy Bomb every turn; Tombstone and Chests do the rest.",
+                (0, 13), (500, 4), (501, 1), (516, 2), (528, 1), (1003, 2), (3005, 2), (4003, 1), (5000, 4), (5001, 2), (13004, 2), (17000, 4), (17001, 2)),
+            // #23, 49.3%
+            Make(23, 49.3f, "Plague Alchemy", Element.Magic, "Plague Knight crafts Vials and battle cards every turn; Chests keep the hand full.",
+                (0, 14), (500, 2), (506, 4), (521, 1), (1003, 1), (3002, 3), (3005, 2), (4003, 4), (5000, 2), (17000, 3), (17001, 2), (17003, 1), (20000, 1)),
+            // #24, 48.6%
+            Make(24, 48.6f, "Double Tap", Element.Shadow, "Hellshot Hattori's Double Shot, then Adrenaline to fire it again.",
+                (0, 13), (500, 2), (501, 1), (505, 2), (521, 4), (523, 1), (2001, 1), (3004, 2), (5003, 2), (5004, 4), (15001, 4), (15004, 2), (25000, 2)),
+            // #25, 46.1%
+            Make(25, 46.1f, "Stampede Chest", Element.Wild, "The Minotaur with Buzz Axes; Wild Chests find more Wild cards.",
+                (0, 14), (503, 1), (506, 2), (513, 4), (521, 2), (529, 1), (6000, 4), (6001, 2), (6002, 2), (13001, 4), (19004, 2), (20000, 2)),
+            // #26, 43.6%
+            Make(26, 43.6f, "Wanted Saiyan", Element.Wild, "Wanted on The Rock forces the opponent to hit a wall; Super Saiyan makes it a threat.",
+                (0, 14), (503, 3), (525, 3), (535, 2), (6000, 3), (6002, 3), (6003, 3), (13001, 2), (19001, 3), (19004, 2), (20000, 2)),
+            // #27, 43.6%
+            Make(27, 43.6f, "Eclipse Ascendant", Element.Arctic, "Arctic legends and Owl Spirits; Full Eclipse gives them +5/+5.",
+                (0, 15), (109, 3), (509, 2), (515, 1), (7000, 2), (7001, 3), (7002, 3), (7003, 3), (7004, 2), (15002, 1), (16001, 1), (20001, 1), (24004, 3)),
+            // #28, 41.8%
+            Make(28, 41.8f, "Bubble Tide", Element.Arctic, "Bubble stuns the biggest threat; Water Tribe and Krabby Patty keep the Arctic legends up.",
+                (0, 12), (509, 3), (510, 3), (511, 4), (515, 1), (7001, 4), (7003, 4), (7004, 2), (15003, 3), (20001, 2), (24004, 2)),
+            // #29, 40.5%
+            Make(29, 40.5f, "Armored Glass", Element.Fire, "Full Armor keeps glass cannons like Jhala and Astro Commander alive; Wanted draws the hits.",
+                (0, 14), (521, 2), (535, 2), (536, 4), (2004, 4), (3004, 3), (5004, 2), (5006, 1), (13002, 1), (15001, 1), (15004, 3), (25003, 3)),
+            // #30, 38.2%
+            Make(30, 38.2f, "Evergrowth", Element.Nature, "Fangwild grows Nature and Magic walls every turn; Yumiko's Gimp finishes.",
+                (0, 13), (101, 3), (1001, 3), (1004, 1), (1005, 3), (1008, 1), (4000, 2), (4001, 2), (4004, 2), (18000, 2), (18001, 2), (19000, 3), (23004, 3)),
+            // #31, 37.3%
+            Make(31, 37.3f, "Matrix Breakers", Element.Cosmic, "Witch Scarlet sets Matrix to cancel the enemy stage; Breaker Shang crafts Cosmic cards.",
+                (0, 13), (512, 2), (3000, 2), (3001, 2), (3005, 4), (3006, 3), (4002, 1), (5002, 2), (17003, 2), (19003, 2), (21000, 3), (23002, 2), (24002, 2)),
+            // #32, 37.2%
+            Make(32, 37.2f, "Midnight Orbs", Element.Shadow, "Death's Hour sets every legend to 1 HP; Fox Spirit's Orbs finish them.",
+                (0, 14), (502, 1), (504, 4), (522, 3), (1005, 2), (3002, 2), (6001, 4), (6003, 2), (7000, 1), (7003, 1), (17003, 2), (19000, 1), (19001, 3)),
+            // #33, 36.4%
+            Make(33, 36.4f, "Snowball Fight", Element.Arctic, "Alpine Kaya crafts Snowballs every turn; Atlantis drains everything that isn't Arctic.",
+                (0, 14), (106, 3), (502, 4), (509, 2), (510, 1), (7000, 2), (7001, 3), (7002, 4), (7003, 1), (7004, 1), (15002, 2), (16001, 1), (24004, 2)),
+            // #34, 35.9%
+            Make(34, 35.9f, "Comet Rising", Element.Fire, "Cheap Fire legends grow with Fury Shang, then Sozin's Comet gives them +5/+5.",
+                (0, 13), (103, 1), (108, 3), (508, 2), (2001, 2), (2004, 3), (2005, 3), (2006, 4), (2007, 2), (17002, 1), (23000, 1), (24000, 2), (25003, 3)),
+            // #35, 33.6%
+            Make(35, 33.6f, "Ember Storm", Element.Fire, "The Firehawk sets every Storm target on fire; Leaves From the Vine lets the burn tick.",
+                (0, 13), (111, 1), (500, 2), (506, 2), (1002, 3), (2003, 2), (4002, 2), (4004, 2), (5002, 1), (22000, 2), (22001, 3), (22003, 3), (23000, 2), (24001, 2)),
+            // #36, 33.6%
+            Make(36, 33.6f, "Spore Storm", Element.Nature, "Deathcap's Storm with Nature Orbs hits every enemy legend.",
+                (0, 14), (506, 1), (518, 1), (521, 2), (1000, 2), (1002, 3), (1005, 2), (1008, 2), (4004, 2), (22000, 1), (22001, 4), (22002, 2), (24001, 3), (24003, 1)),
+            // #37, 31.0%
+            Make(37, 31.0f, "Witching Hour", Element.Magic, "Witch Party crafts a coven; Fait draws three.",
+                (0, 15), (506, 3), (507, 2), (518, 4), (519, 1), (3005, 2), (3006, 2), (4001, 1), (4003, 2), (4004, 3), (22000, 2), (23004, 3)),
+            // #38, 30.1%
+            Make(38, 30.1f, "Spirit Garden", Element.Nature, "Art Class crafts cheap legends; Ulgrim and Aurora Brynn are the big finishers.",
+                (0, 13), (506, 3), (532, 3), (1006, 3), (2002, 1), (2005, 1), (2007, 1), (3003, 1), (3005, 2), (5000, 2), (5003, 2), (6001, 2), (16000, 2), (17001, 2), (24002, 1), (25000, 1)),
+            // #39, 20.7%
+            Make(39, 20.7f, "Enchanted Ward", Element.Magic, "Enchantress buffs and curses; Promotions make the player hard to kill.",
+                (0, 14), (501, 1), (518, 1), (519, 2), (520, 2), (523, 1), (1001, 2), (4001, 4), (4002, 2), (4003, 2), (6003, 2), (19001, 1), (22000, 2), (23004, 3), (23005, 1)),
+            // #40, 12.6%
+            Make(40, 12.6f, "Petra's Ascension", Element.Shadow, "Ramp to Final Form Petra; Afterlife brings her back.",
+                (0, 16), (501, 2), (519, 2), (533, 2), (1004, 2), (4002, 2), (5000, 1), (5001, 2), (5003, 1), (5007, 3), (13000, 1), (17000, 2), (22000, 2), (23005, 2)),
         };
 
         static Starter Make(int rank, float winRate, string name, Element element, string description, params (int id, int count)[] entries)

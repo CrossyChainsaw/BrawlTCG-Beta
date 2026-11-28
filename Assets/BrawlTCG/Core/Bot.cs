@@ -325,7 +325,9 @@ namespace BrawlTCG.Core
             v += Potential(game, l) * 1.1;
             v += l.StackedWeapons.Count() * 0.4;
             if (l.IsBurned) v -= 1.5;
+            if (l.IsBleeding) v -= 2; // every attack costs it 2 HP
             if (l.IsStunned && l.Owner != game.ActivePlayer) v -= 1.5;
+            if (l.IsFrozen) v -= 3; // stuck until something hits it
             if (l.WhileInPlayEffect != null) v += 2;
             v += l.Attacks.Count(a => a.Kind == AttackKind.Craft || a.Kind == AttackKind.Draw || a.Kind == AttackKind.Summon) * 0.6;
             return v;
@@ -358,7 +360,7 @@ namespace BrawlTCG.Core
         /// <summary>Damage the legend can deal with an attack it can use (as if it hadn't attacked yet when <paramref name="ignoreUsed"/>).</summary>
         static int StrikeDamage(Game game, LegendCard l, bool ignoreUsed)
         {
-            if (l.IsStunned || !l.CanAttack || (!ignoreUsed && l.AttackedThisTurn)) return 0;
+            if (l.IsStunned || l.IsFrozen || !l.CanAttack || (!ignoreUsed && l.AttackedThisTurn)) return 0;
             int best = 0;
             foreach (Attack a in l.Attacks)
                 if (a.Kind == AttackKind.Strike && !a.OneHitKO && a.MeetsWeaponRequirements(l))

@@ -127,17 +127,39 @@ namespace BrawlTCG.Core
     public sealed class WeaponCard : Card
     {
         public Weapon Weapon { get; }
-        /// <summary>Extra damage this weapon adds when it matches its legend's element: 2 for the special 2-cost weapons, else 1.</summary>
+        /// <summary>Extra damage this weapon adds when it matches its legend's element: 2 for the special 2- and 3-cost weapons, else 1.</summary>
         public int ElementalBonus { get; }
+        /// <summary>The 3-cost weapons: an effect every attack of the legend holding it gets (sets the target on fire...).</summary>
+        public WeaponPerk Perk { get; }
         public override CardType Type => CardType.Weapon;
-        public override string Description => $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend to unlock attacks"
-            + (ElementalBonus > 1 ? $". Gives +{ElementalBonus} elemental bonus" : "");
+        public override string Description => Perk != WeaponPerk.None
+            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk)}"
+              + (ElementalBonus > 1 ? $". +{ElementalBonus} elemental bonus" : "")
+            : $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend to unlock attacks"
+              + (ElementalBonus > 1 ? $". Gives +{ElementalBonus} elemental bonus" : "");
 
-        public WeaponCard(int id, string name, int cost, Element element, string art, Weapon weapon)
+        public bool HasPerk(WeaponPerk perk) => (Perk & perk) != 0;
+
+        /// <summary>What the perks do, as card text: "All its attacks stun the target and make it bleed".</summary>
+        public static string PerkText(WeaponPerk perk)
+        {
+            var parts = new List<string>();
+            if ((perk & WeaponPerk.Burn) != 0) parts.Add("set the target on fire");
+            if ((perk & WeaponPerk.Freeze) != 0) parts.Add("freeze the target");
+            if ((perk & WeaponPerk.Bleed) != 0) parts.Add(parts.Count > 0 ? "make it bleed" : "make the target bleed");
+            if (parts.Count == 0) return "";
+            string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
+            return "All its attacks " + list;
+        }
+
+        /// <param name="elementalBonus">Overrides the bonus that comes with the cost (1, or 2 from 2 cost up).</param>
+        public WeaponCard(int id, string name, int cost, Element element, string art, Weapon weapon,
+            WeaponPerk perk = WeaponPerk.None, int? elementalBonus = null)
             : base(id, name, cost, element, art)
         {
             Weapon = weapon;
-            ElementalBonus = cost >= 2 ? 2 : 1;
+            ElementalBonus = elementalBonus ?? (cost >= 2 ? 2 : 1);
+            Perk = perk;
         }
 
         public static string GetArticle(string word)
@@ -194,6 +216,9 @@ namespace BrawlTCG.Core
     public sealed class LegendCard : Card
     {
         public const int BurnDamage = 1;
+        /// <summary>HP a bleeding legend loses every time it uses an attack.</summary>
+        public const int BleedDamage = 2;
+
 
         readonly int _baseHealth;
         readonly int _basePower;
@@ -232,8 +257,18 @@ namespace BrawlTCG.Core
         public Attack AttackAt(int index) => index == _attacks.Length ? AttackCatalogue.WeaponThrow : _attacks[index];
 
         /// <summary>Stunned legends cannot attack and their abilities are off. They can still be attacked and have cards played on them.</summary>
+        /// <summary>Stunned: can't use attacks this turn. Its abilities still work and cards can still be played on it.</summary>
         public bool IsStunned { get; internal set; }
+        /// <summary>
+        /// Frozen: can't use attacks, its abilities are off and its owner can't play cards on it. It lasts until the
+        /// next hit that lands (or stage damage), which shatters the ice. Freezing replaces a stun; a frozen legend can't
+        /// be stunned on top.
+        /// </summary>
+        public bool IsFrozen { get; internal set; }
+        public string FrozenBy { get; private set; }
         public bool IsBurned { get; internal set; }
+        /// <summary>Bleeding: loses <see cref="BleedDamage"/> HP every time it uses an attack, until cured.</summary>
+        public bool IsBleeding { get; internal set; }
         public bool CanAttack { get; internal set; } = true;
         public bool AttackedThisTurn { get; internal set; }
         public bool OnPlayingField { get; internal set; }
@@ -258,6 +293,7 @@ namespace BrawlTCG.Core
         /// <summary>What stunned / burned this legend most recently (only meaningful while it is stunned / burned).</summary>
         public string StunnedBy { get; private set; }
         public string BurnedBy { get; private set; }
+        public string BleedingBy { get; private set; }
 
         public override CardType Type => CardType.Legend;
         public override string Description => $"{_baseHealth}hp  {_basePower}att  " + (_baseArmor > 0 ? $"{_baseArmor}armor  " : "") + WeaponText();
@@ -286,7 +322,10 @@ namespace BrawlTCG.Core
             Armor = _baseArmor;
             StackedCards = new List<Card>();
             IsStunned = false;
+            IsFrozen = false;
+            FrozenBy = null;
             IsBurned = false;
+            IsBleeding = false;
             CanAttack = true;
             AttackedThisTurn = false;
             OnPlayingField = false;
@@ -295,6 +334,7 @@ namespace BrawlTCG.Core
             _modifiers = new List<StatModifier>();
             StunnedBy = null;
             BurnedBy = null;
+            BleedingBy = null;
         }
 
         protected override void CopyMutableState()
@@ -361,8 +401,25 @@ namespace BrawlTCG.Core
                 Armor--;
                 return true;
             }
+            Shatter(); // the hit breaks the ice: the legend is free again (no extra damage)
             LoseHealth(damage);
             return false;
+        }
+
+        /// <summary>Freezes the legend until a hit shatters it. A stun is replaced by the freeze.</summary>
+        public void Freeze()
+        {
+            IsFrozen = true;
+            FrozenBy = EffectContext.Current;
+            IsStunned = false;
+            StunnedBy = null;
+        }
+
+        /// <summary>Breaks the ice of a frozen legend (a hit or stage damage). Does nothing if it isn't frozen.</summary>
+        public void Shatter()
+        {
+            IsFrozen = false;
+            FrozenBy = null;
         }
 
         /// <summary>Gives the legend more armor (each point blocks one more hit).</summary>
@@ -443,17 +500,36 @@ namespace BrawlTCG.Core
                 LoseHealth(BurnDamage);
         }
 
-        /// <summary>Beta Cupcake: ends the legend's stun and burn.</summary>
+        /// <summary>Makes the legend bleed (any element can bleed).</summary>
+        public void SetBleed(bool bleed)
+        {
+            IsBleeding = bleed;
+            BleedingBy = bleed ? EffectContext.Current : null;
+        }
+
+        /// <summary>After the legend uses an attack: a bleeding legend loses <see cref="BleedDamage"/> HP.</summary>
+        internal void TakeBleedDamage()
+        {
+            if (IsBleeding)
+                LoseHealth(BleedDamage);
+        }
+
+        /// <summary>Beta Cupcake: ends the legend's stun, freeze, burn and bleeding.</summary>
         public void CureStatuses()
         {
             IsStunned = false;
             StunnedBy = null;
+            IsFrozen = false;
+            FrozenBy = null;
             IsBurned = false;
             BurnedBy = null;
+            IsBleeding = false;
+            BleedingBy = null;
         }
 
         public void Stun()
         {
+            if (IsFrozen) return; // frozen already covers it
             IsStunned = true;
             StunnedBy = EffectContext.Current;
         }

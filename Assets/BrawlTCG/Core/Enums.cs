@@ -11,6 +11,22 @@ namespace BrawlTCG.Core
         Shadow,
     }
 
+    /// <summary>
+    /// What a special weapon (3 cost and up) adds to every attack of the legend holding it. Flags: a weapon can have
+    /// several (Permafrost: Stun | Bleed). <see cref="None"/> for normal weapons.
+    /// </summary>
+    [System.Flags]
+    public enum WeaponPerk
+    {
+        None = 0,
+        /// <summary>Every hit sets the target legend on fire.</summary>
+        Burn = 1,
+        /// <summary>Every hit freezes the target legend.</summary>
+        Freeze = 2,
+        /// <summary>Every hit makes the target legend bleed.</summary>
+        Bleed = 4,
+    }
+
     public enum Weapon
     {
         Any,

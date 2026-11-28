@@ -514,18 +514,18 @@ namespace BrawlTCG.UnityApp
                 int shown = Mathf.Min(legend.StackedCards.Count, 4);
                 // Darkened: used up this turn, or (your side) waiting for the opponent's turn to end.
                 bool idle = bottom && WaitingForOpponent;
-                bool spent = idle || legend.AttackedThisTurn && p == _game.ActivePlayer && !legend.IsStunned;
+                bool spent = idle || legend.AttackedThisTurn && p == _game.ActivePlayer && !legend.IsStunned && !legend.IsFrozen;
                 for (int k = shown - 1; k >= 0; k--)
                 {
                     CardView stacked = AddCard(legend.StackedCards[k], true, x, y - 14 * (k + 1), p, BoardZone.Stacked, k);
                     if (spent) stacked.SetDimmed(true); // darkened together with their legend
                 }
 
-                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned);
+                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned && !legend.IsFrozen);
                 _legendViews.Add(view);
 
                 if (idle) view.SetDimmed(true);
-                if (legend.IsStunned) { /* ribbon is painted on the card */ }
+                if (legend.IsStunned || legend.IsFrozen) { /* ribbon is painted on the card */ }
                 else if (legend.AttackedThisTurn && p == _game.ActivePlayer)
                 {
                     // Used up for this turn: darkened so it reads at a glance (no label needed).
@@ -1130,6 +1130,13 @@ namespace BrawlTCG.UnityApp
 
         // ───────────────────────────── Detail panel (DetailedCardControl) ─────────────────────────────
 
+        static bool HasPerk(LegendCard legend, WeaponPerk perk)
+        {
+            foreach (WeaponCard w in legend.StackedWeapons)
+                if (w.HasPerk(perk)) return true;
+            return false;
+        }
+
         /// <summary>How many cards with the same id as <paramref name="card"/> are still in its owner's deck.</summary>
         static int CopiesInDeck(Card card)
         {
@@ -1199,7 +1206,7 @@ namespace BrawlTCG.UnityApp
             var close = Theme.Ghost(t, "×", W - 62, 18, 44, 44, CloseDetail, 30);
             close.GetComponentInChildren<Text>().font = Theme.Body;
 
-            CardView big = CardView.Create(t, card, true, 24, 24, 1.9f, card is LegendCard l0 && l0.IsStunned);
+            CardView big = CardView.Create(t, card, true, 24, 24, 1.9f, card is LegendCard l0 && l0.IsStunned && !l0.IsFrozen);
             foreach (Graphic g in big.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
 
             // Info column
@@ -1257,9 +1264,9 @@ namespace BrawlTCG.UnityApp
                 string effects = TriggerIcons.SplitCardText(legend).abilities;
                 if (!string.IsNullOrWhiteSpace(effects))
                 {
-                    // A stunned legend's abilities are turned off (Game skips its triggers): shown dimmed.
-                    bool off = legend.IsStunned && legend.OnPlayingField;
-                    Theme.Label(t, off ? "ABILITIES  ·  OFF WHILE STUNNED" : "ABILITIES", 16, off ? Theme.TextDim : Theme.Gold, 24, y + 4, 400, 22, display: true);
+                    // A frozen legend's abilities are turned off (Game skips its triggers): shown dimmed.
+                    bool off = legend.IsFrozen && legend.OnPlayingField;
+                    Theme.Label(t, off ? "ABILITIES  ·  OFF WHILE FROZEN" : "ABILITIES", 16, off ? Theme.TextDim : Theme.Gold, 24, y + 4, 400, 22, display: true);
                     int[] mentioned = CardReferences.For(card);
                     float textW = W - 48;
                     if (mentioned != null)
@@ -1327,7 +1334,7 @@ namespace BrawlTCG.UnityApp
             return y + 44;
         }
 
-        const string BuffHex = "#8CFFA0", DebuffHex = "#FF8C8C", StatusHex = "#F5C04A", FireHex = "#FFA060", SpentHex = "#B4B9D2", WantedHex = "#E8C48C", ArmorHex = "#96BEEB";
+        const string BuffHex = "#8CFFA0", DebuffHex = "#FF8C8C", StatusHex = "#F5C04A", FireHex = "#FFA060", SpentHex = "#B4B9D2", WantedHex = "#E8C48C", ArmorHex = "#96BEEB", BloodHex = "#FF5A6E", IceHex = "#96D7FF";
 
         /// <summary>One EFFECTS row: its icon, the full text, and a shorter text for when rows go two to a line.</summary>
         readonly struct EffectRow
@@ -1344,6 +1351,18 @@ namespace BrawlTCG.UnityApp
         List<EffectRow> LegendEffects(LegendCard legend)
         {
             var rows = new List<EffectRow>();
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Burn)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
+                    Line(FireHex, "Attacks set targets on fire", w.Name, null),
+                    Line(FireHex, "Fiery attacks", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Bleed)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
+                    Line(BloodHex, "Attacks make targets bleed", w.Name, null),
+                    Line(BloodHex, "Bleeding attacks", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Freeze)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
+                    Line(IceHex, "Attacks freeze targets", w.Name, null),
+                    Line(IceHex, "Freezing attacks", w.Name, null)));
             if (legend.Armor > 0)
             {
                 string hits = legend.Armor == 1 ? "the next hit" : $"the next {legend.Armor} hits";
@@ -1360,14 +1379,22 @@ namespace BrawlTCG.UnityApp
                     Line(DebuffHex, "Can't deal damage", stage, leaves ? "no legend can deal damage" : "only Cosmic legends can deal damage"),
                     Line(DebuffHex, "Can't deal damage", stage, null)));
             }
+            if (legend.IsFrozen)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
+                    Line(IceHex, "Frozen", legend.FrozenBy, "no attacks, no cards on it, abilities off; the next hit or stage damage shatters it"),
+                    Line(IceHex, "Frozen", legend.FrozenBy, null)));
             if (legend.IsStunned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
-                    Line(StatusHex, "Stunned", legend.StunnedBy, "skips its next attack, abilities off"),
+                    Line(StatusHex, "Stunned", legend.StunnedBy, "skips its next attack; abilities and cards still work"),
                     Line(StatusHex, "Stunned", legend.StunnedBy, null)));
             if (Game.IsWanted(legend))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Wanted,
                     Line(WantedHex, "Wanted", "Wanted", "the opponent can only attack Wanted legends"),
                     Line(WantedHex, "Wanted", "Wanted", null)));
+            if (legend.IsBleeding)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
+                    Line(BloodHex, "Bleeding", legend.BleedingBy, $"-{LegendCard.BleedDamage} HP every time it attacks"),
+                    Line(BloodHex, $"Bleeding  -{LegendCard.BleedDamage} HP per attack", legend.BleedingBy, null)));
             if (legend.IsBurned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
                     Line(FireHex, "Burned", legend.BurnedBy, "-1 HP at the start of each of its turns"),
@@ -1523,6 +1550,16 @@ namespace BrawlTCG.UnityApp
             name.verticalOverflow = VerticalWrapMode.Truncate;
             var tags = new List<string>();
             if (attack.EffectText != null) tags.Add(attack.EffectText);
+            // 3-cost perk weapons on the legend: its damaging attacks set the target on fire / stun it too.
+            bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
+            if (hits && HasPerk(legend, WeaponPerk.Burn) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
+                tags.Add("SETS TARGET ON FIRE");
+            if (hits && HasPerk(legend, WeaponPerk.Freeze) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
+                tags.Add("FREEZES TARGET");
+            if (hits && HasPerk(legend, WeaponPerk.Bleed))
+                tags.Add("MAKES TARGET BLEED");
+            if (legend.IsBleeding)
+                tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");
             if (attack.Kind != AttackKind.Strike) tags.Add(attack.Kind.ToString().ToUpperInvariant());
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL ENEMIES");
