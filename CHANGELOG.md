@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.13.0 Beta
+
+Burn a weapon for Essence, freeze toned down, and a help screen for every icon. **Can't play online with v1.12.x.**
+
+### Burn a Weapon
+
+- **New action:** open one of your legends and press **BURN A WEAPON**, then choose one of its weapons. It goes to your discard pile and you get **+1 Essence this turn**, whatever the weapon cost.
+  - Only before that legend attacks this turn. You can burn more than one.
+  - **A frozen legend that burns a weapon breaks free of the ice.**
+- The bot can burn weapons too.
+
+### Freeze changes
+
+- **Hitting a frozen legend only shatters the ice.** It no longer freezes it again, so a freezing attack or weapon can't keep a legend frozen turn after turn.
+- **Losing health doesn't break the ice.** Stage damage, burn and bleeding leave a frozen legend frozen; only a hit does.
+- **Leaves From the Vine** cures every legend of stun, freeze, burn and bleeding at the start of each turn, before healing it (nothing can be hit there, so a freeze would last as long as the stage).
+
+### Card changes
+
+- **Snowman Kor's Freeze** works with any weapon (Gauntlets or Hammer) and **burns 1 weapon** each time.
+- **Glacier's Grace** (Arctic Spear) is now a special weapon: **3** Essence, **freezes every target**.
+- **Snow Arrow** costs **3** Bow (was 2).
+- **Ymir's Breath** costs **8** (was 6).
+- **Beta Cupcake** costs **1** (was 3).
+
+### Match screen
+
+- **Icon help:** a **?** button next to the gear lists every icon in the game and what it means.
+
+### Online
+
+- **The intro coin flip can't be skipped in online matches** (#79).
+
 ## v1.12.0 Beta
 
 Freezing and bleeding, special weapons that power up every attack, and 40 brand-new premade decks. **Can't play online with v1.11.x.**
