@@ -99,6 +99,7 @@ namespace BrawlTCG.Core
 
         // ───────────── Default weapon attacks ─────────────
         public static readonly Attack Spear_Stab = new Attack("Spear Stab", 0, Weapon.Spear, 1, Default);
+        public static readonly Attack Spear_CosmicSlam = new Attack("Cosmic Slam", 3, Weapon.Spear, 2, Default);
         public static readonly Attack Cannon_Blast = new Attack("Cannon Blast", 0, Weapon.Cannon, 1, Default);
         public static readonly Attack Orb_Throw = new Attack("Orb Throw", 3, Weapon.Orb, 1, Default, weaponOneBurnAmount: 1);
         public static readonly Attack Orb_Swing = new Attack("Orb Swing", 0, Weapon.Orb, 1, Default);
@@ -114,11 +115,11 @@ namespace BrawlTCG.Core
             (a, t, atk, g) => OneHitKO(t), weaponOneBurnAmount: 2, oneHitKO: true);
         public static readonly Attack Axe_Swing = new Attack("Axe Swing", 0, Weapon.Axe, 1, Default);
         public static readonly Attack Gauntlets_Punch = new Attack("Punch", 0, Weapon.Gauntlets, 1, Default);
-        public static readonly Attack Gauntlets_PowerPunch = new Attack("Power Punch", 4, Weapon.Gauntlets, 2, Default);
+        public static readonly Attack Gauntlets_PowerPunch = new Attack("Power Punch", 3, Weapon.Gauntlets, 2, Default);
         public static readonly Attack Katar_Slash = new Attack("Slash", 0, Weapon.Katars, 1, Default);
         public static readonly Attack Sword_Slash = new Attack("Slash", 0, Weapon.Sword, 1, Default);
         public static readonly Attack Blaster_Shot = new Attack("Shot", 0, Weapon.Blasters, 1, Default);
-        public static readonly Attack Blaster_DoubleShot = new Attack("Double Shot", 5, Weapon.Blasters, 2, Default);
+        public static readonly Attack Blaster_DoubleShot = new Attack("Double Shot", 3, Weapon.Blasters, 2, Default);
 
         // ───────────── Stun ─────────────
         public static readonly Attack Any_BlowAKiss = new Attack("Blow a Kiss", Status, Weapon.Any, 1,

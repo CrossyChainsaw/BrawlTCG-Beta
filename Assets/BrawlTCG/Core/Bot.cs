@@ -325,6 +325,8 @@ namespace BrawlTCG.Core
         static double LegendValue(Game game, LegendCard l)
         {
             double v = 4; // being on the field (blocks direct hits, uses a slot)
+            // Imposter decoy: can't attack and any damage eliminates it, so it is worth a slot and a soaked hit.
+            if (l.IsImposter) return v + 0.55 + l.Armor * 2.5;
             v += Math.Max(0, l.CurrentHP) * 0.55 + Math.Max(0, l.BaseHealth - l.CurrentHP) * 0.05;
             v += l.Armor * 2.5; // each point soaks a whole hit
             v += Potential(game, l) * 1.1;

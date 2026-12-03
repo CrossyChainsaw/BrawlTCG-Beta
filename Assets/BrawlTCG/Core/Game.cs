@@ -185,6 +185,7 @@ namespace BrawlTCG.Core
 
             ResolveDeaths();
             p.Essence = p.EssenceField.Count;
+            p.BluffEssence = 0;
             CheckGameOver();
         }
 
@@ -299,6 +300,8 @@ namespace BrawlTCG.Core
                 {
                     if (!(card is BattleCard battle)) return "That is not a Battle card.";
                     if (me.Essence < card.Cost) return "Not enough Essence";
+                    if (battle.Id == EffectCatalogue.ImposterId && me.PlayingField.Count >= MaxLegendsOnField)
+                        return $"Already {MaxLegendsOnField} Legends";
                     if (battle.PicksFromDiscard)
                     {
                         if (!me.DiscardPile.Any(c => c is LegendCard)) return "No legend in your discard pile";
@@ -463,8 +466,31 @@ namespace BrawlTCG.Core
             PostPlayEffects(player, weapon);
         }
 
+        /// <summary>
+        /// Imposter (#48): a copy of a random legend the player could have paid for goes onto their field as a decoy.
+        /// They really pay the Imposter's cost; the rest of the legend's cost is bluffed (see <see cref="Player.BluffEssence"/>).
+        /// The Imposter card stays with the decoy and goes to the discard pile when the decoy is eliminated.
+        /// </summary>
+        void PlayImposter(Player player, BattleCard imposter)
+        {
+            var decoy = (LegendCard)CardCatalogue.CreateRandomLegend(Rng, player.Essence);
+            decoy.ImposterSource = imposter;
+            decoy.Owner = player;
+            PayAndRemoveFromHand(player, imposter);
+            player.BluffEssence += Math.Max(0, decoy.Cost - imposter.Cost);
+            player.PlayingField.Add(decoy);
+            decoy.OnPlayingField = true;
+            ActiveStage?.WhileInPlayEffect?.Invoke(decoy, ActiveStage, this, ActiveStage);
+            PostPlayEffects(player, decoy);
+        }
+
         void PlayBattleCard(Player player, BattleCard battle, LegendCard target)
         {
+            if (battle.Id == EffectCatalogue.ImposterId)
+            {
+                PlayImposter(player, battle);
+                return;
+            }
             if (battle.TargetRequired)
             {
                 battle.WhenPlayedEffect?.Invoke(target, battle, this, battle);
@@ -493,7 +519,7 @@ namespace BrawlTCG.Core
             ResolveDeaths();
             foreach (LegendCard legend in GetAllLegendsOnPlayingField())
             {
-                if (legend.WhileInPlayEffect != null && legend.OnPlayingField && !legend.IsFrozen) // frozen: abilities off
+                if (legend.WhileInPlayEffect != null && legend.OnPlayingField && !legend.IsFrozen && !legend.IsImposter) // frozen: abilities off
                     legend.WhileInPlayEffect.Invoke(null, legend, this, playedCard);
             }
             ResolveDeaths();
@@ -515,6 +541,7 @@ namespace BrawlTCG.Core
             if (!legend.OnPlayingField) return "This legend is not on the playing field.";
             if (legend.IsFrozen) return "This legend is frozen.";
             if (legend.IsStunned) return "This legend is stunned.";
+            if (legend.IsImposter) return "An Imposter can't attack.";
             if (legend.AttackedThisTurn) return "This legend already attacked this turn";
             // Silent Galaxy turns CanAttack off for non-Cosmic legends: they can't deal damage, but can still craft, set, summon...
             if (!legend.CanAttack && attack.Kind == AttackKind.Strike)
@@ -893,6 +920,13 @@ namespace BrawlTCG.Core
             legend.StackedCards.Clear();
             legend.OnPlayingField = false;
             owner.PlayingField.Remove(legend);
+            if (legend.IsImposter)
+            {
+                // Revealed: the decoy is gone and the Imposter card takes its place in the discard pile. No abilities.
+                Discard(owner, legend.ImposterSource);
+                Notify($"{legend.Name} was an Imposter!");
+                return;
+            }
             Discard(owner, legend);
             // "When Eliminated" (e.g. Final Form Petra). It runs after the legend has left the field, so it can't hit itself.
             legend.WhenDiscardedEffect?.Invoke(null, legend, this, legend);
@@ -920,10 +954,10 @@ namespace BrawlTCG.Core
             sb.Append($"T{TurnNumber} A{ActiveIndex} S{ActiveStage?.Id ?? -1}/{ActiveStageOwner?.Index ?? -1} D{DrawCardStartTurn} O{IsOver}{Winner?.Index} R{ChoosingStartingHands}{_chosenStartingHand[0]}{_chosenStartingHand[1]};");
             foreach (Player p in _players)
             {
-                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
+                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

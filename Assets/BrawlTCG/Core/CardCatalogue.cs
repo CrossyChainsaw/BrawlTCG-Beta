@@ -77,6 +77,7 @@ namespace BrawlTCG.Core
             Legend(3003, "Aurora Brynn", 5, Element.Cosmic, "AuroraBrynn", 10, 16, Weapon.Axe, Weapon.Spear, A(AC.Axe_Swing, AC.Spear_Stab)),
             Legend(3004, "Astro Commander", 4, Element.Cosmic, "AstralCoreAda", 14, 3, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.AstroCommander_Silence)),
             Legend(3005, "Breaker Shang", 2, Element.Cosmic, "Breaker_Shang", 5, 3, Weapon.Gauntlets, Weapon.Spear, A(AC.Spear_Stab, AC.Gauntlets_Punch, AC.Any_CraftCosmicCard)),
+            Legend(3007, "High Priestess", 5, Element.Cosmic, "HighPriestess", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Any_CraftCosmicCard)),
             Legend(3006, "Witch Scarlet", 2, Element.Cosmic, "WitchScarlet", 1, 6, Weapon.Hammer, Weapon.RocketLance, A(AC.Hammer_Swing, AC.Lance_Poke, AC.Any_GenerateAndPlayMatrix)),
             // Magic legends
             Legend(4000, "Arcadia", 3, Element.Magic, "FaerieQueen", 6, 8, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Greatsword_Swing, AC.Greatsword_String, AC.Arcadia_PinkRoses)),
@@ -93,6 +94,7 @@ namespace BrawlTCG.Core
             Legend(5005, "Dullahan Jiro", 3, Element.Shadow, "DullahanJiro", 5, 7, Weapon.Sword, Weapon.Scythe, A(AC.Sword_Slash, AC.Scythe_Slash, AC.Jiro_SpawnAndPlayNinjaSpirit)),
             Legend(5006, "Kitsune Hattori", 6, Element.Shadow, "Kitsune", 15, 13, Weapon.Sword, Weapon.Spear, A(AC.Sword_Slash, AC.Spear_Stab)),
             Legend(5007, "Final Form Petra", 10, Element.Shadow, "FinalFormPetra", 18, 25, Weapon.Gauntlets, Weapon.Orb, A(AC.Gauntlets_Punch, AC.Orb_Swing), whenEliminated: EC.Fallout),
+            Legend(5008, "Crow", 3, Element.Shadow, "Crow", 5, 1, Weapon.Katars, null, A(AC.Owl_WingAttack)),
             // Wild legends
             Legend(6000, "The Minotaur", 5, Element.Wild, "Teros", 10, 15, Weapon.Axe, Weapon.Hammer, A(AC.Axe_Swing, AC.Hammer_Swing)),
             Legend(6001, "Fox Spirit", 2, Element.Wild, "Fox_Spirit", 1, 6, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Yumiko_GrabOrbs)),
@@ -102,7 +104,7 @@ namespace BrawlTCG.Core
             Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Kor_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),
             Legend(7002, "Alpine Kaya", 4, Element.Arctic, "AlpineKaya", 2, 16, Weapon.Spear, Weapon.Bow, A(AC.Kaya_CraftSnowball, AC.Kaya_BuildASnowman)),
-            Legend(7003, "Owl Spirit", 3, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
+            Legend(7003, "Owl Spirit", 4, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
             Legend(7004, "Snow Stalker", 5, Element.Arctic, "SnowStalker", 8, 18, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
 
             // Weapons
@@ -215,6 +217,7 @@ namespace BrawlTCG.Core
             new BattleCard(533, "Afterlife", 3, "When Played: Return a legend of your choice from your discard pile to your hand", Element.Shadow, "Afterlife", true, false, false, EC.Afterlife, picksFromDiscard: true),
             new BattleCard(534, "Beta Cupcake", 1, "When Played: Cures a legend of every status effect (stun, freeze, burn and bleeding)", Element.Magic, "BetaCupcake", true, false, true, EC.BetaCupcake),
             new BattleCard(536, "Full Armor", 5, "When Played: Gives a legend 2 armor. Each armor blocks one hit from an attack, whatever the damage", Element.Fire, "FullArmor", true, false, true, EC.FullArmor),
+            new BattleCard(EC.ImposterId, "Imposter", 1, "When Played: Puts a decoy on your field, disguised as a random legend you could have paid for. Your opponent sees a normal legend and the full cost being paid. It can't attack, its abilities are off, and any damage reveals and eliminates it", Element.Shadow, "Imposter", true, false, false, EC.Imposter, targetRequired: false),
             new BattleCard(537, "Snow Globe", 3, "When Played: Freeze a legend", Element.Arctic, "SnowGlobe", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.SnowGlobe),
             new BattleCard(EC.WantedId, "Wanted", 3, "Play on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
         };

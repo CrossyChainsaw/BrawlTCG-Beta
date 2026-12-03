@@ -369,6 +369,15 @@ namespace BrawlTCG.Core
             "Stun a legend",
             (target, card, game, played) => StunLegendCard(target));
 
+        public const int ImposterId = 538;
+
+        /// <summary>
+        /// Imposter (#48). The game plays it itself (<see cref="Game"/>.PlayImposter), so this only gives the description.
+        /// </summary>
+        public static readonly Effect Imposter = new Effect(
+            "Summon a decoy disguised as a random legend",
+            (target, card, game, played) => { });
+
         /// <summary>Snow Globe: freezes the targeted opposing legend until a hit shatters it.</summary>
         public static readonly Effect SnowGlobe = new Effect(
             "Freeze a legend",
