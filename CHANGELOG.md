@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.14.0 Beta
+
+Stunning weapons, the Imposter, two new legends and fifteen new weapons. **Can't play online with v1.13.x.**
+
+### Imposter
+
+- **New battle card: Imposter** (1 Essence, Shadow). It puts a decoy on your field, disguised as a random legend you could have paid for.
+  - **Your opponent sees a normal legend being played**, and sees the full cost of that legend spent from your Essence. You really pay 1, so you can keep playing cards, but spending past what they think you have may give it away.
+  - The decoy **can't attack** and its abilities are off. **Any damage reveals it**: it is eliminated and the Imposter card goes to your discard pile.
+  - Only you see the **IMPOSTER** tag on it (#48).
+
+### Stunning weapons
+
+- **New weapon perk: stun.** Every hit that deals damage stuns the target, so it can't attack on its next turn (#77).
+- **Spark of Madness** (Shadow Rocket Lance), **Ani Electrode** (Cosmic Blasters), **Thermal Runaway** (Cosmic Spear) and **Circuit Breaker** (Shadow Hammer): 3 Essence, stun every target.
+- **Empress' Favor** (Fire Bow): 4 Essence, sets every target on fire and stuns it.
+
+### New cards
+
+- **Crow** (3 Essence, Shadow legend): 5 ATK, 1 HP, Katars. Wing Attack.
+- **High Priestess** (5 Essence, Cosmic legend): 8 ATK, 18 HP, Spear / Katars. Spear Stab, **Cosmic Slam** (2 Spears, +3), Slash and Craft Cosmic Card.
+- **Snow Globe** (3 Essence, Arctic battle card): freezes an opposing legend.
+- **Axe of 1000 Battles** (Fire Axe): 4 Essence, sets every target on fire and makes it bleed.
+- **Menace Maul** (Shadow Hammer): 3 Essence, makes every target bleed.
+- **Core Collapse** (Cosmic Rocket Lance), **Eldritch Core** (Nature Orb) and **Twinkling Justice** (Cosmic Axe): 2 Essence.
+- **Ship Wheel** (Arctic Axe), **Koa Wood Axe** (Wild Axe) and **Dwarven-Forged Axe** (Fire Axe): 1 Essence.
+
+### Card changes
+
+- **Owl Spirit** costs **4** (was 3).
+- **Power Punch** (Rayman) deals **+3** (was +4).
+- **Double Shot** (Hellshot Hattori) deals **+3** (was +5).
+
 ## v1.13.0 Beta
 
 Burn a weapon for Essence, freeze toned down, and a help screen for every icon. **Can't play online with v1.12.x.**
