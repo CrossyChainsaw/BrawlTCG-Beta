@@ -13,9 +13,10 @@ namespace BrawlTCG.Core
             int damage = Attack.CalculateDamage(attacker, attack);
             if (target is LegendCard legend)
             {
+                bool wasFrozen = legend.IsFrozen;
                 bool blocked = legend.TakeHit(damage); // armor can block it
                 if (burn) legend.SetBurn(true);
-                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, legend);
+                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, legend, wasFrozen);
                 return blocked;
             }
             if (target is Player player)
@@ -26,9 +27,9 @@ namespace BrawlTCG.Core
         /// <summary>
         /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk.
         /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen.
-        /// Either is credited to the weapon.
+        /// Either is credited to the weapon. A hit on a legend that was frozen only shatters it: no new freeze.
         /// </summary>
-        static void ApplyWeaponPerks(LegendCard attacker, LegendCard target)
+        static void ApplyWeaponPerks(LegendCard attacker, LegendCard target, bool wasFrozen)
         {
             if (attacker == null) return;
             foreach (WeaponCard w in attacker.StackedWeapons)
@@ -39,7 +40,7 @@ namespace BrawlTCG.Core
                     try { target.SetBurn(true); }
                     finally { EffectContext.Pop(); }
                 }
-                if (w.HasPerk(WeaponPerk.Freeze) && !target.IsFrozen)
+                if (w.HasPerk(WeaponPerk.Freeze) && !wasFrozen && !target.IsFrozen)
                 {
                     EffectContext.Push(w.Name);
                     try { target.Freeze(); }
@@ -56,11 +57,12 @@ namespace BrawlTCG.Core
 
         /// <summary>
         /// A hit that also freezes (Freeze, Snow Arrow). When armor blocks the hit, the freeze is blocked too. On a frozen
-        /// legend the hit shatters the ice first (extra damage), then freezes it again.
+        /// legend the hit only shatters the ice (no extra damage): it doesn't freeze it again.
         /// </summary>
         static void HitAndFreeze(LegendCard attacker, object target, Attack attack)
         {
-            if (!DefaultAttack(attacker, target, attack) && target is LegendCard legend)
+            bool wasFrozen = target is LegendCard l && l.IsFrozen;
+            if (!DefaultAttack(attacker, target, attack) && !wasFrozen && target is LegendCard legend)
                 legend.Freeze();
         }
 
@@ -115,8 +117,9 @@ namespace BrawlTCG.Core
         public static readonly Attack Any_BlowAKiss = new Attack("Blow a Kiss", Status, Weapon.Any, 1,
             (a, t, atk, g) => EffectCatalogue.StunLegendCard(t),
             kind: AttackKind.Hex);
-        public static readonly Attack Gauntlets_Freeze = new Attack("Freeze", 0, Weapon.Gauntlets, 1,
-            (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET");
+        // Snowman Kor: any weapon (he can only hold Gauntlets or Hammers), and every freeze burns one of them.
+        public static readonly Attack Kor_Freeze = new Attack("Freeze", 0, Weapon.Any, 1,
+            (a, t, atk, g) => HitAndFreeze(a, t, atk), weaponOneBurnAmount: 1, effectText: "FREEZES TARGET");
 
         // ───────────── Insta effects ─────────────
         public static readonly Attack Any_BurnForThreeCard = new Attack("Draw Three Cards", Status, Weapon.Any, 1,
@@ -212,7 +215,7 @@ namespace BrawlTCG.Core
         // ───────────── Owl Spirit / Snow Stalker ─────────────
         public static readonly Attack Owl_WingAttack = new Attack("Wing Attack", 0, Weapon.Any, 0, Default);
         public static readonly Attack Owl_IcicleThrow = new Attack("Icicle Throw", 5, Weapon.Katars, 1, Default, weaponOneBurnAmount: 1);
-        public static readonly Attack Stalker_SnowArrow = new Attack("Snow Arrow", -2, Weapon.Bow, 2,
+        public static readonly Attack Stalker_SnowArrow = new Attack("Snow Arrow", -2, Weapon.Bow, 3,
             (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET");
         public static readonly Attack Stalker_SummonOwlSpirit = new Attack("Summon Owl Spirit", Status, Weapon.Bow, 1,
             (a, t, atk, g) => g.GenerateAndPlayLegend(7003), instaEffect: true,

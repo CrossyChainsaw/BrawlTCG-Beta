@@ -253,6 +253,15 @@ namespace BrawlTCG.Core
                             return null;
                     }
                 }
+
+                case CommandType.BurnWeapon:
+                {
+                    if (!InRange(cmd.LegendIndex, me.PlayingField.Count)) return "Invalid legend.";
+                    LegendCard legend = me.PlayingField[cmd.LegendIndex];
+                    if (!InRange(cmd.TargetIndex, legend.StackedCards.Count) || !(legend.StackedCards[cmd.TargetIndex] is WeaponCard))
+                        return "Choose a weapon on this legend.";
+                    return legend.AttackedThisTurn ? "This legend already attacked: it can't burn weapons this turn." : null;
+                }
             }
 
             // Card plays
@@ -353,6 +362,9 @@ namespace BrawlTCG.Core
                     PerformAttack(legend, legend.AttackAt(cmd.AttackIndex), cmd.TargetIndex, cmd.BurnMask);
                     return;
                 }
+                case CommandType.BurnWeapon:
+                    BurnWeaponForEssence(me, me.PlayingField[cmd.LegendIndex], cmd.TargetIndex);
+                    return;
             }
 
             Card card = me.Hand[cmd.HandIndex];
@@ -597,6 +609,23 @@ namespace BrawlTCG.Core
 
             ResolveDeaths();
             CheckGameOver();
+        }
+
+        /// <summary>
+        /// Burning a weapon by choice: it goes to the discard pile, its owner gets 1 Essence for this turn (whatever the
+        /// weapon cost) and the legend holding it thaws. Only that legend: one it froze stays frozen.
+        /// </summary>
+        void BurnWeaponForEssence(Player player, LegendCard legend, int stackIndex)
+        {
+            Card weapon = legend.StackedCards[stackIndex];
+            legend.StackedCards.RemoveAt(stackIndex);
+            Discard(player, weapon);
+            player.GainEssence(1);
+            if (legend.IsFrozen)
+            {
+                legend.Shatter();
+                Notify($"{legend.Name} burned {weapon.Name} and broke free of the ice.");
+            }
         }
 
         void BurnWeapons(LegendCard legend, Weapon? weapon, int amount)

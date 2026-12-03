@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BrawlTCG.Core;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace BrawlTCG.UnityApp
 {
@@ -134,6 +135,94 @@ namespace BrawlTCG.UnityApp
         {
             CloseOverlay();
             Refresh();
+        }
+
+        // ───────────── Burn a Weapon (for 1 Essence) ─────────────
+
+        const float BurnWeaponH = 46;
+
+        /// <summary>Why the legend can't burn a weapon right now (null = it can); "" = not the viewer's to say.</summary>
+        string BurnWeaponBlocker(LegendCard legend)
+        {
+            if (!legend.StackedWeapons.Any()) return "No weapon to burn";
+            if (!CanControlAttacks(legend)) return legend.Owner == _game.ActivePlayer ? "" : "Only on its owner's turn";
+            if (legend.AttackedThisTurn) return "Already attacked this turn";
+            return null;
+        }
+
+        /// <summary>A compact button under Weapon Throw: burn one of the legend's weapons for +1 Essence this turn.</summary>
+        void BurnWeaponButton(Transform t, LegendCard legend, float x, float y, float w)
+        {
+            string reason = BurnWeaponBlocker(legend);
+            bool usable = reason == null;
+            float alpha = usable ? 1f : 0.55f;
+
+            var row = Theme.RoundedPanel(t, usable ? new Color(1, 1, 1, 0.09f) : new Color(1, 1, 1, 0.035f), x, y, w, BurnWeaponH, 12, "Burn a Weapon");
+            Quiet(Theme.RoundedPanel(row.transform, usable ? new Color(Theme.Danger.r, Theme.Danger.g, Theme.Danger.b, 0.6f) : new Color(1, 1, 1, 0.1f),
+                0, 0, w, BurnWeaponH, 12, "Line", outline: true));
+            if (usable)
+            {
+                var b = row.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None;
+                b.onClick.AddListener(() => ShowBurnWeaponPicker(legend));
+                row.gameObject.AddComponent<HoverFx>().Init(row, new Color(1, 1, 1, 0.09f), new Color(1, 1, 1, 0.18f), 1.015f);
+            }
+            else row.raycastTarget = false;
+            Transform rt = row.transform;
+
+            Theme.Label(rt, "BURN A WEAPON", 16, new Color(1, 1, 1, alpha), 14, 2, w - 80, 22, TextAnchor.MiddleLeft, display: true).raycastTarget = false;
+            string text = !string.IsNullOrEmpty(reason) ? reason : legend.IsFrozen ? "+1 ESSENCE THIS TURN  ·  THAWS IT" : "+1 ESSENCE THIS TURN";
+            Color subColor = !string.IsNullOrEmpty(reason) ? new Color32(255, 160, 160, 255) : usable ? ReadyGreen : Theme.TextDim;
+            var sub = Theme.Label(rt, text, 11, subColor, 14, 24, w - 80, 18, TextAnchor.MiddleLeft, display: true);
+            sub.raycastTarget = false;
+            Theme.Label(rt, "+1", 24, new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, alpha), w - 64, 0, 50, 30, TextAnchor.MiddleRight, display: true).raycastTarget = false;
+            Theme.Label(rt, "ESSENCE", 10, new Color(1, 1, 1, 0.6f * alpha), w - 84, 28, 70, 14, TextAnchor.MiddleRight, display: true).raycastTarget = false;
+        }
+
+        /// <summary>Full-screen choice of which of the legend's weapons to burn: clicking one burns it.</summary>
+        void ShowBurnWeaponPicker(LegendCard legend)
+        {
+            if (BurnWeaponBlocker(legend) != null) return;
+            CancelTargeting();
+            CloseDetail();
+            Refresh();
+            var dim = ShowOverlay(0.94f);
+
+            Theme.Label(dim, legend.Name.ToUpperInvariant() + "  ·  BURN A WEAPON", 18, Theme.Gold, 0, 112, 1920, 26, TextAnchor.MiddleCenter, display: true);
+            var title = Theme.Label(dim, "CHOOSE A WEAPON TO BURN", 58, Theme.Text, 0, 142, 1920, 80, TextAnchor.MiddleCenter, display: true);
+            Theme.AddShadow(title, 3, 0.6f);
+            Theme.Label(dim, legend.IsFrozen
+                    ? $"It goes to your discard pile: +1 Essence this turn, and {legend.Name} breaks free of the ice."
+                    : "It goes to your discard pile: +1 Essence this turn, whatever the weapon cost.",
+                20, Theme.TextDim, 0, 226, 1920, 30, TextAnchor.MiddleCenter);
+
+            var weapons = Enumerable.Range(0, legend.StackedCards.Count).Where(i => legend.StackedCards[i] is WeaponCard).ToList();
+            int n = weapons.Count;
+            const float gap = 18;
+            float scale = Mathf.Min(1.3f, (1760 - (n - 1) * gap) / (n * CardView.W));
+            float w = CardView.W * scale;
+            float start = 960 - (n * w + (n - 1) * gap) / 2;
+            for (int k = 0; k < n; k++)
+            {
+                var weapon = (WeaponCard)legend.StackedCards[weapons[k]];
+                float x = start + k * (w + gap), y = 300;
+                CardView v = CardView.Create(dim, weapon, true, x, y, scale);
+                v.Clicked = _ => BurnChosenWeapon(legend, weapon);
+                if (weapon.Element == legend.Element)
+                    Theme.Label(dim, $"+{weapon.ElementalBonus} ELEMENTAL", 15, Theme.Gold, x, y + CardView.H * scale + 6, w, 22,
+                        TextAnchor.MiddleCenter, display: true);
+            }
+            Theme.Ghost(dim, "CANCEL", 960 - 110, 776, 220, 52, CancelBurn);
+        }
+
+        /// <summary>Burns the chosen weapon, then reopens the legend so another can be burned.</summary>
+        void BurnChosenWeapon(LegendCard legend, WeaponCard weapon)
+        {
+            int index = legend.Owner.PlayingField.IndexOf(legend), stacked = legend.StackedCards.IndexOf(weapon);
+            CloseOverlay();
+            if (index < 0 || stacked < 0) { Refresh(); return; }
+            if (Submit(GameCommand.BurnWeapon(legend.Owner.Index, index, stacked)) && !_game.IsOver && legend.OnPlayingField && CanAct)
+                OpenDetail(legend);
         }
 
         static string Count(int amount, Weapon weapon)

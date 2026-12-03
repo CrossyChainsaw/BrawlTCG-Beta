@@ -163,7 +163,7 @@ namespace BrawlTCG.Core
 
         // ───────────── Leaves From the Vine ─────────────
         // Like Silent Galaxy, but for every legend: no one deals damage with attacks, and every legend heals at the
-        // start of each turn. Leaving uses Silent Galaxy's "everyone can attack again".
+        // start of each turn, after being cured of stun, freeze, burn and bleeding. Leaving uses Silent Galaxy's "everyone can attack again".
 
         public const int LeavesFromTheVineId = 111;
         const int LeavesHeal = 1;
@@ -180,12 +180,15 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect LeavesFromTheVine_StartTurn = new Effect(
-            $"All legends heal {LeavesHeal} HP",
+            $"All legends are cured of every status effect and heal {LeavesHeal} HP",
             (target, card, game, played) =>
             {
                 DisableAllAttacks(game);
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
+                {
+                    legend.CureStatuses(); // nothing can be hit here, so a freeze would otherwise last as long as the stage
                     legend.GainHealth(LeavesHeal);
+                }
             });
 
         static void DisableAllAttacks(Game game)
@@ -534,11 +537,9 @@ namespace BrawlTCG.Core
         {
             foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
             {
+                // Health loss, not a hit: it doesn't break the ice (nor does armor block it).
                 if (!immuneElements.Contains(legend.Element) && damage > 0)
-                {
                     legend.LoseHealth(damage);
-                    legend.Shatter(); // stage damage breaks the ice too, so a frozen legend isn't stuck taking it forever
-                }
             }
         }
 

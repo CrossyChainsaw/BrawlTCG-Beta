@@ -828,6 +828,7 @@ namespace BrawlTCG.UnityApp
         void DrawCorner()
         {
             GearButton(_board, 1840, 20, 56);
+            HelpButton(_board, 1772, 20, 56); // explains every icon
             var help = Theme.GlassPanel(_board, 1508, 864, 388, 196, 20, "Help");
             help.raycastTarget = false;
             Theme.Label(help.transform, "HOW TO PLAY", 15, Theme.Gold, 20, 14, 340, 20, display: true);
@@ -1241,6 +1242,10 @@ namespace BrawlTCG.UnityApp
                 // chips leave no room there, it goes after the legend's own attacks instead.
                 bool throwHere = legend.OnPlayingField && top + 92 + WeaponThrowH <= 404;
                 if (throwHere) WeaponThrowButton(t, legend, ix, top + 92, iw);
+                // Burn a Weapon goes right under Weapon Throw when there is room; otherwise after the attacks, like the throw.
+                float burnY = top + 92 + WeaponThrowH + 6;
+                bool burnHere = throwHere && burnY + BurnWeaponH <= 412;
+                if (burnHere) BurnWeaponButton(t, legend, ix, burnY, iw);
 
                 float y = 418;
                 Theme.Label(t, "ATTACKS", 16, Theme.Gold, 24, y, 300, 22, display: true);
@@ -1259,6 +1264,11 @@ namespace BrawlTCG.UnityApp
                 {
                     AttackRow(t, legend, legend.WeaponThrowIndex, 24, y, W - 48);
                     y += 82;
+                }
+                if (legend.OnPlayingField && !burnHere)
+                {
+                    BurnWeaponButton(t, legend, 24, y, W - 48);
+                    y += BurnWeaponH + 12;
                 }
 
                 string effects = TriggerIcons.SplitCardText(legend).abilities;
@@ -1381,7 +1391,7 @@ namespace BrawlTCG.UnityApp
             }
             if (legend.IsFrozen)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
-                    Line(IceHex, "Frozen", legend.FrozenBy, "no attacks, no cards on it, abilities off; the next hit or stage damage shatters it"),
+                    Line(IceHex, "Frozen", legend.FrozenBy, "no attacks, no cards on it, abilities off; the next hit shatters it (losing health doesn't)"),
                     Line(IceHex, "Frozen", legend.FrozenBy, null)));
             if (legend.IsStunned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,

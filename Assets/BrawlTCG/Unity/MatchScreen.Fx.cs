@@ -400,7 +400,7 @@ namespace BrawlTCG.UnityApp
                 int dPow = l.Power - kv.Value.power;
                 int dArmor = l.Armor - kv.Value.armor;
                 // Frozen legends: "SHATTER" when a hit broke the ice, "FROZEN" when it just froze.
-                if (kv.Value.frozen && dHp < 0)
+                if (kv.Value.frozen && !l.IsFrozen && dHp < 0)
                 {
                     Color ice = TriggerIcons.IceColor;
                     Fx.Sparks(_fx, c, ice, 30, 640, impact);

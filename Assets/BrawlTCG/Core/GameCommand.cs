@@ -20,6 +20,12 @@ namespace BrawlTCG.Core
         /// <see cref="GameCommand.TargetIndex"/> holds the chosen hand indices as a bitmask (0 = keep the hand).
         /// </summary>
         RedrawStartingHand,
+        /// <summary>
+        /// Burn a weapon stacked on one of your legends (<see cref="GameCommand.LegendIndex"/>; the weapon's index in
+        /// <see cref="LegendCard.StackedCards"/> is <see cref="GameCommand.TargetIndex"/>): +1 Essence this turn, whatever
+        /// the weapon cost, and the legend thaws if it was frozen. Only before that legend attacks this turn.
+        /// </summary>
+        BurnWeapon,
     }
 
     /// <summary>
@@ -63,6 +69,9 @@ namespace BrawlTCG.Core
         public static GameCommand Attack(int player, int legend, int attack, int target, int burnMask = 0) =>
             new GameCommand(CommandType.Attack, player, legendIndex: legend, attackIndex: attack, targetIndex: target, burnMask: burnMask);
         public static GameCommand DiscardCard(int player, int hand) => new GameCommand(CommandType.DiscardCard, player, hand);
+        /// <param name="stacked">The weapon's index in the legend's <see cref="LegendCard.StackedCards"/>.</param>
+        public static GameCommand BurnWeapon(int player, int legend, int stacked) =>
+            new GameCommand(CommandType.BurnWeapon, player, legendIndex: legend, targetIndex: stacked);
         /// <param name="mask">Bit i set = shuffle hand card i back into the deck.</param>
         public static GameCommand RedrawStartingHand(int player, int mask) => new GameCommand(CommandType.RedrawStartingHand, player, targetIndex: mask);
 
@@ -148,6 +157,8 @@ namespace BrawlTCG.Core
                 for (int a = 0; a < attacks; a++)
                     for (int t = -1; t < maxTargets; t++)
                         yield return Attack(p, l, a, t);
+                for (int s = 0; s < me.PlayingField[l].StackedCards.Count; s++)
+                    yield return BurnWeapon(p, l, s);
             }
             yield return EndTurn(p);
         }

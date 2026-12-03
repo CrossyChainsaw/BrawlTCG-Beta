@@ -1,3 +1,4 @@
+using BrawlTCG.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -198,6 +199,112 @@ namespace BrawlTCG.UnityApp
             float ring = size * 0.48f, hub = size * 0.22f;
             Theme.RoundedPanel(holder, c, (size - ring) / 2, (size - ring) / 2, ring, ring, ring / 2, "Ring").raycastTarget = false;
             Theme.RoundedPanel(holder, new Color(0.04f, 0.05f, 0.14f, 1f), (size - hub) / 2, (size - hub) / 2, hub, hub, hub / 2, "Hub").raycastTarget = false;
+        }
+
+        // ── Icon help: a "?" button next to the gear opens a list of every icon and what it means ──
+
+        /// <summary>Round "?" button, styled like the gear, that opens <see cref="OpenIconHelp"/>.</summary>
+        void HelpButton(Transform parent, float x, float y, float size)
+        {
+            var bg = Theme.RoundedPanel(parent, new Color(0.04f, 0.05f, 0.14f, 0.85f), x, y, size, size, size / 2, "IconHelp");
+            Theme.RoundedPanel(bg.transform, new Color(1, 1, 1, 0.16f), 0, 0, size, size, size / 2, "Line", outline: true).raycastTarget = false;
+            var button = bg.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => { if (OptionsOpen) CloseOptions(); else OpenIconHelp(); });
+            bg.gameObject.AddComponent<HoverFx>().Init(bg, bg.color, new Color(0.12f, 0.14f, 0.3f, 0.95f), 1.06f);
+            var q = Theme.Label(bg.transform, "?", Mathf.RoundToInt(size * 0.56f), Theme.Text, 0, 0, size, size, TextAnchor.MiddleCenter, display: true);
+            q.raycastTarget = false;
+        }
+
+        /// <summary>One line of the icon help: how to draw the icon, its name and what it means.</summary>
+        struct IconHelpRow
+        {
+            public System.Action<Transform, float, float, float> Draw;
+            public string Name, Text;
+            public IconHelpRow(System.Action<Transform, float, float, float> draw, string name, string text) { Draw = draw; Name = name; Text = text; }
+        }
+
+        static IconHelpRow AbilityRow(TriggerIcons.Trigger t, string text) =>
+            new IconHelpRow((p, x, y, s) => TriggerIcons.MiniBadge(p, t, x, y, s), TriggerIcons.LabelFor(t), text);
+
+        static IconHelpRow EffectRowFor(TriggerIcons.EffectIcon e, string name, string text) =>
+            new IconHelpRow((p, x, y, s) => TriggerIcons.MiniEffect(p, e, x, y, s), name, text);
+
+        /// <summary>Every icon in the game and what it means, in two columns. Esc or a click outside closes it.</summary>
+        void OpenIconHelp()
+        {
+            Sfx.Play("ui_click", 0.6f);
+            var dim = MenuDim();
+            const float w = 1180, h = 720, colW = 520, rowH = 54, headH = 40, icon = 38;
+            var box = Theme.GlassPanel(dim, 960 - w / 2, 540 - h / 2, w, h, 28, "IconHelp");
+            box.color = new Color32(14, 18, 42, 255);
+            UI.Clicks(box.gameObject, e => { }); // clicks on the panel itself don't close it
+            box.gameObject.AddComponent<SlideIn>().Offset = new Vector2(0, -24);
+            var title = Theme.Label(box.transform, "ICONS", 40, Theme.Text, 0, 24, w, 56, TextAnchor.MiddleCenter, display: true);
+            Theme.AddShadow(title, 3, 0.6f);
+
+            var left = new (string header, IconHelpRow[] rows)[]
+            {
+                ("ABILITIES (top right of a card)", new[]
+                {
+                    AbilityRow(TriggerIcons.Trigger.WhenPlayed, "Happens once, when the card is played."),
+                    AbilityRow(TriggerIcons.Trigger.WhileInPlay, "Works for as long as the card is in play."),
+                    AbilityRow(TriggerIcons.Trigger.StartOfTurn, "Happens at the start of each of your turns."),
+                    AbilityRow(TriggerIcons.Trigger.WhenEliminated, "Happens when the legend is eliminated."),
+                }),
+                ("ON A LEGEND", new[]
+                {
+                    EffectRowFor(TriggerIcons.EffectIcon.Armor, "Armor", "Each point blocks one hit completely."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Wanted, "Wanted", "The opponent can only attack Wanted legends."),
+                    EffectRowFor(TriggerIcons.EffectIcon.NoStrikes, "Can't deal damage", "Its attacks deal no damage."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Attacked, "Already attacked", "It has used its attack this turn."),
+                }),
+            };
+            var right = new (string header, IconHelpRow[] rows)[]
+            {
+                ("STATUS EFFECTS", new[]
+                {
+                    EffectRowFor(TriggerIcons.EffectIcon.Stunned, "Stunned", "Can't attack this turn. Its abilities still work."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Frozen, "Frozen", "Can't attack, abilities off, no cards on it. The next hit breaks the ice."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Burned, "Burned", $"Loses {LegendCard.BurnDamage} HP every turn. Fire legends can't burn."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Bleeding, "Bleeding", $"Loses {LegendCard.BleedDamage} HP every time it attacks."),
+                }),
+                ("STATS AND ATTACKS", new[]
+                {
+                    EffectRowFor(TriggerIcons.EffectIcon.AttackUp, "Power up", "Its power was raised."),
+                    EffectRowFor(TriggerIcons.EffectIcon.AttackDown, "Power down", "Its power was lowered."),
+                    EffectRowFor(TriggerIcons.EffectIcon.HealthUp, "Max HP up", "Its max HP was raised."),
+                    EffectRowFor(TriggerIcons.EffectIcon.HealthDown, "Max HP down", "Its max HP was lowered."),
+                    new IconHelpRow((p, x, y, s) => TriggerIcons.BurnCount(p, 1, x, y, s), "Burns weapons",
+                        "The attack discards this many of the legend's weapons."),
+                }),
+            };
+
+            Column(left, 60);
+            Column(right, w - 60 - colW);
+            Theme.Label(box.transform, "Esc or click outside to close", 15, Theme.TextFaint, 0, h - 40, w, 24, TextAnchor.MiddleCenter);
+
+            void Column((string header, IconHelpRow[] rows)[] sections, float x)
+            {
+                float y = 100;
+                foreach (var (header, rows) in sections)
+                {
+                    Theme.Label(box.transform, header, 16, Theme.Gold, x, y, colW, headH, TextAnchor.MiddleLeft, display: true).raycastTarget = false;
+                    y += headH;
+                    foreach (IconHelpRow row in rows)
+                    {
+                        row.Draw(box.transform, x, y + (rowH - icon) / 2, icon);
+                        Theme.Label(box.transform, row.Name, 18, Theme.Text, x + icon + 16, y + 2, colW - icon - 16, 24, TextAnchor.MiddleLeft, display: true).raycastTarget = false;
+                        var text = Theme.Label(box.transform, row.Text, 15, Theme.TextDim, x + icon + 16, y + 26, colW - icon - 16, 24, TextAnchor.MiddleLeft);
+                        text.raycastTarget = false;
+                        text.resizeTextForBestFit = true;
+                        text.resizeTextMinSize = 11;
+                        text.resizeTextMaxSize = 15;
+                        y += rowH;
+                    }
+                    y += 10;
+                }
+            }
         }
     }
 }

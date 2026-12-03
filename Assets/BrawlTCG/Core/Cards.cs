@@ -261,7 +261,8 @@ namespace BrawlTCG.Core
         public bool IsStunned { get; internal set; }
         /// <summary>
         /// Frozen: can't use attacks, its abilities are off and its owner can't play cards on it. It lasts until the
-        /// next hit that lands (or stage damage), which shatters the ice. Freezing replaces a stun; a frozen legend can't
+        /// next hit that lands (an attack or a damage card), which shatters the ice. Losing health (stages, burn,
+        /// bleed) is not a hit and leaves it frozen. Freezing replaces a stun; a frozen legend can't
         /// be stunned on top.
         /// </summary>
         public bool IsFrozen { get; internal set; }
@@ -415,7 +416,7 @@ namespace BrawlTCG.Core
             StunnedBy = null;
         }
 
-        /// <summary>Breaks the ice of a frozen legend (a hit or stage damage). Does nothing if it isn't frozen.</summary>
+        /// <summary>Breaks the ice of a frozen legend (a hit, burning a weapon, the cure). Does nothing if it isn't frozen.</summary>
         public void Shatter()
         {
             IsFrozen = false;
