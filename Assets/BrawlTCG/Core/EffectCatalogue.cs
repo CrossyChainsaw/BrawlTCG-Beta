@@ -369,6 +369,15 @@ namespace BrawlTCG.Core
             "Stun a legend",
             (target, card, game, played) => StunLegendCard(target));
 
+        /// <summary>Snow Globe: freezes the targeted opposing legend until a hit shatters it.</summary>
+        public static readonly Effect SnowGlobe = new Effect(
+            "Freeze a legend",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend)
+                    legend.Freeze();
+            });
+
         public static readonly Effect DragonChest = ElementChest(Element.Fire);
         public static readonly Effect WildChest = ElementChest(Element.Wild);
         public static readonly Effect SunkenChest = ElementChest(Element.Arctic);

@@ -26,7 +26,8 @@ namespace BrawlTCG.Core
 
         /// <summary>
         /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk.
-        /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen.
+        /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen. Stun: the target is
+        /// stunned (not when it is frozen: the freeze covers it).
         /// Either is credited to the weapon. A hit on a legend that was frozen only shatters it: no new freeze.
         /// </summary>
         static void ApplyWeaponPerks(LegendCard attacker, LegendCard target, bool wasFrozen)
@@ -50,6 +51,12 @@ namespace BrawlTCG.Core
                 {
                     EffectContext.Push(w.Name);
                     try { target.SetBleed(true); }
+                    finally { EffectContext.Pop(); }
+                }
+                if (w.HasPerk(WeaponPerk.Stun) && !target.IsStunned && !target.IsFrozen)
+                {
+                    EffectContext.Push(w.Name);
+                    try { target.Stun(); }
                     finally { EffectContext.Pop(); }
                 }
             }

@@ -1373,6 +1373,10 @@ namespace BrawlTCG.UnityApp
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
                     Line(IceHex, "Attacks freeze targets", w.Name, null),
                     Line(IceHex, "Freezing attacks", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Stun)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
+                    Line(StatusHex, "Attacks stun targets", w.Name, null),
+                    Line(StatusHex, "Stunning attacks", w.Name, null)));
             if (legend.Armor > 0)
             {
                 string hits = legend.Armor == 1 ? "the next hit" : $"the next {legend.Armor} hits";
@@ -1568,6 +1572,8 @@ namespace BrawlTCG.UnityApp
                 tags.Add("FREEZES TARGET");
             if (hits && HasPerk(legend, WeaponPerk.Bleed))
                 tags.Add("MAKES TARGET BLEED");
+            if (hits && HasPerk(legend, WeaponPerk.Stun) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
+                tags.Add("STUNS TARGET");
             if (legend.IsBleeding)
                 tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");
             if (attack.Kind != AttackKind.Strike) tags.Add(attack.Kind.ToString().ToUpperInvariant());
