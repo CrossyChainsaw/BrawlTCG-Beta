@@ -25,6 +25,8 @@ namespace BrawlTCG.Core
         Freeze = 2,
         /// <summary>Every hit makes the target legend bleed.</summary>
         Bleed = 4,
+        /// <summary>Every hit stuns the target legend (it can't attack on its next turn).</summary>
+        Stun = 8,
     }
 
     public enum Weapon

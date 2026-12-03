@@ -147,6 +147,7 @@ namespace BrawlTCG.Core
             if ((perk & WeaponPerk.Burn) != 0) parts.Add("set the target on fire");
             if ((perk & WeaponPerk.Freeze) != 0) parts.Add("freeze the target");
             if ((perk & WeaponPerk.Bleed) != 0) parts.Add(parts.Count > 0 ? "make it bleed" : "make the target bleed");
+            if ((perk & WeaponPerk.Stun) != 0) parts.Add(parts.Count > 0 ? "stun it" : "stun the target");
             if (parts.Count == 0) return "";
             string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
             return "All its attacks " + list;
