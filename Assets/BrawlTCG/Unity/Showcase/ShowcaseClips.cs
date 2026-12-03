@@ -263,7 +263,7 @@ namespace BrawlTCG.UnityApp
 
                     g.StageLegend(1, TheRock, 0, Chikara);
                     g.StageLegend(1, MoltenKor);
-                    g.StageLegend(1, SnowmanKor, 0, IceCrusher, Rippers); // Freeze needs Gauntlets
+                    g.StageLegend(1, SnowmanKor, 0, IceCrusher, Rippers); // Freeze burns one of these
                     g.StageLegend(1, Raymesis, 0, BuzzAxe);
                     g.StageLegend(1, AuroraBrynn);
                     g.StageHand(1, Snowball, Bubble, WaterTribe, Essence, YmirsBreath);
@@ -320,7 +320,7 @@ namespace BrawlTCG.UnityApp
                     g.StageDeck(0, Then(Mastermind, Filler(15, NinjaSpirit, Orb, Caspian, BouncyBomb)));
                     g.StageDiscard(0, NinjaSpirit, NinjaSpirit, Orb, BouncyBomb, 523, KitsuneHattori);
 
-                    g.StageLegend(1, SnowmanKor, 0, IceCrusher, Rippers); // Freeze needs Gauntlets
+                    g.StageLegend(1, SnowmanKor, 0, IceCrusher, Rippers); // Freeze burns one of these
                     g.StageLegend(1, AtlanteanAda, 0, AquaBlasters);
                     g.StageLegend(1, TheRock, 0, IceCrusher);
                     g.StageHand(1, WaterTribe, KrabbyPatty, Essence, Bubble);

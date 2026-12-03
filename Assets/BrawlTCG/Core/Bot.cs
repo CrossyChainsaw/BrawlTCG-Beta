@@ -146,7 +146,7 @@ namespace BrawlTCG.Core
             if (!DiscardWhenStuck || _discardedTurn == game.TurnNumber) return endTurn;
             List<Card> hand = game.Players[PlayerIndex].Hand;
             if (hand.Count < Game.MaxCardsInHand) return endTurn; // it can still draw: not stuck
-            if (moves.Any(m => m.Type != CommandType.Attack)) return endTurn; // a card could still be played
+            if (moves.Any(m => m.Type != CommandType.Attack && m.Type != CommandType.BurnWeapon)) return endTurn; // a card could still be played
 
             var payable = Enumerable.Range(0, hand.Count)
                 .Where(h => game.Validate(GameCommand.DiscardCard(PlayerIndex, h)) == null)
@@ -253,6 +253,11 @@ namespace BrawlTCG.Core
                             break;
                     }
                 }
+                // Burning a weapon for 1 Essence (and to thaw the legend): one move per different weapon card.
+                var burnSeen = new HashSet<int>();
+                for (int k = 0; k < legend.StackedCards.Count; k++)
+                    if (legend.StackedCards[k] is WeaponCard w && burnSeen.Add(w.Id))
+                        moves.Add(GameCommand.BurnWeapon(p, l, k));
             }
             return moves.Where(m => game.Validate(m) == null).ToList();
         }
