@@ -442,7 +442,8 @@ namespace BrawlTCG.UnityApp
 
             // Essence crystals
             int total = p.EssenceField.Count;
-            int available = p.Essence;
+            // Imposter (#48): the opponent sees the full cost of the legend it pretends to be as spent.
+            int available = p.Index == _viewer ? p.Essence : p.ShownEssence;
             // Past 44, each extra Essence makes a crystal gold (two in one slot), from the first slot on. Spending uses up
             // the gold first (gold turns back to purple), then the purple crystals go dim.
             int shown = Mathf.Min(Mathf.Max(total, available), MaxGems);
@@ -523,6 +524,7 @@ namespace BrawlTCG.UnityApp
 
                 CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned && !legend.IsFrozen);
                 _legendViews.Add(view);
+                if (ShowsImposter(legend)) view.AddStatus("IMPOSTER", ImposterTag, Color.white);
 
                 if (idle) view.SetDimmed(true);
                 if (legend.IsStunned || legend.IsFrozen) { /* ribbon is painted on the card */ }
@@ -1131,6 +1133,11 @@ namespace BrawlTCG.UnityApp
 
         // ───────────────────────────── Detail panel (DetailedCardControl) ─────────────────────────────
 
+        static readonly Color ImposterTag = new Color32(120, 60, 170, 235);
+
+        /// <summary>Imposter (#48): only the decoy's owner, looking at their own side, may see that it is one.</summary>
+        bool ShowsImposter(LegendCard legend) => legend.IsImposter && legend.Owner != null && legend.Owner.Index == _viewer;
+
         static bool HasPerk(LegendCard legend, WeaponPerk perk)
         {
             foreach (WeaponCard w in legend.StackedWeapons)
@@ -1208,6 +1215,7 @@ namespace BrawlTCG.UnityApp
             close.GetComponentInChildren<Text>().font = Theme.Body;
 
             CardView big = CardView.Create(t, card, true, 24, 24, 1.9f, card is LegendCard l0 && l0.IsStunned && !l0.IsFrozen);
+            if (card is LegendCard li && ShowsImposter(li)) big.AddStatus("IMPOSTER", ImposterTag, Color.white);
             foreach (Graphic g in big.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
 
             // Info column
@@ -1361,6 +1369,10 @@ namespace BrawlTCG.UnityApp
         List<EffectRow> LegendEffects(LegendCard legend)
         {
             var rows = new List<EffectRow>();
+            if (ShowsImposter(legend))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.NoStrikes,
+                    Line(StatusHex, "Imposter", null, "can't attack, abilities off, any damage eliminates it"),
+                    Line(StatusHex, "Imposter", null, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Burn)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
                     Line(FireHex, "Attacks set targets on fire", w.Name, null),

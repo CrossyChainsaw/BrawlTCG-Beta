@@ -14,6 +14,13 @@ namespace BrawlTCG.Core
         public int MaxHealth { get; private set; } = StartingHealth;
         public int Essence { get; internal set; }
         public bool PlayedEssenceCardThisTurn { get; internal set; }
+        /// <summary>
+        /// Imposter (#48): Essence the opponent thinks this player spent but didn't. The opponent's screen shows
+        /// <see cref="Essence"/> minus this. Back to 0 when the player's Essence refills at the start of their turn.
+        /// </summary>
+        public int BluffEssence { get; internal set; }
+        /// <summary>The Essence the opponent sees (never below 0).</summary>
+        public int ShownEssence => Math.Max(0, Essence - BluffEssence);
 
         /// <summary>Top of the deck is the last element.</summary>
         public List<Card> Deck { get; } = new List<Card>();

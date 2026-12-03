@@ -211,6 +211,7 @@ namespace BrawlTCG.UnityApp
         {
             if (s == null || _fx == null) return;
             if (s.Viewer != _viewer || _handoffPending) return; // the board flipped; the hand-off intro takes over
+            DisguiseImposterPlay(s);
             int actor = s.Cmd.PlayerIndex;
             float impact = 0;
             Element? source = null;
@@ -255,7 +256,7 @@ namespace BrawlTCG.UnityApp
             else if (s.Played != null)
             {
                 source = s.Played.Element;
-                impact = s.Cmd.Type == CommandType.PlayBattle ? 0.9f : 0.42f;
+                impact = s.Played is BattleCard ? 0.9f : 0.42f;
             }
             else if (s.Cmd.Type == CommandType.EndTurn)
             {
@@ -513,6 +514,27 @@ namespace BrawlTCG.UnityApp
             (a.TopLeft - b.TopLeft).sqrMagnitude < 1 && Mathf.Abs(a.Scale - b.Scale) < 0.01f && a.FaceUp == b.FaceUp;
 
         static float Duration(Vector2 a, Vector2 b) => Mathf.Clamp(0.22f + Vector2.Distance(a, b) / 3200f, 0.22f, 0.5f);
+
+        /// <summary>
+        /// Imposter (#48): played, it looks like its decoy legend being played from the hand (for both players), never
+        /// like a battle card.
+        /// </summary>
+        void DisguiseImposterPlay(Snapshot s)
+        {
+            if (!(s.Played is BattleCard imposter) || imposter.Id != EffectCatalogue.ImposterId) return;
+            foreach (Player p in _game.Players)
+                foreach (LegendCard l in p.PlayingField)
+                {
+                    if (l.ImposterSource != imposter) continue;
+                    if (s.Layout.TryGetValue(imposter, out Placement from))
+                    {
+                        s.Layout.Remove(imposter);
+                        s.Layout[l] = from;
+                    }
+                    s.Played = l;
+                    return;
+                }
+        }
 
         /// <summary>The card that was just played: battle cards are shown off mid-board first, the rest fly straight in and land with a bang.</summary>
         void FlyPlayed(Snapshot s, Placement? before, Vector2 dest, float destScale, bool faceUp, CardView real)

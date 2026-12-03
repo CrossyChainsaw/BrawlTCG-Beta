@@ -275,6 +275,14 @@ namespace BrawlTCG.Core
         public bool AttackedThisTurn { get; internal set; }
         public bool OnPlayingField { get; internal set; }
 
+        /// <summary>
+        /// Imposter (#48): set on a decoy legend, the Imposter battle card that made it. The decoy is a copy of a random
+        /// legend and looks exactly like it, but it can't attack, its abilities are off, and any damage or HP loss
+        /// eliminates it; then this card goes to the discard pile in its place. Null for real legends.
+        /// </summary>
+        public BattleCard ImposterSource { get; internal set; }
+        public bool IsImposter => ImposterSource != null;
+
         /// <summary>Mako's Reef: the max HP this legend had when the reef set its max HP to 1, given back when the reef leaves.
         /// Null when the reef is not holding it. While held, max-HP gains and losses go to this value as well.</summary>
         public int? ReefSavedMaxHP { get; private set; }
@@ -388,6 +396,7 @@ namespace BrawlTCG.Core
         public void LoseHealth(int damage)
         {
             if (damage <= 0) return;
+            if (IsImposter) { CurrentHP = 0; return; } // 1 HP in disguise: any damage reveals it
             CurrentHP = (int)Math.Max(int.MinValue / 2, (long)CurrentHP - damage);
         }
 
@@ -455,7 +464,11 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>Sets HP to a value (Death's Hour), never above max HP.</summary>
-        internal void SetHealth(int value) => CurrentHP = Math.Min(BaseHealth, value);
+        internal void SetHealth(int value)
+        {
+            if (IsImposter && value < CurrentHP) value = 0;
+            CurrentHP = Math.Min(BaseHealth, value);
+        }
 
         public void GainHealth(int healing)
         {
@@ -478,6 +491,7 @@ namespace BrawlTCG.Core
                     BaseHealth += amount;
                     CurrentHP += amount;
                 }
+                if (IsImposter && amount < 0) CurrentHP = 0;
                 Record(0, amount);
             }
             else
