@@ -397,6 +397,23 @@ namespace BrawlTCG.Core
                 if (target is LegendCard legend) game.ReturnLegendToHand(legend);
             });
 
+        /// <summary>Shooting Star (the battle card; a Cosmic weapon shares the name): pick a legend from your deck.</summary>
+        public const int ShootingStarCardId = 543;
+
+        public static readonly Effect ShootingStar = new Effect(
+            "Choose a legend from your deck and put it in your hand, then shuffle your deck",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend) game.TakeLegendFromDeck(card.Owner, legend);
+            });
+
+        /// <summary>Star Speaker: the lock itself is <see cref="Game.StageLocked"/>; this only gives the card its text.</summary>
+        public const int StarSpeakerId = 4006;
+
+        public static readonly Effect StarSpeaker_WhileInPlay = new Effect(
+            "The stage can't be changed",
+            (target, card, game, played) => { });
+
         /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
         public const int PsychoPowerId = 540;
 

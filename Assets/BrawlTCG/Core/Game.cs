@@ -278,6 +278,7 @@ namespace BrawlTCG.Core
 
                 case CommandType.PlayStage:
                     if (!(card is StageCard)) return "That is not a Stage card.";
+                    if (StageLocked) return StageLockedReason;
                     return me.Essence >= card.Cost ? null : "Not enough Essence";
 
                 case CommandType.PlayLegend:
@@ -307,6 +308,12 @@ namespace BrawlTCG.Core
                         if (!me.DiscardPile.Any(c => c is LegendCard)) return "No legend in your discard pile";
                         return InRange(cmd.TargetIndex, me.DiscardPile.Count) && me.DiscardPile[cmd.TargetIndex] is LegendCard
                             ? null : "Pick a legend from your discard pile.";
+                    }
+                    if (battle.PicksFromDeck)
+                    {
+                        if (!me.Deck.Any(c => c is LegendCard)) return "No legend in your deck";
+                        return InRange(cmd.TargetIndex, me.Deck.Count) && me.Deck[cmd.TargetIndex] is LegendCard
+                            ? null : "Pick a legend from your deck.";
                     }
                     if (!battle.TargetRequired) return null;
                     Player side = battle.FriendlyFire ? me : enemy;
@@ -391,6 +398,8 @@ namespace BrawlTCG.Core
                     LegendCard target = null;
                     if (battle.PicksFromDiscard)
                         target = (LegendCard)me.DiscardPile[cmd.TargetIndex];
+                    else if (battle.PicksFromDeck)
+                        target = (LegendCard)me.Deck[cmd.TargetIndex];
                     else if (battle.TargetRequired)
                         target = (battle.FriendlyFire ? me : enemy).PlayingField[cmd.TargetIndex];
                     PlayBattleCard(me, battle, target);
@@ -502,8 +511,8 @@ namespace BrawlTCG.Core
             }
             else
             {
-                // A discard pick (Afterlife) gets its legend; it is taken out before this card lands on the pile.
-                battle.WhenPlayedEffect?.Invoke(battle.PicksFromDiscard ? target : null, battle, this, battle);
+                // A pile pick (Afterlife, Shooting Star) gets its legend; it is taken out before this card lands on the pile.
+                battle.WhenPlayedEffect?.Invoke(battle.PicksFromPile ? target : null, battle, this, battle);
                 PayAndRemoveFromHand(player, battle);
                 Discard(player, battle);
             }
@@ -549,6 +558,7 @@ namespace BrawlTCG.Core
                     ? "Leaves From the Vine: no legend can deal damage"
                     : "Silent Galaxy: only Cosmic legends can deal damage";
             if (!attack.MeetsWeaponRequirements(legend)) return "This legend does not have the required weapons.";
+            if (attack.Kind == AttackKind.Set && StageLocked) return StageLockedReason;
             string pre = attack.Precondition?.Invoke(this, legend);
             if (pre != null) return pre;
             if (GetAttackMode(legend, attack) == AttackMode.None)
@@ -824,6 +834,27 @@ namespace BrawlTCG.Core
                 AddCardToHand(owner, card);
         }
 
+        /// <summary>
+        /// Star Speaker: while one is on the field (either side) with its abilities on (not frozen, not an Imposter
+        /// decoy), no one can play or set a stage.
+        /// </summary>
+        public bool StageLocked =>
+            _players.Any(p => p.PlayingField.Any(l => l.Id == EffectCatalogue.StarSpeakerId && !l.IsFrozen && !l.IsImposter));
+
+        public const string StageLockedReason = "Star Speaker: the stage can't be changed";
+
+        /// <summary>Shooting Star: the legend leaves the player's deck for their hand, then the deck is shuffled.</summary>
+        public void TakeLegendFromDeck(Player player, LegendCard legend)
+        {
+            if (!player.Deck.Remove(legend)) return;
+            AddCardToHand(player, legend);
+            for (int i = player.Deck.Count - 1; i > 0; i--)
+            {
+                int j = Rng.Next(i + 1);
+                (player.Deck[i], player.Deck[j]) = (player.Deck[j], player.Deck[i]);
+            }
+        }
+
         /// <summary>Afterlife: takes the legend out of its owner's discard pile and puts it in their hand, fresh.</summary>
         public void ReturnFromDiscard(Player player, LegendCard legend)
         {
@@ -893,6 +924,11 @@ namespace BrawlTCG.Core
         /// <summary>Gives the active player the stage plus the essence it costs, and plays it.</summary>
         public void GenerateAndPlayStage(int cardId)
         {
+            if (StageLocked)
+            {
+                Notify(StageLockedReason);
+                return;
+            }
             var stage = Crafted((StageCard)CardCatalogue.Create(cardId));
             ActivePlayer.GainEssence(stage.Cost);
             AddCardToHand(ActivePlayer, stage);

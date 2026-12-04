@@ -192,6 +192,13 @@ namespace BrawlTCG.Core
         /// discard-pile index, and the effect gets that legend. Implies no target on the field.
         /// </summary>
         public bool PicksFromDiscard { get; }
+        /// <summary>
+        /// Played by picking a legend from your own deck (Shooting Star): the command's target index is the deck index,
+        /// and the effect gets that legend. Implies no target on the field.
+        /// </summary>
+        public bool PicksFromDeck { get; }
+        /// <summary>Picks a legend from a pile (discard or deck) instead of targeting the field.</summary>
+        public bool PicksFromPile => PicksFromDiscard || PicksFromDeck;
 
         public override CardType Type => CardType.Battle;
         public override string Description => _description;
@@ -199,7 +206,8 @@ namespace BrawlTCG.Core
         public BattleCard(int id, string name, int cost, string description, Element element, string art,
             bool oneTimeUse, bool stackable, bool friendlyFire, Effect whenPlayedEffect = null,
             int damage = 0, int powerModifier = 0, int healthModifier = 0,
-            Element[] targetElements = null, bool multiTarget = false, bool targetRequired = true, bool picksFromDiscard = false)
+            Element[] targetElements = null, bool multiTarget = false, bool targetRequired = true, bool picksFromDiscard = false,
+            bool picksFromDeck = false)
             : base(id, name, cost, element, art, whenPlayedEffect: whenPlayedEffect)
         {
             if (oneTimeUse == stackable)
@@ -213,8 +221,9 @@ namespace BrawlTCG.Core
             HealthModifier = healthModifier;
             TargetElements = targetElements ?? Array.Empty<Element>();
             MultiTarget = multiTarget;
-            TargetRequired = targetRequired && !picksFromDiscard;
+            TargetRequired = targetRequired && !picksFromDiscard && !picksFromDeck;
             PicksFromDiscard = picksFromDiscard;
+            PicksFromDeck = picksFromDeck;
         }
     }
 

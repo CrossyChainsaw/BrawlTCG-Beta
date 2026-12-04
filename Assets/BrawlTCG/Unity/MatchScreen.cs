@@ -817,8 +817,9 @@ namespace BrawlTCG.UnityApp
                         if (_game.Validate(GameCommand.PlayWeapon(pi, hand, l)) == null) return true;
                     return false;
                 default:
-                    // A discard pick (Afterlife) targets a discard-pile index, the rest a legend on the field.
-                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count : Game.MaxLegendsOnField;
+                    // A pile pick targets a discard-pile (Afterlife) or deck (Shooting Star) index, the rest a legend on the field.
+                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count
+                        : card is BattleCard d && d.PicksFromDeck ? p.Deck.Count : Game.MaxLegendsOnField;
                     for (int t = -1; t < last; t++)
                         if (_game.Validate(GameCommand.PlayBattle(pi, hand, t)) == null) return true;
                     return false;
@@ -900,9 +901,12 @@ namespace BrawlTCG.UnityApp
         int _pileViewPlayer = -1;
         bool PileViewOpen => _pileViewPlayer >= 0;
 
-        /// <summary>The Afterlife being played: the discard pile is open to pick a legend for it (null otherwise).</summary>
+        /// <summary>The Afterlife (discard pile) or Shooting Star (deck) being played: the pile is open to pick a legend
+        /// for it (null otherwise).</summary>
         Card _pilePick;
         const string PickPrompt = "Pick a legend from your discard pile.";
+        const string DeckPickPrompt = "Pick a legend from your deck.";
+        bool PickingFromDeck => _pilePick is BattleCard b && b.PicksFromDeck;
 
         /// <summary>Every card in a player's discard pile, newest first. Hover for the full card, click to open its details.</summary>
         void ShowDiscardPile(int playerIndex)
@@ -910,10 +914,13 @@ namespace BrawlTCG.UnityApp
             Player p = _game.Players[playerIndex];
             UI.Clear(_pileView);
             // A pick only stays open while it can still be made (it's still your turn and the card is still in hand).
-            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick) || !p.DiscardPile.Any(c => c is LegendCard)))
+            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick)
+                    || !(PickingFromDeck ? p.Deck : p.DiscardPile).Any(c => c is LegendCard)))
                 _pilePick = null;
             bool picking = _pilePick != null;
-            if (p.DiscardPile.Count == 0) { _pileViewPlayer = -1; return; }
+            bool deck = PickingFromDeck;
+            List<Card> pile = deck ? p.Deck : p.DiscardPile;
+            if (pile.Count == 0) { _pileViewPlayer = -1; return; }
             _pileViewPlayer = playerIndex;
 
             var dim = UI.FullPanel(_pileView, new Color(Theme.Night.r, Theme.Night.g, Theme.Night.b, 0.72f), "Dim");
@@ -928,7 +935,10 @@ namespace BrawlTCG.UnityApp
             if (picking)
             {
                 Theme.Label(t, $"{_pilePick.Name.ToUpperInvariant()}  ·  PICK A LEGEND", 36, Theme.Gold, 36, 24, W - 140, 50, display: true);
-                Theme.Label(t, "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL", 15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
+                Theme.Label(t, deck
+                        ? "YOUR DECK, SORTED  ·  CLICK A LEGEND TO PUT IT IN YOUR HAND, THEN THE DECK IS SHUFFLED  ·  CLICK OUTSIDE OR ESC TO CANCEL"
+                        : "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL",
+                    15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
             }
             else
             {
@@ -962,9 +972,14 @@ namespace BrawlTCG.UnityApp
 
             // The full-size card appears right of the panel.
             var previewAt = new Vector2(X + W + 24, (1080 - CardView.H * 1.9f) / 2);
-            for (int i = p.DiscardPile.Count - 1; i >= 0; i--)
+            // The discard pile newest first. The deck is sorted (legends first, then by cost and name) so that
+            // looking and cancelling doesn't reveal the draw order.
+            IEnumerable<int> order = deck
+                ? Enumerable.Range(0, pile.Count).OrderBy(k => pile[k] is LegendCard ? 0 : 1).ThenBy(k => pile[k].Cost).ThenBy(k => pile[k].Name).ThenBy(k => pile[k].Id)
+                : Enumerable.Range(0, pile.Count).Reverse();
+            foreach (int i in order)
             {
-                Card card = p.DiscardPile[i];
+                Card card = pile[i];
                 var cell = UI.Rect(card.Name, content);
                 CardView thumb = CardPeek.Create(cell, card, 0, 0, Scale, _drag, previewAt);
                 if (!picking)
@@ -1103,12 +1118,13 @@ namespace BrawlTCG.UnityApp
                     if (!Over(BoardZone.PlayingField, me, screen)) return false;
                     int legend = LegendUnder(me, screen);
                     return legend >= 0 && Submit(GameCommand.PlayWeapon(me, hand, legend));
-                case BattleCard battle when battle.PicksFromDiscard:
+                case BattleCard battle when battle.PicksFromPile:
                 {
-                    // Afterlife: dropping it opens your discard pile to pick the legend; nothing is played until you do.
+                    // Afterlife / Shooting Star: dropping it opens your discard pile / deck to pick the legend; nothing is
+                    // played until you do.
                     if (!Over(BoardZone.PlayingField, me, screen) && !Over(BoardZone.PlayingField, enemy, screen)) return false;
                     string why = _game.Validate(GameCommand.PlayBattle(me, hand, -1));
-                    if (why != PickPrompt) { _app.Toast(why); return false; }
+                    if (why != (battle.PicksFromDeck ? DeckPickPrompt : PickPrompt)) { _app.Toast(why); return false; }
                     _pilePick = card;
                     ShowDiscardPile(me);
                     return false; // the card stays in the hand until a legend is picked

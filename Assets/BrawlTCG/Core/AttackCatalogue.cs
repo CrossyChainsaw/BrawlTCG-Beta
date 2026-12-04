@@ -151,6 +151,9 @@ namespace BrawlTCG.Core
         public static readonly Attack SpectralGuardian_ArmorUp = new Attack("Armor Up", Status, Weapon.Any, 1,
             (a, t, atk, g) => a.GainArmor(2), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Boost, effectText: "GAINS 2 ARMOR");
+        public static readonly Attack StarSpeaker_CraftShootingStar = new Attack("Craft Shooting Star", Status, Weapon.Scythe, 1,
+            (a, t, atk, g) => g.GenerateCard(EffectCatalogue.ShootingStarCardId), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Craft);
         /// <summary>The shift attack a legend of <paramref name="element"/> has: the one to the other element.</summary>
         public static Attack ShiftAttackFor(Element element) => element == Element.Magic ? Priestess_ShiftToCosmic : Priestess_ShiftToMagic;
         public static readonly Attack Any_CraftBattleCard = new Attack("Craft Battle Card", Status, Weapon.Any, 1,

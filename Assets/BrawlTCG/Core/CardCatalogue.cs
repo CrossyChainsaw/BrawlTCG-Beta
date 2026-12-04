@@ -85,6 +85,7 @@ namespace BrawlTCG.Core
             Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower)),
             Legend(4003, "Plague Knight", 4, Element.Magic, "PlagueKnight", 1, 14, Weapon.Gauntlets, Weapon.Katars, A(AC.PlagueKnight_GrabHealingPotion, AC.Any_CraftBattleCard)),
             Legend(4004, "Fait", 3, Element.Magic, "Fait", 6, 6, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.Any_BurnForThreeCard)),
+            Legend(EC.StarSpeakerId, "Star Speaker", 4, Element.Magic, "StarSpeaker", 4, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_CraftShootingStar), whileInPlay: EC.StarSpeaker_WhileInPlay),
             Legend(4005, "High Priestess", 5, Element.Magic, "HighPriestessMagic", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToCosmic)),
             // Shadow legends
             Legend(4002, "Dark Mage", 5, Element.Shadow, "DarkMage", 11, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.DarkMage_CraftScythe)),
@@ -223,6 +224,7 @@ namespace BrawlTCG.Core
             new BattleCard(EC.PsychoPowerId, "Psycho Power", 5, "Play this on your legend. It can attack twice every turn", Element.Magic, "PsychoPower", oneTimeUse: false, stackable: true, friendlyFire: true, whenPlayedEffect: EC.PsychoPower),
             new BattleCard(EC.FireballsId, "Fireballs", 5, "When Played: Deal 5 damage to every opposing legend", Element.Fire, "Fireballs", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.Fireballs, targetRequired: false),
             new BattleCard(EC.AbracadabraId, "Abracadabra", 2, "When Played: Return one of your legends and every card on it to your hand", Element.Magic, "Abracadabra", oneTimeUse: true, stackable: false, friendlyFire: true, whenPlayedEffect: EC.Abracadabra),
+            new BattleCard(EC.ShootingStarCardId, "Shooting Star", 4, "When Played: Choose a legend from your deck and put it in your hand, then shuffle your deck", Element.Magic, "ShootingStarCard", oneTimeUse: true, stackable: false, friendlyFire: true, whenPlayedEffect: EC.ShootingStar, picksFromDeck: true),
             new BattleCard(EC.ImposterId, "Imposter", 1, "When Played: Puts a decoy on your field, disguised as a random legend you could have paid for. Your opponent sees a normal legend and the full cost being paid. It can't attack, its abilities are off, and any damage reveals and eliminates it", Element.Shadow, "Imposter", true, false, false, EC.Imposter, targetRequired: false),
             new BattleCard(537, "Snow Globe", 3, "When Played: Freeze a legend", Element.Arctic, "SnowGlobe", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.SnowGlobe),
             new BattleCard(EC.WantedId, "Wanted", 3, "Play on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
