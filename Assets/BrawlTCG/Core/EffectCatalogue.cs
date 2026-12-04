@@ -371,6 +371,10 @@ namespace BrawlTCG.Core
 
         public const int ImposterId = 538;
 
+        /// <summary>Blood Shard: stacks on a legend, which gets +2/+2 every time a legend dies (see Game.GrowBloodShards).</summary>
+        public const int BloodShardId = 539;
+        public const int BloodShardGain = 2;
+
         /// <summary>
         /// Imposter (#48). The game plays it itself (<see cref="Game"/>.PlayImposter), so this only gives the description.
         /// </summary>

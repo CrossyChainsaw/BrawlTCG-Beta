@@ -898,18 +898,46 @@ namespace BrawlTCG.Core
             do
             {
                 anyDied = false;
+                int realDeaths = 0;
                 foreach (Player p in _players)
                 {
                     foreach (LegendCard legend in p.PlayingField.ToList())
                     {
                         if (legend.CurrentHP <= 0 && legend.OnPlayingField)
                         {
+                            if (!legend.IsImposter) // a revealed decoy was never a legend
+                            {
+                                realDeaths++;
+                            }
                             KillLegend(p, legend);
                             anyDied = true;
                         }
                     }
                 }
+                if (realDeaths > 0) GrowBloodShards(realDeaths);
             } while (anyDied);
+        }
+
+        /// <summary>
+        /// Blood Shard: every legend holding one gets +2/+2 per shard for each legend that died. Only legends still
+        /// alive grow, so a holder caught in the same blast (Fallout) isn't brought back by its own bonus.
+        /// </summary>
+        void GrowBloodShards(int deaths)
+        {
+            foreach (LegendCard legend in GetAllLegendsOnPlayingField())
+            {
+                if (legend.CurrentHP <= 0) continue;
+                int shards = legend.StackedCards.Count(c => c.Id == EffectCatalogue.BloodShardId);
+                if (shards == 0) continue;
+                int gain = EffectCatalogue.BloodShardGain * shards * deaths;
+                EffectContext.Push("Blood Shard");
+                try
+                {
+                    legend.ModifyStat(Stat.Health, gain);
+                    legend.ModifyStat(Stat.Power, gain);
+                }
+                finally { EffectContext.Pop(); }
+            }
         }
 
         void KillLegend(Player owner, LegendCard legend)
