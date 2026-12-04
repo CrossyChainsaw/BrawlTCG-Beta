@@ -919,6 +919,7 @@ namespace BrawlTCG.Core
                 Discard(owner, stacked);
             legend.StackedCards.Clear();
             legend.OnPlayingField = false;
+            legend.ShiftElement(legend.PrintedElement); // a shifted High Priestess is Cosmic again in the discard pile
             owner.PlayingField.Remove(legend);
             if (legend.IsImposter)
             {

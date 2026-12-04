@@ -9,7 +9,10 @@ namespace BrawlTCG.Core
         public int Id { get; }
         public string Name { get; }
         public int Cost { get; }
-        public Element Element { get; }
+        /// <summary>The card's current element. Only a legend's can change, and only during a match (High Priestess's shifts).</summary>
+        public Element Element { get; protected set; }
+        /// <summary>The element printed on the card.</summary>
+        public Element PrintedElement { get; }
         /// <summary>Art key (file name without extension under Resources/BrawlTCG/Art).</summary>
         public string Art { get; }
 
@@ -43,6 +46,7 @@ namespace BrawlTCG.Core
             Name = name;
             Cost = cost;
             Element = element;
+            PrintedElement = element;
             Art = art;
             StartTurnEffect = startTurnEffect;
             WhenPlayedEffect = whenPlayedEffect;
@@ -224,7 +228,8 @@ namespace BrawlTCG.Core
         readonly int _baseHealth;
         readonly int _basePower;
         readonly int _baseArmor;
-        readonly Attack[] _attacks;
+        readonly Attack[] _printedAttacks;
+        Attack[] _attacks; // the printed attacks, unless a shift swapped one (never mutated: clones share it)
 
         /// <summary>The power printed on the card (before buffs / debuffs).</summary>
         public int PrintedPower => _basePower;
@@ -320,12 +325,24 @@ namespace BrawlTCG.Core
             _baseArmor = Math.Max(0, armor);
             PrimaryWeapon = primaryWeapon;
             SecondaryWeapon = secondaryWeapon == primaryWeapon ? null : secondaryWeapon; // "Sword / Sword" is just a Sword legend
-            _attacks = (attacks ?? Array.Empty<Attack>()).Where(a => a != null).ToArray();
+            _printedAttacks = (attacks ?? Array.Empty<Attack>()).Where(a => a != null).ToArray();
             ResetRuntimeState();
+        }
+
+        /// <summary>
+        /// Changes the legend's element until it leaves the field (High Priestess). Its shift attack becomes the one
+        /// back (Shift to Magic turns into Shift to Cosmic), in the same slot so attack indices don't move.
+        /// </summary>
+        internal void ShiftElement(Element element)
+        {
+            Element = element;
+            _attacks = _attacks.Select(a => a.Kind == AttackKind.Shift ? AttackCatalogue.ShiftAttackFor(element) : a).ToArray();
         }
 
         protected override void ResetRuntimeState()
         {
+            Element = PrintedElement;
+            _attacks = _printedAttacks;
             BaseHealth = _baseHealth;
             CurrentHP = _baseHealth;
             Power = _basePower;

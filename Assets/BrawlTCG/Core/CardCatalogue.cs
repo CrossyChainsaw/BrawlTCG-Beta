@@ -77,13 +77,14 @@ namespace BrawlTCG.Core
             Legend(3003, "Aurora Brynn", 5, Element.Cosmic, "AuroraBrynn", 10, 16, Weapon.Axe, Weapon.Spear, A(AC.Axe_Swing, AC.Spear_Stab)),
             Legend(3004, "Astro Commander", 4, Element.Cosmic, "AstralCoreAda", 14, 3, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.AstroCommander_Silence)),
             Legend(3005, "Breaker Shang", 2, Element.Cosmic, "Breaker_Shang", 5, 3, Weapon.Gauntlets, Weapon.Spear, A(AC.Spear_Stab, AC.Gauntlets_Punch, AC.Any_CraftCosmicCard)),
-            Legend(3007, "High Priestess", 5, Element.Cosmic, "HighPriestess", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Any_CraftCosmicCard)),
+            Legend(3007, "High Priestess", 5, Element.Cosmic, "HighPriestess", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToMagic)),
             Legend(3006, "Witch Scarlet", 2, Element.Cosmic, "WitchScarlet", 1, 6, Weapon.Hammer, Weapon.RocketLance, A(AC.Hammer_Swing, AC.Lance_Poke, AC.Any_GenerateAndPlayMatrix)),
             // Magic legends
             Legend(4000, "Arcadia", 3, Element.Magic, "FaerieQueen", 6, 8, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Greatsword_Swing, AC.Greatsword_String, AC.Arcadia_PinkRoses)),
             Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower)),
             Legend(4003, "Plague Knight", 4, Element.Magic, "PlagueKnight", 1, 14, Weapon.Gauntlets, Weapon.Katars, A(AC.PlagueKnight_GrabHealingPotion, AC.Any_CraftBattleCard)),
             Legend(4004, "Fait", 3, Element.Magic, "Fait", 6, 6, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.Any_BurnForThreeCard)),
+            Legend(4005, "High Priestess", 5, Element.Magic, "HighPriestessMagic", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToCosmic)),
             // Shadow legends
             Legend(4002, "Dark Mage", 5, Element.Shadow, "DarkMage", 11, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.DarkMage_CraftScythe)),
             Legend(5000, "Caspian", 2, Element.Shadow, "MasterThief", 4, 4, Weapon.Gauntlets, Weapon.Katars, A(AC.Any_BurnForThreeCard, AC.MasterThief_GrabBomb)),

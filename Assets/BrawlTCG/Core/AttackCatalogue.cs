@@ -139,6 +139,16 @@ namespace BrawlTCG.Core
         public static readonly Attack Any_CraftCosmicCard = new Attack("Craft Cosmic Card", Status, Weapon.Any, 1,
             (a, t, atk, g) => g.GenerateRandomCards(1, Element.Cosmic), instaEffect: true,
             kind: AttackKind.Craft);
+        // High Priestess: switches between Cosmic and Magic, so the other element's weapons give her their elemental bonus.
+        // After a shift the attack turns into the one back (see LegendCard.ShiftElement).
+        public static readonly Attack Priestess_ShiftToMagic = new Attack("Shift to Magic", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.ShiftElement(Element.Magic), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Shift, effectText: "BECOMES MAGIC");
+        public static readonly Attack Priestess_ShiftToCosmic = new Attack("Shift to Cosmic", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.ShiftElement(Element.Cosmic), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Shift, effectText: "BECOMES COSMIC");
+        /// <summary>The shift attack a legend of <paramref name="element"/> has: the one to the other element.</summary>
+        public static Attack ShiftAttackFor(Element element) => element == Element.Magic ? Priestess_ShiftToCosmic : Priestess_ShiftToMagic;
         public static readonly Attack Any_CraftBattleCard = new Attack("Craft Battle Card", Status, Weapon.Any, 1,
             (a, t, atk, g) => g.GenerateRandomCards(1, type: CardType.Battle), instaEffect: true,
             kind: AttackKind.Craft);
