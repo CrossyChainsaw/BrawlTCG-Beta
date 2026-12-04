@@ -265,6 +265,7 @@ namespace BrawlTCG.UnityApp
             }
 
             float leaveDelay = impact + 0.6f; // cards that leave the field wait for their K.O.
+            bool ReturnedToHand(Card card) => card.Owner != null && card.Owner.Hand.Contains(card);
             int drawn = 0;
             var leavers = new List<(Card card, Placement before, Vector2 dest, float scale, CardView real)>();
 
@@ -364,8 +365,10 @@ namespace BrawlTCG.UnityApp
             foreach (var lv in leavers)
             {
                 var ghost = Ghost(lv.card, lv.before.FaceUp, lv.before.Scale);
-                CardHit.Apply(ghost, DamageRed, 1, impact);
-                var f = CardFlight.Begin(ghost, lv.before.Center, lv.before.Scale, leaveDelay).NoRaise().To(lv.dest, lv.scale, 0.45f, 0, 50);
+                // Sent back to the hand (Abracadabra): no hit and no K.O. wait, it just flies home.
+                bool retreat = ReturnedToHand(lv.card);
+                if (!retreat) CardHit.Apply(ghost, DamageRed, 1, impact);
+                var f = CardFlight.Begin(ghost, lv.before.Center, lv.before.Scale, retreat ? impact : leaveDelay).NoRaise().To(lv.dest, lv.scale, 0.45f, 0, 50);
                 Reveal(f, lv.real);
             }
 
@@ -379,6 +382,14 @@ namespace BrawlTCG.UnityApp
                 bool mainHit = s.Attacker != null && l == s.Target;
                 string hitClip = source != null ? Fx.HitClip(source.Value) : (l.IsBurned ? "HitFire" : "HitBig");
 
+                if (!alive && ReturnedToHand(l))
+                {
+                    // Abracadabra: the legend left the field alive, back to its owner's hand.
+                    Color tint = Fx.Tint(l.Element);
+                    Fx.Play(_fx, "Sparkle", c, 320, impact, 30, tint);
+                    Fx.Float(_top, "RETURNED", c + new Vector2(0, 40), tint, 56, impact + 0.05f, 70);
+                    continue;
+                }
                 if (!alive)
                 {
                     int dealt = Mathf.Max(1, kv.Value.hp - Mathf.Min(0, l.CurrentHP));
