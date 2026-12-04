@@ -387,6 +387,16 @@ namespace BrawlTCG.Core
                     legend.TakeHit(FireballsDamage);
             });
 
+        /// <summary>Abracadabra: one of your legends goes back to your hand with every card on it.</summary>
+        public const int AbracadabraId = 542;
+
+        public static readonly Effect Abracadabra = new Effect(
+            "Return one of your legends and every card on it to your hand",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend) game.ReturnLegendToHand(legend);
+            });
+
         /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
         public const int PsychoPowerId = 540;
 

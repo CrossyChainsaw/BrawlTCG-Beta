@@ -801,6 +801,29 @@ namespace BrawlTCG.Core
             player.DiscardPile.Add(card);
         }
 
+        /// <summary>
+        /// Abracadabra: one of the player's legends leaves the field and goes back to their hand, fresh (base stats, no
+        /// statuses, no armor), with every card that was on it. An Imposter decoy gives back its Imposter card instead.
+        /// </summary>
+        public void ReturnLegendToHand(LegendCard legend)
+        {
+            Player owner = legend.Owner;
+            if (owner == null || !owner.PlayingField.Remove(legend)) return;
+            legend.OnPlayingField = false;
+            List<Card> attached = legend.StackedCards.ToList();
+            if (legend.IsImposter)
+            {
+                AddCardToHand(owner, legend.ImposterSource);
+            }
+            else
+            {
+                legend.ResetForReturn();
+                AddCardToHand(owner, legend);
+            }
+            foreach (Card card in attached)
+                AddCardToHand(owner, card);
+        }
+
         /// <summary>Afterlife: takes the legend out of its owner's discard pile and puts it in their hand, fresh.</summary>
         public void ReturnFromDiscard(Player player, LegendCard legend)
         {
