@@ -39,7 +39,7 @@ namespace BrawlTCG.UnityApp
         const string PrefName = "BrawlTCG.Name", PrefName2 = "BrawlTCG.Name2", PrefDeck = "BrawlTCG.Deck",
             PrefDeck2 = "BrawlTCG.Deck2", PrefIp = "BrawlTCG.Ip", PrefPort = "BrawlTCG.Port", PrefMode = "BrawlTCG.OnlineMode";
 
-        enum Panel { None, Online, Bot, Local }
+        enum Panel { None, Online, Bot, Local, Settings }
         const string PrefCoinFlip = "BrawlTCG.LocalCoinFlip", PrefOnlineCoinFlip = "BrawlTCG.OnlineCoinFlip";
         const string PrefBotMyDeck = "BrawlTCG.BotMyDeck", PrefBotLevel = "BrawlTCG.BotLevel", PrefBotDeck = "BrawlTCG.BotDeck";
         const string BotDeckRandom = "Random bot deck";
@@ -87,10 +87,13 @@ namespace BrawlTCG.UnityApp
 
         // Bot panel
         GameObject _botPanel;
+        GameObject _settingsPanel;
+        InputField _giftField;
+        Text _giftResult;
         ThemedSelector _botMyDeck, _botLevel, _botDeck;
         Text _botMyInfo, _botPool;
         GameObject _botMystery, _botChooser;
-        NavItem _navOnline, _navBot, _navLocal;
+        NavItem _navOnline, _navBot, _navLocal, _navSettings;
 
         // Networking state
         NetSession.Listener _listener;
@@ -114,6 +117,7 @@ namespace BrawlTCG.UnityApp
             BuildOnlinePanel();
             BuildLocalPanel();
             BuildBotPanel();
+            BuildSettingsPanel();
             BuildFooter();
             _deckPickerLayer = UI.Stretch(UI.Rect("DeckPickerLayer", transform)); // ALL DECKS grid of the deck pickers
             _pickerLayer = UI.Stretch(UI.Rect("AvatarPickerLayer", transform));
@@ -192,6 +196,7 @@ namespace BrawlTCG.UnityApp
                 ("VS BOT", "No one around? Battle the computer", () => TogglePanel(Panel.Bot)),
                 ("LOCAL MATCH", "Two players, one screen", () => TogglePanel(Panel.Local)),
                 ("DECK BUILDER", "Build and tune your decks", () => { if (!_busy) _app.ShowDeckBuilder(); }),
+                ("SETTINGS", "Gift codes and more", () => TogglePanel(Panel.Settings)),
                 ("QUIT", "See you next brawl", Quit),
             };
             float y = 310;
@@ -204,6 +209,7 @@ namespace BrawlTCG.UnityApp
             _navOnline = _nav[0];
             _navBot = _nav[1];
             _navLocal = _nav[2];
+            _navSettings = _nav[4];
         }
 
         void BuildProfile()
@@ -357,10 +363,12 @@ namespace BrawlTCG.UnityApp
             _onlinePanel.SetActive(panel == Panel.Online);
             _localPanel.SetActive(panel == Panel.Local);
             _botPanel.SetActive(panel == Panel.Bot);
+            _settingsPanel.SetActive(panel == Panel.Settings);
             _showcase.gameObject.SetActive(panel == Panel.None);
             _navOnline.Selected = panel == Panel.Online;
             _navBot.Selected = panel == Panel.Bot;
             _navLocal.Selected = panel == Panel.Local;
+            _navSettings.Selected = panel == Panel.Settings;
             if (panel == Panel.Bot)
             {
                 RefreshDeckInfo(_botMyDeck, _botMyInfo);
@@ -575,6 +583,37 @@ namespace BrawlTCG.UnityApp
             });
             Theme.Label(_coinFlipRow, _coinFlip ? "Coin flip: a random player takes the first turn." : "Coin flip off: Player 1 takes the first turn.",
                 17, Theme.TextDim, 88, 0, 606, 34, TextAnchor.MiddleLeft);
+        }
+
+        void BuildSettingsPanel()
+        {
+            RectTransform t = PanelShell("SettingsPanel", "SETTINGS", "Got a gift word? Enter it here.", 400, out _settingsPanel);
+            _giftField = Theme.Field(t, "Gift", "Enter a word", "", 48, 156, 470, 40);
+            _giftField.onEndEdit.AddListener(_ =>
+            {
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) RedeemGift();
+            });
+            Theme.Cta(t, "REDEEM", 538, 180, 204, 52, RedeemGift, 24);
+            _giftResult = Theme.Label(t, "", 18, Theme.TextDim, 50, 256, 694, 60);
+        }
+
+        void RedeemGift()
+        {
+            if (string.IsNullOrWhiteSpace(_giftField.text)) return;
+            int unlocked = Collection.RedeemGift(_giftField.text);
+            if (unlocked < 0)
+            {
+                _giftResult.color = Theme.TextDim;
+                _giftResult.text = "That word isn't a gift.";
+                return;
+            }
+            _giftField.text = "";
+            _giftResult.color = Theme.Gold;
+            _giftResult.text = unlocked > 0
+                ? $"Gift redeemed! {unlocked} bot {(unlocked == 1 ? "deck is" : "decks are")} unlocked."
+                : "Gift redeemed, but you already own every bot deck.";
+            if (unlocked > 0) _app.Toast("All bot decks unlocked!");
         }
 
         void BuildBotPanel()

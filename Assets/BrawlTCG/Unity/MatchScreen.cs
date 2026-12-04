@@ -982,6 +982,7 @@ namespace BrawlTCG.UnityApp
                 Card card = pile[i];
                 var cell = UI.Rect(card.Name, content);
                 CardView thumb = CardPeek.Create(cell, card, 0, 0, Scale, _drag, previewAt);
+                thumb.GetComponent<CardPeek>().Extra = c => PileCardInfo(c, previewAt.x + CardView.W * 1.9f + 16);
                 if (!picking)
                     UI.Clicks(thumb.gameObject, _ => { CloseDiscardPile(); OpenDetail(card); });
                 else if (card is LegendCard)
@@ -993,6 +994,58 @@ namespace BrawlTCG.UnityApp
                 else
                     thumb.SetDimmed(true, 0.8f); // only legends can be picked
             }
+        }
+
+        /// <summary>
+        /// The pile view's hover column, right of the enlarged card: a legend's attacks and abilities (as in the detail
+        /// panel), or another card's abilities. Clicking a card while picking picks it, so this is the only place to read them.
+        /// </summary>
+        GameObject PileCardInfo(Card card, float x)
+        {
+            float w = App.Width - x - 16;
+            var panel = Theme.GlassPanel(_drag, x, 120, w, 840, 22, "PileCardInfo");
+            panel.color = new Color32(11, 14, 34, 245);
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            Transform t = panel.transform;
+            float y = 20, iw = w - 36;
+            var name = Theme.Label(t, card.Name.ToUpperInvariant(), 24, Theme.Text, 18, y, iw, 34, display: true);
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 14;
+            name.resizeTextMaxSize = 24;
+            y += 38;
+            if (card is LegendCard legend)
+            {
+                Theme.Label(t, $"ATK {legend.Power}  ·  HP {legend.BaseHealth}  ·  {legend.WeaponText(Pretty).ToUpperInvariant()}", 14, Theme.TextDim, 18, y, iw, 20, display: true);
+                y += 34;
+                Theme.Label(t, "ATTACKS", 16, Theme.Gold, 18, y, iw, 22, display: true);
+                y += 28;
+                if (legend.Attacks.Count == 0)
+                {
+                    Theme.Label(t, "This legend has no attacks.", 17, Theme.TextDim, 18, y, iw, 30);
+                    y += 40;
+                }
+                for (int i = 0; i < legend.Attacks.Count; i++)
+                {
+                    AttackRow(t, legend, i, 18, y, iw);
+                    y += 82;
+                }
+            }
+            string abilities = TriggerIcons.SplitCardText(card).abilities;
+            if (!string.IsNullOrWhiteSpace(abilities))
+            {
+                Theme.Label(t, "ABILITIES", 16, Theme.Gold, 18, y + 4, iw, 22, display: true);
+                y += 30 + TriggerIcons.PaintAbilities(t, abilities, 18, y + 30, iw, 160, 16, 11, Theme.Text) + 12;
+            }
+            else if (!(card is LegendCard))
+            {
+                var text = Theme.Label(t, card.Description, 17, Theme.Text, 18, y, iw, 200);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                y += 200;
+            }
+            UI.Place(panel.rectTransform, x, 120, w, Mathf.Min(840, y + 12));
+            if (t.Find("Outline") is RectTransform outline) UI.Place(outline, 0, 0, w, Mathf.Min(840, y + 12));
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            return panel.gameObject;
         }
 
         /// <summary>Plays the Afterlife on the legend at discard-pile <paramref name="index"/>.</summary>
@@ -1154,10 +1207,11 @@ namespace BrawlTCG.UnityApp
         /// <summary>Imposter (#48): only the decoy's owner, looking at their own side, may see that it is one.</summary>
         bool ShowsImposter(LegendCard legend) => legend.IsImposter && legend.Owner != null && legend.Owner.Index == _viewer;
 
-        static bool HasPerk(LegendCard legend, WeaponPerk perk)
+        /// <summary>Whether a perk weapon on the legend that this attack uses gives it <paramref name="perk"/>.</summary>
+        static bool HasPerk(LegendCard legend, WeaponPerk perk, Attack attack)
         {
             foreach (WeaponCard w in legend.StackedWeapons)
-                if (w.HasPerk(perk)) return true;
+                if (w.HasPerk(perk) && attack.UsesWeapon(w.Weapon)) return true;
             return false;
         }
 
@@ -1391,19 +1445,19 @@ namespace BrawlTCG.UnityApp
                     Line(StatusHex, "Imposter", null, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Burn)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
-                    Line(FireHex, "Attacks set targets on fire", w.Name, null),
+                    Line(FireHex, $"{Pretty(w.Weapon)} attacks set targets on fire", w.Name, null),
                     Line(FireHex, "Fiery attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Bleed)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
-                    Line(BloodHex, "Attacks make targets bleed", w.Name, null),
+                    Line(BloodHex, $"{Pretty(w.Weapon)} attacks make targets bleed", w.Name, null),
                     Line(BloodHex, "Bleeding attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Freeze)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
-                    Line(IceHex, "Attacks freeze targets", w.Name, null),
+                    Line(IceHex, $"{Pretty(w.Weapon)} attacks freeze targets", w.Name, null),
                     Line(IceHex, "Freezing attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Stun)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
-                    Line(StatusHex, "Attacks stun targets", w.Name, null),
+                    Line(StatusHex, $"{Pretty(w.Weapon)} attacks stun targets", w.Name, null),
                     Line(StatusHex, "Stunning attacks", w.Name, null)));
             if (legend.Armor > 0)
             {
@@ -1594,13 +1648,13 @@ namespace BrawlTCG.UnityApp
             if (attack.EffectText != null) tags.Add(attack.EffectText);
             // 3-cost perk weapons on the legend: its damaging attacks set the target on fire / stun it too.
             bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
-            if (hits && HasPerk(legend, WeaponPerk.Burn) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
+            if (hits && HasPerk(legend, WeaponPerk.Burn, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
                 tags.Add("SETS TARGET ON FIRE");
-            if (hits && HasPerk(legend, WeaponPerk.Freeze) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
+            if (hits && HasPerk(legend, WeaponPerk.Freeze, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
                 tags.Add("FREEZES TARGET");
-            if (hits && HasPerk(legend, WeaponPerk.Bleed))
+            if (hits && HasPerk(legend, WeaponPerk.Bleed, attack))
                 tags.Add("MAKES TARGET BLEED");
-            if (hits && HasPerk(legend, WeaponPerk.Stun) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
+            if (hits && HasPerk(legend, WeaponPerk.Stun, attack) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
                 tags.Add("STUNS TARGET");
             if (legend.IsBleeding)
                 tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");

@@ -133,19 +133,19 @@ namespace BrawlTCG.Core
         public Weapon Weapon { get; }
         /// <summary>Extra damage this weapon adds when it matches its legend's element: 2 for the special 2- and 3-cost weapons, else 1.</summary>
         public int ElementalBonus { get; }
-        /// <summary>The 3-cost weapons: an effect every attack of the legend holding it gets (sets the target on fire...).</summary>
+        /// <summary>The 3-cost weapons: an effect the holder's attacks that use this weapon get (sets the target on fire...).</summary>
         public WeaponPerk Perk { get; }
         public override CardType Type => CardType.Weapon;
         public override string Description => Perk != WeaponPerk.None
-            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk)}"
+            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk, Weapon)}"
               + (ElementalBonus > 1 ? $". +{ElementalBonus} elemental bonus" : "")
             : $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend to unlock attacks"
               + (ElementalBonus > 1 ? $". Gives +{ElementalBonus} elemental bonus" : "");
 
         public bool HasPerk(WeaponPerk perk) => (Perk & perk) != 0;
 
-        /// <summary>What the perks do, as card text: "All its attacks stun the target and make it bleed".</summary>
-        public static string PerkText(WeaponPerk perk)
+        /// <summary>What the perks do, as card text: "Its Hammer attacks stun the target and make it bleed".</summary>
+        public static string PerkText(WeaponPerk perk, Weapon weapon)
         {
             var parts = new List<string>();
             if ((perk & WeaponPerk.Burn) != 0) parts.Add("set the target on fire");
@@ -154,7 +154,7 @@ namespace BrawlTCG.Core
             if ((perk & WeaponPerk.Stun) != 0) parts.Add(parts.Count > 0 ? "stun it" : "stun the target");
             if (parts.Count == 0) return "";
             string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
-            return "All its attacks " + list;
+            return $"Its {(weapon == Weapon.RocketLance ? "Rocket Lance" : weapon.ToString())} attacks " + list;
         }
 
         /// <param name="elementalBonus">Overrides the bonus that comes with the cost (1, or 2 from 2 cost up).</param>
@@ -564,10 +564,18 @@ namespace BrawlTCG.Core
             }
         }
 
+        /// <summary>
+        /// How many times burn and bleeding have cost this legend HP. Only the screen reads these (to label the damage
+        /// BURN or BLEED); they never change how the game plays, so clones, fingerprints and resets ignore them.
+        /// </summary>
+        public int BurnTicks { get; private set; }
+        public int BleedTicks { get; private set; }
+
         public void TakeBurnDamage()
         {
-            if (IsBurned)
-                LoseHealth(BurnDamage);
+            if (!IsBurned) return;
+            LoseHealth(BurnDamage);
+            BurnTicks++;
         }
 
         /// <summary>Makes the legend bleed (any element can bleed).</summary>
@@ -580,8 +588,9 @@ namespace BrawlTCG.Core
         /// <summary>After the legend uses an attack: a bleeding legend loses <see cref="BleedDamage"/> HP.</summary>
         internal void TakeBleedDamage()
         {
-            if (IsBleeding)
-                LoseHealth(BleedDamage);
+            if (!IsBleeding) return;
+            LoseHealth(BleedDamage);
+            BleedTicks++;
         }
 
         /// <summary>Beta Cupcake: ends the legend's stun, freeze, burn and bleeding.</summary>

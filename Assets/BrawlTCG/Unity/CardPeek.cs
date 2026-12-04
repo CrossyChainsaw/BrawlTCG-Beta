@@ -49,7 +49,10 @@ namespace BrawlTCG.UnityApp
         Card _card;
         RectTransform _layer;
         Vector2 _previewAt;
-        GameObject _preview;
+        GameObject _preview, _extra;
+
+        /// <summary>Optional: builds more information shown with the preview (the pile picker's attacks column).</summary>
+        public System.Func<Card, GameObject> Extra;
 
         /// <summary>
         /// Adds a thumbnail of <paramref name="cardId"/> at (x, y) inside <paramref name="parent"/>. The full-size
@@ -83,6 +86,7 @@ namespace BrawlTCG.UnityApp
             big.GetComponent<CanvasGroup>().blocksRaycasts = false;
             big.gameObject.AddComponent<SlideIn>().Offset = new Vector2(16, 0);
             _preview = big.gameObject;
+            _extra = Extra?.Invoke(_card);
             transform.localScale *= 1.08f;
         }
 
@@ -90,6 +94,11 @@ namespace BrawlTCG.UnityApp
 
         void Hide()
         {
+            if (_extra != null)
+            {
+                Destroy(_extra);
+                _extra = null;
+            }
             if (_preview != null)
             {
                 Destroy(_preview);
@@ -99,6 +108,10 @@ namespace BrawlTCG.UnityApp
         }
 
         void OnDisable() => Hide();
-        void OnDestroy() { if (_preview != null) Destroy(_preview); }
+        void OnDestroy()
+        {
+            if (_preview != null) Destroy(_preview);
+            if (_extra != null) Destroy(_extra);
+        }
     }
 }

@@ -38,6 +38,8 @@ namespace BrawlTCG.UnityApp
             public int Viewer;
             public Dictionary<Card, Placement> Layout;
             public readonly Dictionary<LegendCard, (int hp, int power, int armor, bool frozen)> Legends = new Dictionary<LegendCard, (int, int, int, bool)>(RefEq<LegendCard>.Instance);
+            /// <summary>Each legend's <see cref="LegendCard.BurnTicks"/> and <see cref="LegendCard.BleedTicks"/> before the command.</summary>
+            public readonly Dictionary<LegendCard, (int burn, int bleed)> Ticks = new Dictionary<LegendCard, (int, int)>(RefEq<LegendCard>.Instance);
             public readonly int[] Hp = new int[2];
             public readonly int[] EssenceCards = new int[2];
             public LegendCard Attacker, Target;
@@ -81,7 +83,11 @@ namespace BrawlTCG.UnityApp
             {
                 s.Hp[p.Index] = p.Health;
                 s.EssenceCards[p.Index] = p.EssenceField.Count;
-                foreach (LegendCard l in p.PlayingField) s.Legends[l] = (l.CurrentHP, l.Power, l.Armor, l.IsFrozen);
+                foreach (LegendCard l in p.PlayingField)
+                {
+                    s.Legends[l] = (l.CurrentHP, l.Power, l.Armor, l.IsFrozen);
+                    s.Ticks[l] = (l.BurnTicks, l.BleedTicks);
+                }
             }
             if (cmd.PlayerIndex < 0 || cmd.PlayerIndex > 1) return s;
             Player me = _game.Players[cmd.PlayerIndex];
@@ -381,6 +387,7 @@ namespace BrawlTCG.UnityApp
                 CardView view = alive && _views.TryGetValue(l, out CardView v) ? v : null;
                 bool mainHit = s.Attacker != null && l == s.Target;
                 string hitClip = source != null ? Fx.HitClip(source.Value) : (l.IsBurned ? "HitFire" : "HitBig");
+                StatusDamageLabel(s, l, c, impact);
 
                 if (!alive && ReturnedToHand(l))
                 {
@@ -488,6 +495,25 @@ namespace BrawlTCG.UnityApp
                     Sound("heal", impact);
                     Fx.Float(_top, "+" + d, numberAt, HealGreen, 72, impact + 0.05f, 70);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Names the damage when burn or bleeding cost a legend HP during this command: "BURN -1" in fire orange,
+        /// "BLEED -2" in blood red, above the damage number, so the player sees why the legend lost health.
+        /// </summary>
+        void StatusDamageLabel(Snapshot s, LegendCard l, Vector2 c, float impact)
+        {
+            if (!s.Ticks.TryGetValue(l, out var before)) return;
+            var labels = new List<(string text, Color color)>();
+            int burns = l.BurnTicks - before.burn, bleeds = l.BleedTicks - before.bleed;
+            if (burns > 0) labels.Add(($"BURN -{burns * LegendCard.BurnDamage}", TriggerIcons.FireColor));
+            if (bleeds > 0) labels.Add(($"BLEED -{bleeds * LegendCard.BleedDamage}", TriggerIcons.BloodColor));
+            for (int i = 0; i < labels.Count; i++)
+            {
+                Vector2 at = c + new Vector2(0, -86 - 46 * i);
+                Fx.Glow(_fx, at, new Color(labels[i].color.r, labels[i].color.g, labels[i].color.b, 0.45f), 220, impact, 0.5f);
+                Fx.Float(_top, labels[i].text, at, labels[i].color, 40, impact + 0.04f + 0.12f * i, 70);
             }
         }
 

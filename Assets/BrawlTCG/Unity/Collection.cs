@@ -27,6 +27,13 @@ namespace BrawlTCG.UnityApp
         const string Salt = "BrawlTCG/collection/v1/7f3a9c";
         const string PrefFallbackSeed = "BrawlTCG.CollectionSeed";
 
+        /// <summary>
+        /// The premade deck lineup the collection belongs to. A saved collection from another lineup (or from before
+        /// lineups were saved) is reset when loaded: unlocked decks are cleared and new starter decks are picked.
+        /// Change it whenever <see cref="StarterDecks.Premade"/> is replaced by a new set of decks.
+        /// </summary>
+        const string Lineup = "32-decks-2026-12";
+
         static List<string> _starters;
         static HashSet<string> _unlocked;
 
@@ -111,6 +118,54 @@ namespace BrawlTCG.UnityApp
             return true;
         }
 
+        // ───────────── Gift codes ─────────────
+
+        // Only a salted PBKDF2-SHA256 hash of the gift word is stored, never the word itself, so reading the code or the
+        // repository does not reveal it. 200,000 iterations make each guess slow, which keeps dictionary guessing costly.
+        static readonly byte[] GiftSalt = Hex("9194e0a64c10634283de8d9461021916");
+        static readonly byte[] AllDecksGiftHash = Hex("49ad1582d4a3a4375ba0b538cb26105f0f7b0f2e6f174e6c30ce99cfd423e7f2");
+        const int GiftIterations = 200000;
+
+        /// <summary>
+        /// Redeems a gift word typed in Settings. Case, spaces and dashes don't matter. Returns the number of bot decks
+        /// it unlocked (0 if they were all owned already), or -1 if the word is not a gift.
+        /// </summary>
+        public static int RedeemGift(string word)
+        {
+            string normalized = new string((word ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+            if (normalized.Length == 0) return -1;
+            byte[] hash;
+            using (var kdf = new Rfc2898DeriveBytes(Encoding.UTF8.GetBytes(normalized), GiftSalt, GiftIterations, HashAlgorithmName.SHA256))
+                hash = kdf.GetBytes(AllDecksGiftHash.Length);
+            if (!FixedTimeEquals(hash, AllDecksGiftHash)) return -1;
+
+            Load();
+            int count = 0;
+            foreach (StarterDecks.Starter deck in StarterDecks.Premade)
+            {
+                if (deck.IsStarterPool || Owns(deck.Name)) continue;
+                _unlocked.Add(deck.Name);
+                count++;
+            }
+            if (count > 0) Save();
+            return count;
+        }
+
+        static bool FixedTimeEquals(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
+            return diff == 0;
+        }
+
+        static byte[] Hex(string hex)
+        {
+            var bytes = new byte[hex.Length / 2];
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+            return bytes;
+        }
+
         // ───────────── Storage ─────────────
 
         static void Load()
@@ -126,7 +181,13 @@ namespace BrawlTCG.UnityApp
                     string[] lines = File.ReadAllLines(FilePath);
                     string body = string.Join("\n", lines.Where(l => !l.StartsWith("sig:")));
                     string sig = lines.FirstOrDefault(l => l.StartsWith("sig:"))?.Substring(4);
-                    if (sig == Sign(body))
+                    string lineup = lines.FirstOrDefault(l => l.StartsWith("lineup:"))?.Substring(7);
+                    if (sig == Sign(body) && lineup != Lineup)
+                    {
+                        Debug.Log("The premade decks were replaced; the deck collection starts over with new starter decks.");
+                        changed = true;
+                    }
+                    else if (sig == Sign(body))
                     {
                         foreach (string line in lines)
                         {
@@ -170,7 +231,7 @@ namespace BrawlTCG.UnityApp
         {
             try
             {
-                var lines = new List<string> { "# BrawlTCG deck collection. Edits make the game ignore the unlocked decks." };
+                var lines = new List<string> { "# BrawlTCG deck collection. Edits make the game ignore the unlocked decks.", "lineup:" + Lineup };
                 lines.AddRange(_starters.Select(n => "starter:" + n));
                 lines.AddRange(_unlocked.OrderBy(n => n).Select(n => "unlocked:" + n));
                 string body = string.Join("\n", lines);

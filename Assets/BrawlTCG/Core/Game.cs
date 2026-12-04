@@ -13,7 +13,10 @@ namespace BrawlTCG.Core
         public const int StartingEssence = 1;
         public const int StartingHandCards = 7;
         public const int MaxCardsInHand = 15;
-        /// <summary>Damage at the start of a turn with no card (full hand or empty deck): to each of the player's legends, or to the player if they have none.</summary>
+        /// <summary>
+        /// Damage at the start of the first turn in a row with no card (full hand or empty deck): to each of the player's
+        /// legends, or to the player if they have none. Every further turn in a row without a card deals 1 more.
+        /// </summary>
         public const int NoDrawDamage = 1;
         public const int MaxLegendsOnField = 5;
         const int EssenceCardId = 0;
@@ -162,23 +165,27 @@ namespace BrawlTCG.Core
             if (ActiveStage?.StartTurnEffect != null)
                 ActiveStage.StartTurnEffect.Invoke(p.PlayingField.ToList(), ActiveStage, this, ActiveStage);
 
-            // No card this turn (full hand or empty deck): each of the player's legends loses 1 HP, or, with no legends,
-            // the player does. A card from the stage (The Workshop's craft, Space Time's extra draw) counts as getting a card.
+            // No card this turn (full hand or empty deck): each of the player's legends loses HP, or, with no legends,
+            // the player does: 1 the first turn in a row, then 1 more every turn after. A card from the stage
+            // (The Workshop's craft, Space Time's extra draw) counts as getting a card and resets the count.
             if (p.Hand.Count <= handBefore)
             {
+                p.NoDrawStreak++;
+                int damage = NoDrawDamage + p.NoDrawStreak - 1;
                 string reason = p.Deck.Count == 0 ? $"{p.Name} has no cards left to draw" : $"{p.Name}'s hand is full, so no card is drawn";
                 if (p.PlayingField.Count > 0)
                 {
                     foreach (LegendCard legend in p.PlayingField.ToList())
-                        legend.LoseHealth(NoDrawDamage);
-                    Notify($"{reason}: their legends lose {NoDrawDamage} HP.");
+                        legend.LoseHealth(damage);
+                    Notify($"{reason}: their legends lose {damage} HP.");
                 }
                 else
                 {
-                    p.LoseHealth(NoDrawDamage);
-                    Notify($"{reason} and takes {NoDrawDamage} damage.");
+                    p.LoseHealth(damage);
+                    Notify($"{reason} and takes {damage} damage.");
                 }
             }
+            else p.NoDrawStreak = 0;
 
             foreach (LegendCard legend in p.PlayingField.ToList())
                 legend.TakeBurnDamage();
@@ -322,6 +329,12 @@ namespace BrawlTCG.Core
                     // Frozen: its owner can't play cards on it, except the cure (Beta Cupcake), which thaws it.
                     if (battle.FriendlyFire && side.PlayingField[cmd.TargetIndex].IsFrozen && battle.WhenPlayedEffect != EffectCatalogue.BetaCupcake)
                         return "This legend is frozen: nothing can be played on it.";
+                    LegendCard aimed = side.PlayingField[cmd.TargetIndex];
+                    if (battle.WhenPlayedEffect == EffectCatalogue.BetaCupcake
+                            && !(aimed.IsStunned || aimed.IsFrozen || aimed.IsBurned || aimed.IsBleeding))
+                        return "This legend has no status effect to cure.";
+                    if (battle.WhenPlayedEffect == EffectCatalogue.Adrenaline && aimed.AttacksThisTurn == 0)
+                        return "This legend hasn't attacked yet this turn.";
                     return null;
                 }
 
@@ -1053,7 +1066,7 @@ namespace BrawlTCG.Core
             sb.Append($"T{TurnNumber} A{ActiveIndex} S{ActiveStage?.Id ?? -1}/{ActiveStageOwner?.Index ?? -1} D{DrawCardStartTurn} O{IsOver}{Winner?.Index} R{ChoosingStartingHands}{_chosenStartingHand[0]}{_chosenStartingHand[1]};");
             foreach (Player p in _players)
             {
-                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
+                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} nd{p.NoDrawStreak} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
                     sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");

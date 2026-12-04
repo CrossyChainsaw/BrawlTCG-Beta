@@ -36,6 +36,7 @@ namespace BrawlTCG.Core
                 p.Essence = src.Essence;
                 p.PlayedEssenceCardThisTurn = src.PlayedEssenceCardThisTurn;
                 p.BluffEssence = src.BluffEssence;
+                p.NoDrawStreak = src.NoDrawStreak;
                 players[i] = p;
             }
 
