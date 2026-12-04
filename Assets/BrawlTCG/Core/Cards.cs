@@ -312,6 +312,8 @@ namespace BrawlTCG.Core
             AttackedThisTurn = false;
         }
         public bool OnPlayingField { get; internal set; }
+        /// <summary>Western Air Temple swapped this legend's HP and attack; it swaps back when the stage leaves.</summary>
+        public bool SwappedByTemple { get; internal set; }
 
         /// <summary>
         /// Imposter (#48): set on a decoy legend, the Imposter battle card that made it. The decoy is a copy of a random
@@ -390,6 +392,7 @@ namespace BrawlTCG.Core
             AttackedThisTurn = false;
             AttacksThisTurn = 0;
             OnPlayingField = false;
+            SwappedByTemple = false;
             ReefSavedMaxHP = null;
             _reefEnteredMaxHP = 0;
             _modifiers = new List<StatModifier>();

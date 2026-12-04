@@ -958,6 +958,8 @@ namespace BrawlTCG.Core
             {
                 anyDied = false;
                 int realDeaths = 0;
+                var killerDraws = new int[2]; // Brawlfest: per player, legends of the other player that died
+
                 foreach (Player p in _players)
                 {
                     foreach (LegendCard legend in p.PlayingField.ToList())
@@ -967,6 +969,7 @@ namespace BrawlTCG.Core
                             if (!legend.IsImposter) // a revealed decoy was never a legend
                             {
                                 realDeaths++;
+                                killerDraws[1 - p.Index]++;
                             }
                             KillLegend(p, legend);
                             anyDied = true;
@@ -974,6 +977,10 @@ namespace BrawlTCG.Core
                     }
                 }
                 if (realDeaths > 0) GrowBloodShards(realDeaths);
+                if (ActiveStage?.Id == EffectCatalogue.BrawlfestId)
+                    foreach (Player killer in _players)
+                        for (int i = 0; i < killerDraws[killer.Index]; i++)
+                            DrawCards(killer, 1, startTurn: true); // "may draw": not with a full hand
             } while (anyDied);
         }
 
@@ -1045,7 +1052,7 @@ namespace BrawlTCG.Core
                 sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

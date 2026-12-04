@@ -414,6 +414,50 @@ namespace BrawlTCG.Core
             "The stage can't be changed",
             (target, card, game, played) => { });
 
+        // ───────────── Brawlfest ─────────────
+        /// <summary>Brawlfest: whenever a legend dies, its owner's opponent draws a card (see Game.ResolveDeaths).</summary>
+        public const int BrawlfestId = 112;
+
+        public static readonly Effect Brawlfest_WhileInPlay = new Effect(
+            "Whenever a legend dies, the player who killed it draws a card",
+            (target, card, game, played) => { });
+
+        // ───────────── Western Air Temple ─────────────
+        public const int WesternAirTempleId = 113;
+
+        /// <summary>Swaps the legend's current HP and attack. Max HP moves by the same amount, so damage taken is kept,
+        /// and swapping twice gives the same numbers back.</summary>
+        static void TempleSwap(LegendCard legend)
+        {
+            int hp = legend.CurrentHP, power = legend.Power;
+            legend.ModifyStat(Stat.Health, power - hp);
+            legend.ModifyStat(Stat.Power, hp - power);
+            legend.SwappedByTemple = !legend.SwappedByTemple;
+        }
+
+        public static readonly Effect WesternAirTemple_WhenPlayed = new Effect(
+            "N/A",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
+                    if (!legend.SwappedByTemple) TempleSwap(legend);
+            });
+
+        public static readonly Effect WesternAirTemple_WhileInPlay = new Effect(
+            "Every legend's HP and attack are swapped. They swap back when the stage leaves",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend && !legend.SwappedByTemple) TempleSwap(legend);
+            });
+
+        public static readonly Effect WesternAirTemple_WhenDiscarded = new Effect(
+            "N/A",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
+                    if (legend.SwappedByTemple) TempleSwap(legend);
+            });
+
         /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
         public const int PsychoPowerId = 540;
 
