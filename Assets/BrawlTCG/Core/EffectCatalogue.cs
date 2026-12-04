@@ -375,6 +375,18 @@ namespace BrawlTCG.Core
         public const int BloodShardId = 539;
         public const int BloodShardGain = 2;
 
+        /// <summary>Fireballs: a hit of 5 damage on every opposing legend. Armor blocks it like a hit from an attack.</summary>
+        public const int FireballsId = 541;
+        public const int FireballsDamage = 5;
+
+        public static readonly Effect Fireballs = new Effect(
+            $"Deal {FireballsDamage} damage to every opposing legend",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetOpponent(card.Owner).PlayingField.ToList())
+                    legend.TakeHit(FireballsDamage);
+            });
+
         /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
         public const int PsychoPowerId = 540;
 
