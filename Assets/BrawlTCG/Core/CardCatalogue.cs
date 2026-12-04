@@ -84,7 +84,7 @@ namespace BrawlTCG.Core
             Legend(3006, "Witch Scarlet", 2, Element.Cosmic, "WitchScarlet", 1, 6, Weapon.Hammer, Weapon.RocketLance, A(AC.Hammer_Swing, AC.Lance_Poke, AC.Any_GenerateAndPlayMatrix)),
             // Magic legends
             Legend(4000, "Arcadia", 3, Element.Magic, "FaerieQueen", 6, 8, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Greatsword_Swing, AC.Greatsword_String, AC.Arcadia_PinkRoses)),
-            Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower)),
+            Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower), whenPlayed: EC.CraftAbracadabra),
             Legend(4003, "Plague Knight", 4, Element.Magic, "PlagueKnight", 1, 14, Weapon.Gauntlets, Weapon.Katars, A(AC.PlagueKnight_GrabHealingPotion, AC.Any_CraftBattleCard)),
             Legend(4004, "Fait", 3, Element.Magic, "Fait", 6, 6, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.Any_BurnForThreeCard)),
             Legend(EC.StarSpeakerId, "Star Speaker", 4, Element.Magic, "StarSpeaker", 4, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_CraftShootingStar), whileInPlay: EC.StarSpeaker_WhileInPlay),

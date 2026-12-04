@@ -397,6 +397,11 @@ namespace BrawlTCG.Core
                 if (target is LegendCard legend) game.ReturnLegendToHand(legend);
             });
 
+        /// <summary>Enchantress: when played, puts an Abracadabra in your hand.</summary>
+        public static readonly Effect CraftAbracadabra = new Effect(
+            "Craft Abracadabra",
+            (target, card, game, played) => game.GenerateCardFor(card.Owner, AbracadabraId));
+
         /// <summary>Shooting Star (the battle card; a Cosmic weapon shares the name): pick a legend from your deck.</summary>
         public const int ShootingStarCardId = 543;
 
