@@ -78,6 +78,7 @@ namespace BrawlTCG.Core
             Legend(3004, "Astro Commander", 4, Element.Cosmic, "AstralCoreAda", 14, 3, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.AstroCommander_Silence)),
             Legend(3005, "Breaker Shang", 2, Element.Cosmic, "Breaker_Shang", 5, 3, Weapon.Gauntlets, Weapon.Spear, A(AC.Spear_Stab, AC.Gauntlets_Punch, AC.Any_CraftCosmicCard)),
             Legend(3007, "High Priestess", 5, Element.Cosmic, "HighPriestess", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToMagic)),
+            Legend(3008, "Spectral Guardian", 4, Element.Cosmic, "SpectralGuardian", 1, 28, Weapon.Greatsword, Weapon.Hammer, A(AC.Greatsword_String, AC.SpectralGuardian_ArmorUp)),
             Legend(3006, "Witch Scarlet", 2, Element.Cosmic, "WitchScarlet", 1, 6, Weapon.Hammer, Weapon.RocketLance, A(AC.Hammer_Swing, AC.Lance_Poke, AC.Any_GenerateAndPlayMatrix)),
             // Magic legends
             Legend(4000, "Arcadia", 3, Element.Magic, "FaerieQueen", 6, 8, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Greatsword_Swing, AC.Greatsword_String, AC.Arcadia_PinkRoses)),

@@ -147,6 +147,10 @@ namespace BrawlTCG.Core
         public static readonly Attack Priestess_ShiftToCosmic = new Attack("Shift to Cosmic", Status, Weapon.Any, 1,
             (a, t, atk, g) => a.ShiftElement(Element.Cosmic), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Shift, effectText: "BECOMES COSMIC");
+        // Spectral Guardian: needs 1 weapon of any kind and burns it.
+        public static readonly Attack SpectralGuardian_ArmorUp = new Attack("Armor Up", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.GainArmor(2), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Boost, effectText: "GAINS 2 ARMOR");
         /// <summary>The shift attack a legend of <paramref name="element"/> has: the one to the other element.</summary>
         public static Attack ShiftAttackFor(Element element) => element == Element.Magic ? Priestess_ShiftToCosmic : Priestess_ShiftToMagic;
         public static readonly Attack Any_CraftBattleCard = new Attack("Craft Battle Card", Status, Weapon.Any, 1,
