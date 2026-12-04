@@ -60,7 +60,7 @@ Use **Open Decks Folder** in the menu to find it. Old `deckPlayer1.txt` / `deckP
 
 ---
 
-## Changes from the WinForms version
+## Changes from the Alpha version
 
 ### Bugs fixed
 
