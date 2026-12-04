@@ -1,5 +1,54 @@
 # Changelog
 
+## v1.15.0 Beta
+
+Ten new cards, 32 new premade decks, a Settings screen and a harsher empty deck. **Can't play online with v1.14.x.**
+
+### New legends
+
+- **Star Speaker** (4 Essence, Cosmic): 4 ATK, 12 HP, Scythe / Orb. Scythe Slash, Orb Swing, and **Craft Shooting Star** (burns 1 Scythe).
+- **Spectral Guardian** (4 Essence, Cosmic): 1 ATK, 28 HP, Greatsword / Hammer. Stab, Slice, Swing and **Armor Up** (burns 1 weapon of any kind: +2 armor).
+- **Magic High Priestess** (5 Essence, Magic): the High Priestess with Magic art.
+
+### New battle cards
+
+- **Blood Shard** (2, Shadow): play it on your legend. It gets **+2/+2 every time a legend dies**.
+- **Psycho Power** (5, Magic): play it on your legend. It can **attack twice every turn**.
+- **Fireballs** (5, Fire): 5 damage to every opposing legend.
+- **Abracadabra** (2, Magic): returns one of your legends and every card on it to your hand.
+- **Shooting Star** (4, Cosmic): choose a legend from your deck and put it in your hand, then your deck is shuffled.
+
+### New stages
+
+- **Brawlfest** (2, Wild): whenever a legend dies, the player who killed it draws a card.
+- **Western Air Temple** (3, Wild): every legend's HP and attack are swapped. They swap back when the stage leaves.
+
+### Card changes
+
+- **High Priestess** loses Craft Cosmic Card. New attack: **Shift to Magic** (burns 1 weapon): she becomes a Magic legend, and the attack becomes **Shift to Cosmic**.
+- **Mastermind**: while in play, **the stage can't be changed** (stage cards, stage-setting attacks and legends).
+- **Enchantress**: when played, crafts an **Abracadabra**.
+- **Fallout** and **Final Form Petra's** explosion deal **100 damage to every legend**: armor blocks it.
+- **Burn, freeze, bleed and stun weapons** only work with attacks that use their weapon type: a Spark of Madness stuns with Rocket Lance attacks, not with a Scythe Slash.
+- **Beta Cupcake** can only be played on a legend with a status effect. **Adrenaline** only on a legend that already attacked this turn.
+
+### Rules
+
+- **No card at the start of your turn** (empty deck or full hand): 1 damage the first turn, then **1 more every turn in a row** (1, 2, 3...).
+
+### Decks
+
+- **32 new premade decks** replace the 40, each built around a strategy card, mostly a stage played 4 times. 8 per bot difficulty, and 8 in the starter pool.
+- **Your deck collection starts over**: unlocked decks are locked again and you get 3 new starter decks. Your own decks are kept.
+
+### Screens
+
+- **Settings** on the main menu, with a field for gift words.
+- **Burn and bleed damage** show a BURN or BLEED label on the legend.
+- **Picking from your deck or discard pile** shows the hovered card's attacks and abilities.
+- **Crafted cards** show next to the attack that crafts them, and Abracadabra shows **RETURNED** instead of K.O.
+- **Burn a Weapon** doesn't ask which weapon when there's only one to choose.
+
 ## v1.14.0 Beta
 
 Stunning weapons, the Imposter, two new legends and fifteen new weapons. **Can't play online with v1.13.x.**
