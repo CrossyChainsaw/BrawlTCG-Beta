@@ -76,6 +76,35 @@ namespace BrawlTCG.Core
             HealBonus = healBonus;
         }
 
+        /// <summary>The attack freezes on its own (Freeze, Snow Arrow): a freeze weapon offers nothing more.</summary>
+        public bool Freezes { get; private set; }
+        /// <summary>
+        /// The player chose to freeze with a freeze weapon (see <see cref="Game.CanChooseFreeze"/>): this copy of the
+        /// attack burns 1 more weapon and its hits freeze. Without the choice, freeze weapons don't freeze.
+        /// </summary>
+        public bool FreezeChosen { get; private set; }
+
+        /// <summary>Marks a printed attack that freezes by itself.</summary>
+        internal Attack MarkFreezes()
+        {
+            Freezes = true;
+            return this;
+        }
+
+        /// <summary>
+        /// This attack with the freeze chosen: 1 more weapon burned, from the requirement <paramref name="slotTwo"/> names
+        /// (the one the freeze weapon fits).
+        /// </summary>
+        internal Attack WithFreeze(bool slotTwo)
+        {
+            var copy = new Attack(Name, AttackModifier, WeaponOne, WeaponOneAmount, _execute,
+                WeaponOneBurnAmount + (slotTwo ? 0 : 1), WeaponTwo, WeaponTwoAmount, WeaponTwoBurnAmount + (slotTwo ? 1 : 0),
+                FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus);
+            copy.Freezes = Freezes;
+            copy.FreezeChosen = true;
+            return copy;
+        }
+
         public void Execute(LegendCard attacker, object target, Game game)
         {
             if (_execute == null) return;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace BrawlTCG.Core
 {
@@ -8,7 +9,9 @@ namespace BrawlTCG.Core
         const int Status = -1000;
 
         /// <summary>Deals the attack's damage to the target. Returns true when the target's armor blocked the hit.</summary>
-        public static bool DefaultAttack(LegendCard attacker, object target, Attack attack, bool burn = false)
+        /// <param name="thrown">Weapon Throw: the weapons thrown, the only ones whose perks apply (null for other attacks).</param>
+        public static bool DefaultAttack(LegendCard attacker, object target, Attack attack, bool burn = false,
+            IReadOnlyList<WeaponCard> thrown = null)
         {
             int damage = Attack.CalculateDamage(attacker, attack);
             if (target is LegendCard legend)
@@ -16,7 +19,7 @@ namespace BrawlTCG.Core
                 bool wasFrozen = legend.IsFrozen;
                 bool blocked = legend.TakeHit(damage); // armor can block it
                 if (burn) legend.SetBurn(true);
-                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, attack, legend, wasFrozen);
+                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, attack, legend, wasFrozen, thrown);
                 return blocked;
             }
             if (target is Player player)
@@ -28,14 +31,18 @@ namespace BrawlTCG.Core
         /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk,
         /// but only from weapons the attack uses (<see cref="Attack.UsesWeapon"/>): a Spark of Madness stuns with Rocket
         /// Lance attacks, not with a Scythe Slash.
-        /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen. Stun: the target is
+        /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen, only when the
+        /// player chose to freeze (<see cref="Attack.FreezeChosen"/>, which burns 1 more weapon). Stun: the target is
         /// stunned (not when it is frozen: the freeze covers it).
         /// Either is credited to the weapon. A hit on a legend that was frozen only shatters it: no new freeze.
         /// </summary>
-        static void ApplyWeaponPerks(LegendCard attacker, Attack attack, LegendCard target, bool wasFrozen)
+        static void ApplyWeaponPerks(LegendCard attacker, Attack attack, LegendCard target, bool wasFrozen,
+            IReadOnlyList<WeaponCard> thrown = null)
         {
             if (attacker == null) return;
-            foreach (WeaponCard w in attacker.StackedWeapons)
+            // Weapon Throw: only the thrown weapon's perks, freeze included (throwing it is the cost, no switch needed).
+            bool throwing = thrown != null;
+            foreach (WeaponCard w in thrown ?? attacker.StackedWeapons)
             {
                 if (attack != null && !attack.UsesWeapon(w.Weapon)) continue;
                 if (w.HasPerk(WeaponPerk.Burn) && !target.IsBurned)
@@ -44,7 +51,8 @@ namespace BrawlTCG.Core
                     try { target.SetBurn(true); }
                     finally { EffectContext.Pop(); }
                 }
-                if (w.HasPerk(WeaponPerk.Freeze) && !wasFrozen && !target.IsFrozen)
+                // Freeze weapons only freeze when the player chose to (and paid the extra burn): see Game.CanChooseFreeze.
+                if (w.HasPerk(WeaponPerk.Freeze) && (throwing || (attack != null && attack.FreezeChosen)) && !wasFrozen && !target.IsFrozen)
                 {
                     EffectContext.Push(w.Name);
                     try { target.Freeze(); }
@@ -97,7 +105,8 @@ namespace BrawlTCG.Core
         /// Every legend can use this besides its own attacks (it is not in <see cref="LegendCard.Attacks"/>; see
         /// <see cref="LegendCard.AttackAt"/>): 1 damage, whatever the legend's ATK, and burns 1 weapon of any kind.
         /// </summary>
-        public static readonly Attack WeaponThrow = new Attack("Weapon Throw", 0, Weapon.Any, 1, Default,
+        public static readonly Attack WeaponThrow = new Attack("Weapon Throw", 0, Weapon.Any, 1,
+            (a, t, atk, g) => DefaultAttack(a, t, atk, thrown: g?.ThrownWeapons ?? Array.Empty<WeaponCard>()),
             weaponOneBurnAmount: 1, fixedDamage: 1);
 
         // ───────────── Default weapon attacks ─────────────
@@ -130,7 +139,7 @@ namespace BrawlTCG.Core
             kind: AttackKind.Hex);
         // Snowman Kor: any weapon (he can only hold Gauntlets or Hammers), and every freeze burns one of them.
         public static readonly Attack Kor_Freeze = new Attack("Freeze", 0, Weapon.Any, 1,
-            (a, t, atk, g) => HitAndFreeze(a, t, atk), weaponOneBurnAmount: 1, effectText: "FREEZES TARGET");
+            (a, t, atk, g) => HitAndFreeze(a, t, atk), weaponOneBurnAmount: 1, effectText: "FREEZES TARGET").MarkFreezes();
 
         // ───────────── Insta effects ─────────────
         public static readonly Attack Any_BurnForThreeCard = new Attack("Draw Three Cards", Status, Weapon.Any, 1,
@@ -244,14 +253,14 @@ namespace BrawlTCG.Core
         public static readonly Attack Owl_WingAttack = new Attack("Wing Attack", 0, Weapon.Any, 0, Default);
         public static readonly Attack Owl_IcicleThrow = new Attack("Icicle Throw", 5, Weapon.Katars, 1, Default, weaponOneBurnAmount: 1);
         public static readonly Attack Stalker_SnowArrow = new Attack("Snow Arrow", -2, Weapon.Bow, 3,
-            (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET");
+            (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET").MarkFreezes();
         public static readonly Attack Stalker_SummonOwlSpirit = new Attack("Summon Owl Spirit", Status, Weapon.Bow, 1,
             (a, t, atk, g) => g.GenerateAndPlayLegend(7003), instaEffect: true,
             precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,
             kind: AttackKind.Summon);
 
         public static readonly Attack Kaya_BuildASnowman = new Attack("Build a Snowman", Status, Weapon.Any, 2,
-            (a, t, atk, g) => g.GenerateAndPlayLegend(7000), weaponOneBurnAmount: 1, instaEffect: true,
+            (a, t, atk, g) => g.GenerateAndPlayLegend(7000), instaEffect: true,
             precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,
             kind: AttackKind.Summon);
 

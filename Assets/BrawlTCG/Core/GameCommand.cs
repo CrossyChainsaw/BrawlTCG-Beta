@@ -47,10 +47,13 @@ namespace BrawlTCG.Core
         /// 0 = the default (the first matching weapons). See <see cref="Game.IsValidBurnMask"/>.
         /// </summary>
         public int BurnMask { get; }
+        /// <summary>Attack: the player chose to freeze with a freeze weapon (1 more weapon burned). See <see cref="Game.FreezeVariant"/>.</summary>
+        public bool Freeze { get; }
 
         GameCommand(CommandType type, int playerIndex, int handIndex = -1, int legendIndex = -1, int attackIndex = -1, int targetIndex = -1,
-            int burnMask = 0)
+            int burnMask = 0, bool freeze = false)
         {
+            Freeze = freeze;
             Type = type;
             PlayerIndex = playerIndex;
             HandIndex = handIndex;
@@ -66,8 +69,8 @@ namespace BrawlTCG.Core
         public static GameCommand PlayLegend(int player, int hand) => new GameCommand(CommandType.PlayLegend, player, hand);
         public static GameCommand PlayWeapon(int player, int hand, int legend) => new GameCommand(CommandType.PlayWeapon, player, hand, legendIndex: legend);
         public static GameCommand PlayBattle(int player, int hand, int target) => new GameCommand(CommandType.PlayBattle, player, hand, targetIndex: target);
-        public static GameCommand Attack(int player, int legend, int attack, int target, int burnMask = 0) =>
-            new GameCommand(CommandType.Attack, player, legendIndex: legend, attackIndex: attack, targetIndex: target, burnMask: burnMask);
+        public static GameCommand Attack(int player, int legend, int attack, int target, int burnMask = 0, bool freeze = false) =>
+            new GameCommand(CommandType.Attack, player, legendIndex: legend, attackIndex: attack, targetIndex: target, burnMask: burnMask, freeze: freeze);
         public static GameCommand DiscardCard(int player, int hand) => new GameCommand(CommandType.DiscardCard, player, hand);
         /// <param name="stacked">The weapon's index in the legend's <see cref="LegendCard.StackedCards"/>.</param>
         public static GameCommand BurnWeapon(int player, int legend, int stacked) =>
@@ -100,6 +103,7 @@ namespace BrawlTCG.Core
                 AttackIndex.ToString(CultureInfo.InvariantCulture),
                 TargetIndex.ToString(CultureInfo.InvariantCulture),
                 BurnMask.ToString(CultureInfo.InvariantCulture),
+                Freeze ? "1" : "0",
             });
         }
 
@@ -108,19 +112,21 @@ namespace BrawlTCG.Core
             command = null;
             if (string.IsNullOrEmpty(text)) return false;
             string[] parts = text.Split(',');
-            if (parts.Length != 6 && parts.Length != 7) return false; // 6: from before burn choices (BurnMask 0)
-            var values = new int[7];
+            // 6: from before burn choices (BurnMask 0); 7: from before the freeze choice (no freeze)
+            if (parts.Length < 6 || parts.Length > 8) return false;
+            var values = new int[8];
             for (int i = 0; i < parts.Length; i++)
             {
                 if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out values[i]))
                     return false;
             }
             if (!Enum.IsDefined(typeof(CommandType), values[0])) return false;
-            command = new GameCommand((CommandType)values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+            if (values[7] != 0 && values[7] != 1) return false;
+            command = new GameCommand((CommandType)values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7] == 1);
             return true;
         }
 
-        public override string ToString() => $"{Type}(p{PlayerIndex} h{HandIndex} l{LegendIndex} a{AttackIndex} t{TargetIndex}" + (BurnMask != 0 ? $" b{BurnMask})" : ")");
+        public override string ToString() => $"{Type}(p{PlayerIndex} h{HandIndex} l{LegendIndex} a{AttackIndex} t{TargetIndex}" + (BurnMask != 0 ? $" b{BurnMask}" : "") + (Freeze ? " freeze)" : ")");
 
         /// <summary>Every command the active player could try right now (most will be illegal). For bots and tests.</summary>
         public static IEnumerable<GameCommand> EnumerateCandidates(Game game)
@@ -156,7 +162,10 @@ namespace BrawlTCG.Core
                 int attacks = me.PlayingField[l].AttackCount;
                 for (int a = 0; a < attacks; a++)
                     for (int t = -1; t < maxTargets; t++)
+                    {
                         yield return Attack(p, l, a, t);
+                        yield return Attack(p, l, a, t, freeze: true);
+                    }
                 for (int s = 0; s < me.PlayingField[l].StackedCards.Count; s++)
                     yield return BurnWeapon(p, l, s);
             }

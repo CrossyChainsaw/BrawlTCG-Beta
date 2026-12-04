@@ -244,22 +244,33 @@ namespace BrawlTCG.Core
             {
                 LegendCard legend = me.PlayingField[l];
                 for (int a = 0; a < legend.AttackCount; a++) // Weapon Throw included
+                for (int f = 0; f < 2; f++) // f = 1: the same attack with the freeze chosen (freeze weapons)
                 {
-                    Attack attack = legend.AttackAt(a);
-                    if (game.CanUseAttack(legend, attack) != null) continue;
+                    bool freeze = f == 1;
+                    Attack attack = Game.AttackFor(legend, a, freeze);
+                    if (attack == null || game.CanUseAttack(legend, attack) != null) continue;
                     // Burn the weapons the legend's attacks need least, then the ones giving the least elemental bonus.
-                    int burn = Game.BurnChoiceNeeded(legend, attack) ? Game.SmartBurnMask(legend, attack) : 0;
+                    var burns = new List<int> { Game.BurnChoiceNeeded(legend, attack) ? Game.SmartBurnMask(legend, attack) : 0 };
+                    // Weapon Throw: the thrown weapon's perk applies, so try throwing each different weapon card.
+                    if (attack == AttackCatalogue.WeaponThrow && Game.BurnChoiceNeeded(legend, attack))
+                    {
+                        var throwIds = new HashSet<int>();
+                        for (int k = 0; k < legend.StackedCards.Count && k < 31; k++)
+                            if (legend.StackedCards[k] is WeaponCard thrownW && throwIds.Add(thrownW.Id) && !burns.Contains(1 << k))
+                                burns.Add(1 << k);
+                    }
+                    foreach (int burn in burns)
                     switch (game.GetAttackMode(legend, attack))
                     {
                         case AttackMode.EnemyLegend:
                             for (int t = 0; t < enemy.PlayingField.Count; t++)
-                                if (game.WantedAllows(enemy.PlayingField[t])) moves.Add(GameCommand.Attack(p, l, a, t, burn));
+                                if (game.WantedAllows(enemy.PlayingField[t])) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
                             break;
                         case AttackMode.OwnLegend:
-                            for (int t = 0; t < me.PlayingField.Count; t++) moves.Add(GameCommand.Attack(p, l, a, t, burn));
+                            for (int t = 0; t < me.PlayingField.Count; t++) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
                             break;
                         default:
-                            moves.Add(GameCommand.Attack(p, l, a, -1, burn));
+                            moves.Add(GameCommand.Attack(p, l, a, -1, burn, freeze));
                             break;
                     }
                 }

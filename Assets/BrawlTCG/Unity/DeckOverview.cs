@@ -183,7 +183,7 @@ namespace BrawlTCG.UnityApp
         void Tile(Transform parent, DeckTile deck, float x, float y)
         {
             var root = UI.Place(UI.Rect(deck.Name, parent), x, y, TileW, TileH);
-            bool ready = DeckRules.ValidateForPlay(deck.Cards) == null;
+            bool ready = DeckRules.ValidateForOfflinePlay(deck.Cards, deck.Name) == null; // DEBUG_ decks: offline only, checked again online
             bool pickable = !deck.Locked && (!_playableOnly || ready);
             Element element = MainElement(deck);
             Color frame = CardStyle.FrameColor(element);

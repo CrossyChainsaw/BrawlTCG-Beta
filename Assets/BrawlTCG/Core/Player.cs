@@ -27,6 +27,12 @@ namespace BrawlTCG.Core
         /// </summary>
         public int NoDrawStreak { get; internal set; }
 
+        /// <summary>
+        /// Debug decks (offline only): the player starts every turn with at least this much Essence, whatever their
+        /// Essence field holds. 0 = off. Set before the match starts.
+        /// </summary>
+        public int DebugTurnEssence { get; set; }
+
         /// <summary>Top of the deck is the last element.</summary>
         public List<Card> Deck { get; } = new List<Card>();
         public List<Card> Hand { get; } = new List<Card>();

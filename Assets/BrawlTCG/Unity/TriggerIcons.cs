@@ -178,6 +178,27 @@ namespace BrawlTCG.UnityApp
             glyph.raycastTarget = false;
         }
 
+        static readonly Color SwitchOffColor = new Color32(96, 100, 118, 255);
+
+        /// <summary>
+        /// The freeze switch on an attack: a round snowflake icon with a 1-burn flame on its top-right. Off: all grey.
+        /// On: the snowflake in ice blue and the flame in its normal colour. Returns the holder (the caller makes it clickable).
+        /// </summary>
+        public static RectTransform FreezeSwitch(Transform parent, bool on, float x, float y, float size)
+        {
+            Color c = on ? IceColor : SwitchOffColor;
+            var holder = MiniDisc(parent, "Freeze Switch", c, x, y, size);
+            if (on) Quiet(Theme.RoundedPanel(holder, new Color(IceColor.r, IceColor.g, IceColor.b, 0.18f), 0, 0, size, size, size / 2, "Glow"));
+            const float pad = 0.2f;
+            var glyph = UI.Panel(holder, c, size * pad, size * pad, size * (1 - 2 * pad), size * (1 - 2 * pad), "Glyph");
+            glyph.sprite = Snowflake;
+            glyph.preserveAspect = true;
+            glyph.raycastTarget = false;
+            float badge = size * 0.52f;
+            BurnCount(holder, 1, size - badge * 0.62f, -badge * 0.38f, badge, on ? (Color?)null : SwitchOffColor);
+            return holder;
+        }
+
         static RectTransform MiniDisc(Transform parent, string name, Color ring, float x, float y, float size)
         {
             var holder = UI.Place(UI.Rect(name, parent), x, y, size, size);
@@ -416,10 +437,10 @@ namespace BrawlTCG.UnityApp
         }
 
         /// <summary>How many weapons an attack burns: a solid orange flame with the number in its round base.</summary>
-        public static void BurnCount(Transform parent, int amount, float x, float y, float size)
+        public static void BurnCount(Transform parent, int amount, float x, float y, float size, Color? color = null)
         {
             var holder = UI.Place(UI.Rect("Burn", parent), x, y, size, size);
-            var flame = UI.Panel(holder, FireColor, 0, 0, size, size, "Flame");
+            var flame = UI.Panel(holder, color ?? FireColor, 0, 0, size, size, "Flame");
             flame.sprite = SolidFlame;
             flame.preserveAspect = true;
             flame.raycastTarget = false;

@@ -697,7 +697,7 @@ namespace BrawlTCG.UnityApp
             else if (Collection.AllBotDecksUnlocked && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
             {
                 botDeck = _botDeck.Value;
-                string invalid = DeckRules.ValidateForPlay(DeckLibrary.Load(botDeck));
+                string invalid = DeckRules.ValidateForOfflinePlay(DeckLibrary.Load(botDeck), botDeck);
                 if (invalid != null)
                 {
                     _app.Toast($"The bot can't play {botDeck}: {invalid}", 5);
@@ -710,7 +710,7 @@ namespace BrawlTCG.UnityApp
             PlayerPrefs.SetString(PrefBotLevel, _botLevel.Value);
             if (_botDeck.Value != null) PlayerPrefs.SetString(PrefBotDeck, _botDeck.Value);
             PlayerPrefs.Save();
-            LaunchBotMatch(_app, me.Value.name, DeckLibrary.Load(_botMyDeck.Value), SelectedLevel, botDeck);
+            LaunchBotMatch(_app, me.Value.name, DeckLibrary.Load(_botMyDeck.Value), SelectedLevel, botDeck, _botMyDeck.Value);
         }
 
         Bot.Level SelectedLevel => (Bot.Level)Enum.Parse(typeof(Bot.Level), _botLevel.Value ?? "Normal");
@@ -726,7 +726,8 @@ namespace BrawlTCG.UnityApp
 
         /// <param name="botDeck">Null: a random bot deck of <paramref name="level"/>. <see cref="BotDeckAnyRandom"/>: a random
         /// deck of any kind, picked again for every rematch. Otherwise the name of the deck the bot plays.</param>
-        static void LaunchBotMatch(App app, string myName, List<int> myDeck, Bot.Level level, string botDeck = null)
+        /// <param name="myDeckName">The player's deck name (a DEBUG_ deck gets 50 Essence a turn).</param>
+        static void LaunchBotMatch(App app, string myName, List<int> myDeck, Bot.Level level, string botDeck = null, string myDeckName = null)
         {
             var rng = new Random();
             string requested = botDeck;
@@ -756,6 +757,8 @@ namespace BrawlTCG.UnityApp
             List<int> mine = DeckRules.Shuffle(myDeck, rng), theirs = DeckRules.Shuffle(botCards, rng);
             Game game = botFirst ? new Game(botName, theirs, myName, mine, rng.Next()) : new Game(myName, mine, botName, theirs, rng.Next());
             int botIndex = botFirst ? 0 : 1;
+            ApplyDebugEssence(game.Players[1 - botIndex], myDeckName);
+            ApplyDebugEssence(game.Players[botIndex], botDeckName);
 
             var avatars = new int[2];
             avatars[botIndex] = BotAvatar(botCards);
@@ -768,7 +771,7 @@ namespace BrawlTCG.UnityApp
                 Avatars = avatars,
                 BotDeck = botDeckName,
                 CoinFlip = true,
-                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, requested),
+                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, requested, myDeckName),
             });
         }
 
@@ -804,6 +807,13 @@ namespace BrawlTCG.UnityApp
             string error = DeckRules.ValidateForPlay(deck);
             string kind = DeckLibrary.KindOf(selector.Value);
             string prefix = kind != null ? kind + "  ·  " : "";
+            // A DEBUG_ deck that breaks the rules can still be played offline.
+            if (error != null && DeckRules.ValidateForOfflinePlay(deck, selector.Value) == null)
+            {
+                info.text = $"{prefix}{deck.Count} cards  ·  {essence} Essence  ·  Debug deck: offline only";
+                info.color = Theme.Gold;
+                return;
+            }
             info.text = error == null ? $"{prefix}{deck.Count} cards  ·  {essence} Essence  ·  Ready to play" : $"{prefix}{deck.Count} cards  ·  {error}";
             info.color = error == null ? Theme.Success : Theme.Danger;
         }
@@ -869,8 +879,8 @@ namespace BrawlTCG.UnityApp
                 ? p : Protocol.DefaultPort;
         }
 
-        /// <summary>Name + shuffled deck, or null (with a toast) when invalid.</summary>
-        (string name, List<int> deck)? PrepareLocalPlayer(string name, ThemedSelector deckSelector)
+        /// <summary>Name + shuffled deck, or null (with a toast) when invalid. Offline, DEBUG_ decks skip the deck rules.</summary>
+        (string name, List<int> deck)? PrepareLocalPlayer(string name, ThemedSelector deckSelector, bool online = false)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -885,13 +895,20 @@ namespace BrawlTCG.UnityApp
             var errors = new List<string>();
             List<int> deck = DeckLibrary.Load(deckSelector.Value, errors);
             foreach (string e in errors) _app.Toast(e);
-            string invalid = DeckRules.ValidateForPlay(deck);
+            string invalid = online ? DeckRules.ValidateForPlay(deck) : DeckRules.ValidateForOfflinePlay(deck, deckSelector.Value);
             if (invalid != null)
             {
+                if (online && DeckRules.IsDebugDeck(deckSelector.Value)) invalid = "Debug decks only skip the deck rules offline. " + invalid;
                 _app.Toast(invalid, 5);
                 return null;
             }
             return (Protocol.SanitizeName(name), DeckRules.Shuffle(deck, new Random()));
+        }
+
+        /// <summary>Offline only: a player using a DEBUG_ deck starts every turn with 50 Essence.</summary>
+        static void ApplyDebugEssence(Player player, string deckName)
+        {
+            if (DeckRules.IsDebugDeck(deckName)) player.DebugTurnEssence = DeckRules.DebugTurnEssence;
         }
 
         // ───────────────────────────── Hot-seat ─────────────────────────────
@@ -909,6 +926,8 @@ namespace BrawlTCG.UnityApp
             var game = p2First
                 ? new Game(p2.Value.name, p2.Value.deck, p1.Value.name, p1.Value.deck, rng.Next())
                 : new Game(p1.Value.name, p1.Value.deck, p2.Value.name, p2.Value.deck, rng.Next());
+            ApplyDebugEssence(game.Players[p2First ? 1 : 0], _localDeck1.Value);
+            ApplyDebugEssence(game.Players[p2First ? 0 : 1], _deck2.Value);
             int[] avatars = p2First ? new[] { Avatars.None, Avatars.Saved } : new[] { Avatars.Saved, Avatars.None };
             _app.StartMatch(new MatchSetup { Game = game, Net = null, LocalIndex = 0, Avatars = avatars, CoinFlip = _coinFlip, SeatsSwapped = p2First });
         }
@@ -922,7 +941,7 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         async void RunOnline(string busyText, string failText, Func<(string name, List<int> deck), Task> flow)
         {
-            var me = PrepareLocalPlayer(_name.text, _deck);
+            var me = PrepareLocalPlayer(_name.text, _deck, online: true);
             if (me == null) return;
             SavePrefs();
             SetBusy(true, busyText);
