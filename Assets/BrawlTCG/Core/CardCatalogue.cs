@@ -212,7 +212,7 @@ namespace BrawlTCG.Core
             new BattleCard(527, "Did Shaw Win Yet?", 3, "When Played: Craft 2x The Rock", Element.Wild, "shaw", true, false, false, EC.DidShawWinYet, targetRequired: false),
             new BattleCard(528, "Tombstone", 6, "When Played: Eliminate an opposing legend", Element.Shadow, "Tombstone", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.Tombstone),
             new BattleCard(529, "A-Oooooo", 6, "When Played: Boosts all your Wild legends +4 Attack", Element.Wild, "AOooooo", true, false, true, EC.BoostHealthAndPowerAllYourLegends, powerModifier: 4, healthModifier: 0, targetElements: new[] { Element.Wild }, multiTarget: true),
-            new BattleCard(530, "Fallout", 9, "When Played: Eliminate every legend", Element.Fire, "Fallout", true, false, false, EC.Fallout, targetRequired: false),
+            new BattleCard(530, "Fallout", 9, "When Played: Deal 100 damage to every legend", Element.Fire, "Fallout", true, false, false, EC.Fallout, targetRequired: false),
             new BattleCard(531, "Superfan Brynn", 4, "When Played: Boosts all your Spear and Axe legends +2/+2. Craft a random Spear and a random Axe", Element.Arctic, "Avatar_Superfan_Brynn", true, false, true, EC.SuperfanBrynn, powerModifier: 2, healthModifier: 2, targetRequired: false),
             new BattleCard(532, "Art Class", 3, "When Played: Craft 2 random legends that cost 2 or less", Element.Magic, "ArtClass", true, false, false, EC.ArtClass, targetRequired: false),
             new BattleCard(533, "Afterlife", 3, "When Played: Return a legend of your choice from your discard pile to your hand", Element.Shadow, "Afterlife", true, false, false, EC.Afterlife, picksFromDiscard: true),

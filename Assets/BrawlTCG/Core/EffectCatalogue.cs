@@ -452,13 +452,16 @@ namespace BrawlTCG.Core
                     legend.LoseHealth(Math.Max(1, legend.CurrentHP));
             });
 
-        /// <summary>Fallout: every legend on the board, both sides, is eliminated, whatever its HP.</summary>
+        public const int FalloutDamage = 100;
+
+        /// <summary>Fallout (the battle card, and Final Form Petra when eliminated): a hit of 100 damage on every legend on
+        /// the board, both sides. Armor blocks it like a hit from an attack (and loses 1).</summary>
         public static readonly Effect Fallout = new Effect(
-            "Eliminate every legend",
+            $"Deal {FalloutDamage} damage to every legend",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    legend.LoseHealth(Math.Max(1, legend.CurrentHP));
+                    legend.TakeHit(FalloutDamage);
             });
 
         /// <summary>Superfan Brynn: your legends that use a Spear or an Axe get the card's boost, then craft a random Spear and a random Axe.</summary>
