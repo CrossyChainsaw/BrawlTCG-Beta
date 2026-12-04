@@ -9,7 +9,10 @@ namespace BrawlTCG.Core
         public int Id { get; }
         public string Name { get; }
         public int Cost { get; }
-        public Element Element { get; }
+        /// <summary>The card's current element. Only a legend's can change, and only during a match (High Priestess's shifts).</summary>
+        public Element Element { get; protected set; }
+        /// <summary>The element printed on the card.</summary>
+        public Element PrintedElement { get; }
         /// <summary>Art key (file name without extension under Resources/BrawlTCG/Art).</summary>
         public string Art { get; }
 
@@ -43,6 +46,7 @@ namespace BrawlTCG.Core
             Name = name;
             Cost = cost;
             Element = element;
+            PrintedElement = element;
             Art = art;
             StartTurnEffect = startTurnEffect;
             WhenPlayedEffect = whenPlayedEffect;
@@ -129,19 +133,19 @@ namespace BrawlTCG.Core
         public Weapon Weapon { get; }
         /// <summary>Extra damage this weapon adds when it matches its legend's element: 2 for the special 2- and 3-cost weapons, else 1.</summary>
         public int ElementalBonus { get; }
-        /// <summary>The 3-cost weapons: an effect every attack of the legend holding it gets (sets the target on fire...).</summary>
+        /// <summary>The 3-cost weapons: an effect the holder's attacks that use this weapon get (sets the target on fire...).</summary>
         public WeaponPerk Perk { get; }
         public override CardType Type => CardType.Weapon;
         public override string Description => Perk != WeaponPerk.None
-            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk)}"
+            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk, Weapon)}"
               + (ElementalBonus > 1 ? $". +{ElementalBonus} elemental bonus" : "")
             : $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend to unlock attacks"
               + (ElementalBonus > 1 ? $". Gives +{ElementalBonus} elemental bonus" : "");
 
         public bool HasPerk(WeaponPerk perk) => (Perk & perk) != 0;
 
-        /// <summary>What the perks do, as card text: "All its attacks stun the target and make it bleed".</summary>
-        public static string PerkText(WeaponPerk perk)
+        /// <summary>What the perks do, as card text: "Its Hammer attacks stun the target and make it bleed".</summary>
+        public static string PerkText(WeaponPerk perk, Weapon weapon)
         {
             var parts = new List<string>();
             if ((perk & WeaponPerk.Burn) != 0) parts.Add("set the target on fire");
@@ -150,7 +154,7 @@ namespace BrawlTCG.Core
             if ((perk & WeaponPerk.Stun) != 0) parts.Add(parts.Count > 0 ? "stun it" : "stun the target");
             if (parts.Count == 0) return "";
             string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
-            return "All its attacks " + list;
+            return $"Its {(weapon == Weapon.RocketLance ? "Rocket Lance" : weapon.ToString())} attacks " + list;
         }
 
         /// <param name="elementalBonus">Overrides the bonus that comes with the cost (1, or 2 from 2 cost up).</param>
@@ -188,6 +192,13 @@ namespace BrawlTCG.Core
         /// discard-pile index, and the effect gets that legend. Implies no target on the field.
         /// </summary>
         public bool PicksFromDiscard { get; }
+        /// <summary>
+        /// Played by picking a legend from your own deck (Shooting Star): the command's target index is the deck index,
+        /// and the effect gets that legend. Implies no target on the field.
+        /// </summary>
+        public bool PicksFromDeck { get; }
+        /// <summary>Picks a legend from a pile (discard or deck) instead of targeting the field.</summary>
+        public bool PicksFromPile => PicksFromDiscard || PicksFromDeck;
 
         public override CardType Type => CardType.Battle;
         public override string Description => _description;
@@ -195,7 +206,8 @@ namespace BrawlTCG.Core
         public BattleCard(int id, string name, int cost, string description, Element element, string art,
             bool oneTimeUse, bool stackable, bool friendlyFire, Effect whenPlayedEffect = null,
             int damage = 0, int powerModifier = 0, int healthModifier = 0,
-            Element[] targetElements = null, bool multiTarget = false, bool targetRequired = true, bool picksFromDiscard = false)
+            Element[] targetElements = null, bool multiTarget = false, bool targetRequired = true, bool picksFromDiscard = false,
+            bool picksFromDeck = false)
             : base(id, name, cost, element, art, whenPlayedEffect: whenPlayedEffect)
         {
             if (oneTimeUse == stackable)
@@ -209,8 +221,9 @@ namespace BrawlTCG.Core
             HealthModifier = healthModifier;
             TargetElements = targetElements ?? Array.Empty<Element>();
             MultiTarget = multiTarget;
-            TargetRequired = targetRequired && !picksFromDiscard;
+            TargetRequired = targetRequired && !picksFromDiscard && !picksFromDeck;
             PicksFromDiscard = picksFromDiscard;
+            PicksFromDeck = picksFromDeck;
         }
     }
 
@@ -224,7 +237,8 @@ namespace BrawlTCG.Core
         readonly int _baseHealth;
         readonly int _basePower;
         readonly int _baseArmor;
-        readonly Attack[] _attacks;
+        readonly Attack[] _printedAttacks;
+        Attack[] _attacks; // the printed attacks, unless a shift swapped one (never mutated: clones share it)
 
         /// <summary>The power printed on the card (before buffs / debuffs).</summary>
         public int PrintedPower => _basePower;
@@ -272,8 +286,34 @@ namespace BrawlTCG.Core
         /// <summary>Bleeding: loses <see cref="BleedDamage"/> HP every time it uses an attack, until cured.</summary>
         public bool IsBleeding { get; internal set; }
         public bool CanAttack { get; internal set; } = true;
+        /// <summary>No attacks left this turn (a legend gets <see cref="AttacksPerTurn"/>).</summary>
         public bool AttackedThisTurn { get; internal set; }
+        /// <summary>Attacks used this turn.</summary>
+        public int AttacksThisTurn { get; internal set; }
+        /// <summary>1, or 2 while Psycho Power is on the legend (more copies don't add more).</summary>
+        public int AttacksPerTurn => StackedCards.Any(c => c.Id == EffectCatalogue.PsychoPowerId) ? 2 : 1;
+
+        internal void UseAttack()
+        {
+            AttacksThisTurn++;
+            AttackedThisTurn = AttacksThisTurn >= AttacksPerTurn;
+        }
+
+        /// <summary>Gives back one used attack (Adrenaline).</summary>
+        internal void RefundAttack()
+        {
+            AttacksThisTurn = Math.Max(0, Math.Min(AttacksThisTurn, AttacksPerTurn) - 1);
+            AttackedThisTurn = AttacksThisTurn >= AttacksPerTurn;
+        }
+
+        internal void ResetAttacks()
+        {
+            AttacksThisTurn = 0;
+            AttackedThisTurn = false;
+        }
         public bool OnPlayingField { get; internal set; }
+        /// <summary>Western Air Temple swapped this legend's HP and attack; it swaps back when the stage leaves.</summary>
+        public bool SwappedByTemple { get; internal set; }
 
         /// <summary>
         /// Imposter (#48): set on a decoy legend, the Imposter battle card that made it. The decoy is a copy of a random
@@ -320,12 +360,24 @@ namespace BrawlTCG.Core
             _baseArmor = Math.Max(0, armor);
             PrimaryWeapon = primaryWeapon;
             SecondaryWeapon = secondaryWeapon == primaryWeapon ? null : secondaryWeapon; // "Sword / Sword" is just a Sword legend
-            _attacks = (attacks ?? Array.Empty<Attack>()).Where(a => a != null).ToArray();
+            _printedAttacks = (attacks ?? Array.Empty<Attack>()).Where(a => a != null).ToArray();
             ResetRuntimeState();
+        }
+
+        /// <summary>
+        /// Changes the legend's element until it leaves the field (High Priestess). Its shift attack becomes the one
+        /// back (Shift to Magic turns into Shift to Cosmic), in the same slot so attack indices don't move.
+        /// </summary>
+        internal void ShiftElement(Element element)
+        {
+            Element = element;
+            _attacks = _attacks.Select(a => a.Kind == AttackKind.Shift ? AttackCatalogue.ShiftAttackFor(element) : a).ToArray();
         }
 
         protected override void ResetRuntimeState()
         {
+            Element = PrintedElement;
+            _attacks = _printedAttacks;
             BaseHealth = _baseHealth;
             CurrentHP = _baseHealth;
             Power = _basePower;
@@ -338,7 +390,9 @@ namespace BrawlTCG.Core
             IsBleeding = false;
             CanAttack = true;
             AttackedThisTurn = false;
+            AttacksThisTurn = 0;
             OnPlayingField = false;
+            SwappedByTemple = false;
             ReefSavedMaxHP = null;
             _reefEnteredMaxHP = 0;
             _modifiers = new List<StatModifier>();
@@ -510,10 +564,18 @@ namespace BrawlTCG.Core
             }
         }
 
+        /// <summary>
+        /// How many times burn and bleeding have cost this legend HP. Only the screen reads these (to label the damage
+        /// BURN or BLEED); they never change how the game plays, so clones, fingerprints and resets ignore them.
+        /// </summary>
+        public int BurnTicks { get; private set; }
+        public int BleedTicks { get; private set; }
+
         public void TakeBurnDamage()
         {
-            if (IsBurned)
-                LoseHealth(BurnDamage);
+            if (!IsBurned) return;
+            LoseHealth(BurnDamage);
+            BurnTicks++;
         }
 
         /// <summary>Makes the legend bleed (any element can bleed).</summary>
@@ -526,8 +588,9 @@ namespace BrawlTCG.Core
         /// <summary>After the legend uses an attack: a bleeding legend loses <see cref="BleedDamage"/> HP.</summary>
         internal void TakeBleedDamage()
         {
-            if (IsBleeding)
-                LoseHealth(BleedDamage);
+            if (!IsBleeding) return;
+            LoseHealth(BleedDamage);
+            BleedTicks++;
         }
 
         /// <summary>Beta Cupcake: ends the legend's stun, freeze, burn and bleeding.</summary>

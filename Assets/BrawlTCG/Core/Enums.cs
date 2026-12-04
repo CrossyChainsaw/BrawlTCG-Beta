@@ -65,6 +65,8 @@ namespace BrawlTCG.Core
         Boost,
         /// <summary>Targets an enemy legend without dealing damage (curses, stuns).</summary>
         Hex,
+        /// <summary>Changes the legend's own element (High Priestess).</summary>
+        Shift,
     }
 
     public enum Stat

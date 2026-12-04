@@ -220,6 +220,16 @@ namespace BrawlTCG.Core
                         if (pick >= 0) moves.Add(GameCommand.PlayBattle(p, h, pick));
                         break;
                     }
+                    case BattleCard battle when battle.PicksFromDeck:
+                    {
+                        // Shooting Star: the most expensive legend in the deck.
+                        int pick = -1;
+                        for (int d = 0; d < me.Deck.Count; d++)
+                            if (me.Deck[d] is LegendCard && (pick < 0 || me.Deck[d].Cost > me.Deck[pick].Cost))
+                                pick = d;
+                        if (pick >= 0) moves.Add(GameCommand.PlayBattle(p, h, pick));
+                        break;
+                    }
                     case BattleCard battle:
                         if (!battle.TargetRequired) moves.Add(GameCommand.PlayBattle(p, h, -1));
                         else

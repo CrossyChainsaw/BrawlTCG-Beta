@@ -13,7 +13,10 @@ namespace BrawlTCG.Core
         public const int StartingEssence = 1;
         public const int StartingHandCards = 7;
         public const int MaxCardsInHand = 15;
-        /// <summary>Damage at the start of a turn with no card (full hand or empty deck): to each of the player's legends, or to the player if they have none.</summary>
+        /// <summary>
+        /// Damage at the start of the first turn in a row with no card (full hand or empty deck): to each of the player's
+        /// legends, or to the player if they have none. Every further turn in a row without a card deals 1 more.
+        /// </summary>
         public const int NoDrawDamage = 1;
         public const int MaxLegendsOnField = 5;
         const int EssenceCardId = 0;
@@ -162,23 +165,27 @@ namespace BrawlTCG.Core
             if (ActiveStage?.StartTurnEffect != null)
                 ActiveStage.StartTurnEffect.Invoke(p.PlayingField.ToList(), ActiveStage, this, ActiveStage);
 
-            // No card this turn (full hand or empty deck): each of the player's legends loses 1 HP, or, with no legends,
-            // the player does. A card from the stage (The Workshop's craft, Space Time's extra draw) counts as getting a card.
+            // No card this turn (full hand or empty deck): each of the player's legends loses HP, or, with no legends,
+            // the player does: 1 the first turn in a row, then 1 more every turn after. A card from the stage
+            // (The Workshop's craft, Space Time's extra draw) counts as getting a card and resets the count.
             if (p.Hand.Count <= handBefore)
             {
+                p.NoDrawStreak++;
+                int damage = NoDrawDamage + p.NoDrawStreak - 1;
                 string reason = p.Deck.Count == 0 ? $"{p.Name} has no cards left to draw" : $"{p.Name}'s hand is full, so no card is drawn";
                 if (p.PlayingField.Count > 0)
                 {
                     foreach (LegendCard legend in p.PlayingField.ToList())
-                        legend.LoseHealth(NoDrawDamage);
-                    Notify($"{reason}: their legends lose {NoDrawDamage} HP.");
+                        legend.LoseHealth(damage);
+                    Notify($"{reason}: their legends lose {damage} HP.");
                 }
                 else
                 {
-                    p.LoseHealth(NoDrawDamage);
-                    Notify($"{reason} and takes {NoDrawDamage} damage.");
+                    p.LoseHealth(damage);
+                    Notify($"{reason} and takes {damage} damage.");
                 }
             }
+            else p.NoDrawStreak = 0;
 
             foreach (LegendCard legend in p.PlayingField.ToList())
                 legend.TakeBurnDamage();
@@ -195,7 +202,7 @@ namespace BrawlTCG.Core
             foreach (LegendCard legend in ending.PlayingField)
             {
                 legend.IsStunned = false;
-                legend.AttackedThisTurn = false;
+                legend.ResetAttacks();
                 legend.CanAttack = true;
             }
 
@@ -278,6 +285,7 @@ namespace BrawlTCG.Core
 
                 case CommandType.PlayStage:
                     if (!(card is StageCard)) return "That is not a Stage card.";
+                    if (StageLocked) return StageLockedReason;
                     return me.Essence >= card.Cost ? null : "Not enough Essence";
 
                 case CommandType.PlayLegend:
@@ -308,6 +316,12 @@ namespace BrawlTCG.Core
                         return InRange(cmd.TargetIndex, me.DiscardPile.Count) && me.DiscardPile[cmd.TargetIndex] is LegendCard
                             ? null : "Pick a legend from your discard pile.";
                     }
+                    if (battle.PicksFromDeck)
+                    {
+                        if (!me.Deck.Any(c => c is LegendCard)) return "No legend in your deck";
+                        return InRange(cmd.TargetIndex, me.Deck.Count) && me.Deck[cmd.TargetIndex] is LegendCard
+                            ? null : "Pick a legend from your deck.";
+                    }
                     if (!battle.TargetRequired) return null;
                     Player side = battle.FriendlyFire ? me : enemy;
                     if (!InRange(cmd.TargetIndex, side.PlayingField.Count))
@@ -315,6 +329,12 @@ namespace BrawlTCG.Core
                     // Frozen: its owner can't play cards on it, except the cure (Beta Cupcake), which thaws it.
                     if (battle.FriendlyFire && side.PlayingField[cmd.TargetIndex].IsFrozen && battle.WhenPlayedEffect != EffectCatalogue.BetaCupcake)
                         return "This legend is frozen: nothing can be played on it.";
+                    LegendCard aimed = side.PlayingField[cmd.TargetIndex];
+                    if (battle.WhenPlayedEffect == EffectCatalogue.BetaCupcake
+                            && !(aimed.IsStunned || aimed.IsFrozen || aimed.IsBurned || aimed.IsBleeding))
+                        return "This legend has no status effect to cure.";
+                    if (battle.WhenPlayedEffect == EffectCatalogue.Adrenaline && aimed.AttacksThisTurn == 0)
+                        return "This legend hasn't attacked yet this turn.";
                     return null;
                 }
 
@@ -391,6 +411,8 @@ namespace BrawlTCG.Core
                     LegendCard target = null;
                     if (battle.PicksFromDiscard)
                         target = (LegendCard)me.DiscardPile[cmd.TargetIndex];
+                    else if (battle.PicksFromDeck)
+                        target = (LegendCard)me.Deck[cmd.TargetIndex];
                     else if (battle.TargetRequired)
                         target = (battle.FriendlyFire ? me : enemy).PlayingField[cmd.TargetIndex];
                     PlayBattleCard(me, battle, target);
@@ -502,8 +524,8 @@ namespace BrawlTCG.Core
             }
             else
             {
-                // A discard pick (Afterlife) gets its legend; it is taken out before this card lands on the pile.
-                battle.WhenPlayedEffect?.Invoke(battle.PicksFromDiscard ? target : null, battle, this, battle);
+                // A pile pick (Afterlife, Shooting Star) gets its legend; it is taken out before this card lands on the pile.
+                battle.WhenPlayedEffect?.Invoke(battle.PicksFromPile ? target : null, battle, this, battle);
                 PayAndRemoveFromHand(player, battle);
                 Discard(player, battle);
             }
@@ -549,6 +571,7 @@ namespace BrawlTCG.Core
                     ? "Leaves From the Vine: no legend can deal damage"
                     : "Silent Galaxy: only Cosmic legends can deal damage";
             if (!attack.MeetsWeaponRequirements(legend)) return "This legend does not have the required weapons.";
+            if (attack.Kind == AttackKind.Set && StageLocked) return StageLockedReason;
             string pre = attack.Precondition?.Invoke(this, legend);
             if (pre != null) return pre;
             if (GetAttackMode(legend, attack) == AttackMode.None)
@@ -626,7 +649,7 @@ namespace BrawlTCG.Core
                 BurnWeapons(legend, attack.WeaponOne, attack.WeaponOneBurnAmount);
                 BurnWeapons(legend, attack.WeaponTwo, attack.WeaponTwoBurnAmount);
             }
-            legend.AttackedThisTurn = true;
+            legend.UseAttack();
             // Bleeding: using an attack (any kind) costs the legend HP, after the attack has resolved.
             if (legend.IsBleeding)
             {
@@ -801,6 +824,53 @@ namespace BrawlTCG.Core
             player.DiscardPile.Add(card);
         }
 
+        /// <summary>
+        /// Abracadabra: one of the player's legends leaves the field and goes back to their hand, fresh (base stats, no
+        /// statuses, no armor), with every card that was on it. An Imposter decoy gives back its Imposter card instead.
+        /// </summary>
+        public void ReturnLegendToHand(LegendCard legend)
+        {
+            Player owner = legend.Owner;
+            if (owner == null || !owner.PlayingField.Remove(legend)) return;
+            legend.OnPlayingField = false;
+            List<Card> attached = legend.StackedCards.ToList();
+            if (legend.IsImposter)
+            {
+                AddCardToHand(owner, legend.ImposterSource);
+            }
+            else
+            {
+                legend.ResetForReturn();
+                AddCardToHand(owner, legend);
+            }
+            foreach (Card card in attached)
+                AddCardToHand(owner, card);
+        }
+
+        /// <summary>
+        /// Mastermind: while one is on the field (either side) with its abilities on (not frozen, not an Imposter
+        /// decoy), no one can play or set a stage.
+        /// </summary>
+        public bool StageLocked => StageLockedBesides(null);
+
+        /// <summary>Locked by a Mastermind other than <paramref name="except"/> (whose own "when played" Matrix still goes through).</summary>
+        bool StageLockedBesides(LegendCard except) =>
+            _players.Any(p => p.PlayingField.Any(l => l != except && l.Id == EffectCatalogue.MastermindId && !l.IsFrozen && !l.IsImposter));
+
+        public const string StageLockedReason = "Mastermind: the stage can't be changed";
+
+        /// <summary>Shooting Star: the legend leaves the player's deck for their hand, then the deck is shuffled.</summary>
+        public void TakeLegendFromDeck(Player player, LegendCard legend)
+        {
+            if (!player.Deck.Remove(legend)) return;
+            AddCardToHand(player, legend);
+            for (int i = player.Deck.Count - 1; i > 0; i--)
+            {
+                int j = Rng.Next(i + 1);
+                (player.Deck[i], player.Deck[j]) = (player.Deck[j], player.Deck[i]);
+            }
+        }
+
         /// <summary>Afterlife: takes the legend out of its owner's discard pile and puts it in their hand, fresh.</summary>
         public void ReturnFromDiscard(Player player, LegendCard legend)
         {
@@ -868,8 +938,14 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>Gives the active player the stage plus the essence it costs, and plays it.</summary>
-        public void GenerateAndPlayStage(int cardId)
+        /// <param name="lockOwner">The Mastermind setting the stage itself: its own lock doesn't stop it.</param>
+        public void GenerateAndPlayStage(int cardId, LegendCard lockOwner = null)
         {
+            if (StageLockedBesides(lockOwner))
+            {
+                Notify(StageLockedReason);
+                return;
+            }
             var stage = Crafted((StageCard)CardCatalogue.Create(cardId));
             ActivePlayer.GainEssence(stage.Cost);
             AddCardToHand(ActivePlayer, stage);
@@ -898,18 +974,53 @@ namespace BrawlTCG.Core
             do
             {
                 anyDied = false;
+                int realDeaths = 0;
+                var killerDraws = new int[2]; // Brawlfest: per player, legends of the other player that died
+
                 foreach (Player p in _players)
                 {
                     foreach (LegendCard legend in p.PlayingField.ToList())
                     {
                         if (legend.CurrentHP <= 0 && legend.OnPlayingField)
                         {
+                            if (!legend.IsImposter) // a revealed decoy was never a legend
+                            {
+                                realDeaths++;
+                                killerDraws[1 - p.Index]++;
+                            }
                             KillLegend(p, legend);
                             anyDied = true;
                         }
                     }
                 }
+                if (realDeaths > 0) GrowBloodShards(realDeaths);
+                if (ActiveStage?.Id == EffectCatalogue.BrawlfestId)
+                    foreach (Player killer in _players)
+                        for (int i = 0; i < killerDraws[killer.Index]; i++)
+                            DrawCards(killer, 1, startTurn: true); // "may draw": not with a full hand
             } while (anyDied);
+        }
+
+        /// <summary>
+        /// Blood Shard: every legend holding one gets +2/+2 per shard for each legend that died. Only legends still
+        /// alive grow, so a holder caught in the same blast (Fallout) isn't brought back by its own bonus.
+        /// </summary>
+        void GrowBloodShards(int deaths)
+        {
+            foreach (LegendCard legend in GetAllLegendsOnPlayingField())
+            {
+                if (legend.CurrentHP <= 0) continue;
+                int shards = legend.StackedCards.Count(c => c.Id == EffectCatalogue.BloodShardId);
+                if (shards == 0) continue;
+                int gain = EffectCatalogue.BloodShardGain * shards * deaths;
+                EffectContext.Push("Blood Shard");
+                try
+                {
+                    legend.ModifyStat(Stat.Health, gain);
+                    legend.ModifyStat(Stat.Power, gain);
+                }
+                finally { EffectContext.Pop(); }
+            }
         }
 
         void KillLegend(Player owner, LegendCard legend)
@@ -919,6 +1030,7 @@ namespace BrawlTCG.Core
                 Discard(owner, stacked);
             legend.StackedCards.Clear();
             legend.OnPlayingField = false;
+            legend.ShiftElement(legend.PrintedElement); // a shifted High Priestess is Cosmic again in the discard pile
             owner.PlayingField.Remove(legend);
             if (legend.IsImposter)
             {
@@ -954,10 +1066,10 @@ namespace BrawlTCG.Core
             sb.Append($"T{TurnNumber} A{ActiveIndex} S{ActiveStage?.Id ?? -1}/{ActiveStageOwner?.Index ?? -1} D{DrawCardStartTurn} O{IsOver}{Winner?.Index} R{ChoosingStartingHands}{_chosenStartingHand[0]}{_chosenStartingHand[1]};");
             foreach (Player p in _players)
             {
-                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
+                sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} nd{p.NoDrawStreak} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

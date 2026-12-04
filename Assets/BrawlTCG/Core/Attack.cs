@@ -17,6 +17,16 @@ namespace BrawlTCG.Core
         public int WeaponOneAmount { get; }
         public int WeaponOneBurnAmount { get; }
         public Weapon? WeaponTwo { get; }
+
+        /// <summary>
+        /// Whether a weapon of this kind takes part in the attack, so its perk (burn, freeze, bleed, stun) applies:
+        /// the attack names it (Scythe Slash uses scythes, Phantom Slash swords even at 0x), or it takes weapons of
+        /// any kind (Weapon Throw, Freeze). An attack that needs no weapon at all (Wing Attack, 0x Any) uses none.
+        /// </summary>
+        public bool UsesWeapon(Weapon weapon) =>
+            WeaponOne == weapon || WeaponTwo == weapon
+            || (WeaponOne == Weapon.Any && WeaponOneAmount > 0)
+            || (WeaponTwo == Weapon.Any && WeaponTwoAmount > 0);
         public int WeaponTwoAmount { get; }
         public int WeaponTwoBurnAmount { get; }
         public bool FriendlyFire { get; }

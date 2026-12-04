@@ -183,6 +183,14 @@ namespace BrawlTCG.UnityApp
         void ShowBurnWeaponPicker(LegendCard legend)
         {
             if (BurnWeaponBlocker(legend) != null) return;
+            // Nothing to choose (one weapon, or only copies of one card): burn it straight away, like attack burns.
+            var choices = legend.StackedCards.OfType<WeaponCard>().ToList();
+            if (choices.Count > 0 && choices.Select(c => c.Id).Distinct().Count() == 1)
+            {
+                CancelTargeting();
+                BurnChosenWeapon(legend, choices[0]);
+                return;
+            }
             CancelTargeting();
             CloseDetail();
             Refresh();

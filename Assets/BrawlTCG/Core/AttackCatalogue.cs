@@ -16,7 +16,7 @@ namespace BrawlTCG.Core
                 bool wasFrozen = legend.IsFrozen;
                 bool blocked = legend.TakeHit(damage); // armor can block it
                 if (burn) legend.SetBurn(true);
-                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, legend, wasFrozen);
+                if (!blocked && damage > 0) ApplyWeaponPerks(attacker, attack, legend, wasFrozen);
                 return blocked;
             }
             if (target is Player player)
@@ -25,16 +25,19 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>
-        /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk.
+        /// The 3-cost weapons on the attacker: a hit that lands (not blocked by armor, more than 0 damage) gets their perk,
+        /// but only from weapons the attack uses (<see cref="Attack.UsesWeapon"/>): a Spark of Madness stuns with Rocket
+        /// Lance attacks, not with a Scythe Slash.
         /// Burn: the target is set on fire (Fire legends can't burn, as always). Freeze: the target is frozen. Stun: the target is
         /// stunned (not when it is frozen: the freeze covers it).
         /// Either is credited to the weapon. A hit on a legend that was frozen only shatters it: no new freeze.
         /// </summary>
-        static void ApplyWeaponPerks(LegendCard attacker, LegendCard target, bool wasFrozen)
+        static void ApplyWeaponPerks(LegendCard attacker, Attack attack, LegendCard target, bool wasFrozen)
         {
             if (attacker == null) return;
             foreach (WeaponCard w in attacker.StackedWeapons)
             {
+                if (attack != null && !attack.UsesWeapon(w.Weapon)) continue;
                 if (w.HasPerk(WeaponPerk.Burn) && !target.IsBurned)
                 {
                     EffectContext.Push(w.Name);
@@ -139,6 +142,23 @@ namespace BrawlTCG.Core
         public static readonly Attack Any_CraftCosmicCard = new Attack("Craft Cosmic Card", Status, Weapon.Any, 1,
             (a, t, atk, g) => g.GenerateRandomCards(1, Element.Cosmic), instaEffect: true,
             kind: AttackKind.Craft);
+        // High Priestess: switches between Cosmic and Magic, so the other element's weapons give her their elemental bonus.
+        // After a shift the attack turns into the one back (see LegendCard.ShiftElement).
+        public static readonly Attack Priestess_ShiftToMagic = new Attack("Shift to Magic", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.ShiftElement(Element.Magic), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Shift, effectText: "BECOMES MAGIC");
+        public static readonly Attack Priestess_ShiftToCosmic = new Attack("Shift to Cosmic", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.ShiftElement(Element.Cosmic), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Shift, effectText: "BECOMES COSMIC");
+        // Spectral Guardian: needs 1 weapon of any kind and burns it.
+        public static readonly Attack SpectralGuardian_ArmorUp = new Attack("Armor Up", Status, Weapon.Any, 1,
+            (a, t, atk, g) => a.GainArmor(2), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Boost, effectText: "GAINS 2 ARMOR");
+        public static readonly Attack StarSpeaker_CraftShootingStar = new Attack("Craft Shooting Star", Status, Weapon.Scythe, 1,
+            (a, t, atk, g) => g.GenerateCard(EffectCatalogue.ShootingStarCardId), weaponOneBurnAmount: 1, instaEffect: true,
+            kind: AttackKind.Craft);
+        /// <summary>The shift attack a legend of <paramref name="element"/> has: the one to the other element.</summary>
+        public static Attack ShiftAttackFor(Element element) => element == Element.Magic ? Priestess_ShiftToCosmic : Priestess_ShiftToMagic;
         public static readonly Attack Any_CraftBattleCard = new Attack("Craft Battle Card", Status, Weapon.Any, 1,
             (a, t, atk, g) => g.GenerateRandomCards(1, type: CardType.Battle), instaEffect: true,
             kind: AttackKind.Craft);

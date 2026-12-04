@@ -24,6 +24,7 @@ namespace BrawlTCG.UnityApp
             [AttackCatalogue.Kaya_BuildASnowman] = new[] { 7000 },
             [AttackCatalogue.Stalker_SummonOwlSpirit] = new[] { 7003 },
             [AttackCatalogue.AstroCommander_Silence] = new[] { EffectCatalogue.SilentGalaxyId },
+            [AttackCatalogue.StarSpeaker_CraftShootingStar] = new[] { EffectCatalogue.ShootingStarCardId },
         };
 
         /// <summary>Cards mentioned by a card's own text (abilities, stage or battle effects).</summary>
@@ -35,6 +36,7 @@ namespace BrawlTCG.UnityApp
             [518] = new[] { 4004, 3006, 23004, 21000 },      // Witch Party
             [527] = new[] { 6003 },                          // Did Shaw Win Yet?: 2x The Rock
             [7000] = new[] { EffectCatalogue.SnowballId },   // Snowman Kor: when eliminated, craft a Snowball
+            [4001] = new[] { EffectCatalogue.AbracadabraId }, // Enchantress: when played, craft Abracadabra
         };
 
         public static int[] For(Attack attack) => attack != null && ByAttack.TryGetValue(attack, out int[] ids) ? ids : null;
@@ -47,7 +49,10 @@ namespace BrawlTCG.UnityApp
         Card _card;
         RectTransform _layer;
         Vector2 _previewAt;
-        GameObject _preview;
+        GameObject _preview, _extra;
+
+        /// <summary>Optional: builds more information shown with the preview (the pile picker's attacks column).</summary>
+        public System.Func<Card, GameObject> Extra;
 
         /// <summary>
         /// Adds a thumbnail of <paramref name="cardId"/> at (x, y) inside <paramref name="parent"/>. The full-size
@@ -81,6 +86,7 @@ namespace BrawlTCG.UnityApp
             big.GetComponent<CanvasGroup>().blocksRaycasts = false;
             big.gameObject.AddComponent<SlideIn>().Offset = new Vector2(16, 0);
             _preview = big.gameObject;
+            _extra = Extra?.Invoke(_card);
             transform.localScale *= 1.08f;
         }
 
@@ -88,6 +94,11 @@ namespace BrawlTCG.UnityApp
 
         void Hide()
         {
+            if (_extra != null)
+            {
+                Destroy(_extra);
+                _extra = null;
+            }
             if (_preview != null)
             {
                 Destroy(_preview);
@@ -97,6 +108,10 @@ namespace BrawlTCG.UnityApp
         }
 
         void OnDisable() => Hide();
-        void OnDestroy() { if (_preview != null) Destroy(_preview); }
+        void OnDestroy()
+        {
+            if (_preview != null) Destroy(_preview);
+            if (_extra != null) Destroy(_extra);
+        }
     }
 }

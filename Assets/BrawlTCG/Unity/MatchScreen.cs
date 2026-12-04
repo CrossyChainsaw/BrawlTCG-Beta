@@ -817,8 +817,9 @@ namespace BrawlTCG.UnityApp
                         if (_game.Validate(GameCommand.PlayWeapon(pi, hand, l)) == null) return true;
                     return false;
                 default:
-                    // A discard pick (Afterlife) targets a discard-pile index, the rest a legend on the field.
-                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count : Game.MaxLegendsOnField;
+                    // A pile pick targets a discard-pile (Afterlife) or deck (Shooting Star) index, the rest a legend on the field.
+                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count
+                        : card is BattleCard d && d.PicksFromDeck ? p.Deck.Count : Game.MaxLegendsOnField;
                     for (int t = -1; t < last; t++)
                         if (_game.Validate(GameCommand.PlayBattle(pi, hand, t)) == null) return true;
                     return false;
@@ -900,9 +901,12 @@ namespace BrawlTCG.UnityApp
         int _pileViewPlayer = -1;
         bool PileViewOpen => _pileViewPlayer >= 0;
 
-        /// <summary>The Afterlife being played: the discard pile is open to pick a legend for it (null otherwise).</summary>
+        /// <summary>The Afterlife (discard pile) or Shooting Star (deck) being played: the pile is open to pick a legend
+        /// for it (null otherwise).</summary>
         Card _pilePick;
         const string PickPrompt = "Pick a legend from your discard pile.";
+        const string DeckPickPrompt = "Pick a legend from your deck.";
+        bool PickingFromDeck => _pilePick is BattleCard b && b.PicksFromDeck;
 
         /// <summary>Every card in a player's discard pile, newest first. Hover for the full card, click to open its details.</summary>
         void ShowDiscardPile(int playerIndex)
@@ -910,10 +914,13 @@ namespace BrawlTCG.UnityApp
             Player p = _game.Players[playerIndex];
             UI.Clear(_pileView);
             // A pick only stays open while it can still be made (it's still your turn and the card is still in hand).
-            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick) || !p.DiscardPile.Any(c => c is LegendCard)))
+            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick)
+                    || !(PickingFromDeck ? p.Deck : p.DiscardPile).Any(c => c is LegendCard)))
                 _pilePick = null;
             bool picking = _pilePick != null;
-            if (p.DiscardPile.Count == 0) { _pileViewPlayer = -1; return; }
+            bool deck = PickingFromDeck;
+            List<Card> pile = deck ? p.Deck : p.DiscardPile;
+            if (pile.Count == 0) { _pileViewPlayer = -1; return; }
             _pileViewPlayer = playerIndex;
 
             var dim = UI.FullPanel(_pileView, new Color(Theme.Night.r, Theme.Night.g, Theme.Night.b, 0.72f), "Dim");
@@ -928,7 +935,10 @@ namespace BrawlTCG.UnityApp
             if (picking)
             {
                 Theme.Label(t, $"{_pilePick.Name.ToUpperInvariant()}  ·  PICK A LEGEND", 36, Theme.Gold, 36, 24, W - 140, 50, display: true);
-                Theme.Label(t, "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL", 15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
+                Theme.Label(t, deck
+                        ? "YOUR DECK, SORTED  ·  CLICK A LEGEND TO PUT IT IN YOUR HAND, THEN THE DECK IS SHUFFLED  ·  CLICK OUTSIDE OR ESC TO CANCEL"
+                        : "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL",
+                    15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
             }
             else
             {
@@ -962,11 +972,17 @@ namespace BrawlTCG.UnityApp
 
             // The full-size card appears right of the panel.
             var previewAt = new Vector2(X + W + 24, (1080 - CardView.H * 1.9f) / 2);
-            for (int i = p.DiscardPile.Count - 1; i >= 0; i--)
+            // The discard pile newest first. The deck is sorted (legends first, then by cost and name) so that
+            // looking and cancelling doesn't reveal the draw order.
+            IEnumerable<int> order = deck
+                ? Enumerable.Range(0, pile.Count).OrderBy(k => pile[k] is LegendCard ? 0 : 1).ThenBy(k => pile[k].Cost).ThenBy(k => pile[k].Name).ThenBy(k => pile[k].Id)
+                : Enumerable.Range(0, pile.Count).Reverse();
+            foreach (int i in order)
             {
-                Card card = p.DiscardPile[i];
+                Card card = pile[i];
                 var cell = UI.Rect(card.Name, content);
                 CardView thumb = CardPeek.Create(cell, card, 0, 0, Scale, _drag, previewAt);
+                thumb.GetComponent<CardPeek>().Extra = c => PileCardInfo(c, previewAt.x + CardView.W * 1.9f + 16);
                 if (!picking)
                     UI.Clicks(thumb.gameObject, _ => { CloseDiscardPile(); OpenDetail(card); });
                 else if (card is LegendCard)
@@ -978,6 +994,58 @@ namespace BrawlTCG.UnityApp
                 else
                     thumb.SetDimmed(true, 0.8f); // only legends can be picked
             }
+        }
+
+        /// <summary>
+        /// The pile view's hover column, right of the enlarged card: a legend's attacks and abilities (as in the detail
+        /// panel), or another card's abilities. Clicking a card while picking picks it, so this is the only place to read them.
+        /// </summary>
+        GameObject PileCardInfo(Card card, float x)
+        {
+            float w = App.Width - x - 16;
+            var panel = Theme.GlassPanel(_drag, x, 120, w, 840, 22, "PileCardInfo");
+            panel.color = new Color32(11, 14, 34, 245);
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            Transform t = panel.transform;
+            float y = 20, iw = w - 36;
+            var name = Theme.Label(t, card.Name.ToUpperInvariant(), 24, Theme.Text, 18, y, iw, 34, display: true);
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 14;
+            name.resizeTextMaxSize = 24;
+            y += 38;
+            if (card is LegendCard legend)
+            {
+                Theme.Label(t, $"ATK {legend.Power}  ·  HP {legend.BaseHealth}  ·  {legend.WeaponText(Pretty).ToUpperInvariant()}", 14, Theme.TextDim, 18, y, iw, 20, display: true);
+                y += 34;
+                Theme.Label(t, "ATTACKS", 16, Theme.Gold, 18, y, iw, 22, display: true);
+                y += 28;
+                if (legend.Attacks.Count == 0)
+                {
+                    Theme.Label(t, "This legend has no attacks.", 17, Theme.TextDim, 18, y, iw, 30);
+                    y += 40;
+                }
+                for (int i = 0; i < legend.Attacks.Count; i++)
+                {
+                    AttackRow(t, legend, i, 18, y, iw);
+                    y += 82;
+                }
+            }
+            string abilities = TriggerIcons.SplitCardText(card).abilities;
+            if (!string.IsNullOrWhiteSpace(abilities))
+            {
+                Theme.Label(t, "ABILITIES", 16, Theme.Gold, 18, y + 4, iw, 22, display: true);
+                y += 30 + TriggerIcons.PaintAbilities(t, abilities, 18, y + 30, iw, 160, 16, 11, Theme.Text) + 12;
+            }
+            else if (!(card is LegendCard))
+            {
+                var text = Theme.Label(t, card.Description, 17, Theme.Text, 18, y, iw, 200);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                y += 200;
+            }
+            UI.Place(panel.rectTransform, x, 120, w, Mathf.Min(840, y + 12));
+            if (t.Find("Outline") is RectTransform outline) UI.Place(outline, 0, 0, w, Mathf.Min(840, y + 12));
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            return panel.gameObject;
         }
 
         /// <summary>Plays the Afterlife on the legend at discard-pile <paramref name="index"/>.</summary>
@@ -1103,12 +1171,13 @@ namespace BrawlTCG.UnityApp
                     if (!Over(BoardZone.PlayingField, me, screen)) return false;
                     int legend = LegendUnder(me, screen);
                     return legend >= 0 && Submit(GameCommand.PlayWeapon(me, hand, legend));
-                case BattleCard battle when battle.PicksFromDiscard:
+                case BattleCard battle when battle.PicksFromPile:
                 {
-                    // Afterlife: dropping it opens your discard pile to pick the legend; nothing is played until you do.
+                    // Afterlife / Shooting Star: dropping it opens your discard pile / deck to pick the legend; nothing is
+                    // played until you do.
                     if (!Over(BoardZone.PlayingField, me, screen) && !Over(BoardZone.PlayingField, enemy, screen)) return false;
                     string why = _game.Validate(GameCommand.PlayBattle(me, hand, -1));
-                    if (why != PickPrompt) { _app.Toast(why); return false; }
+                    if (why != (battle.PicksFromDeck ? DeckPickPrompt : PickPrompt)) { _app.Toast(why); return false; }
                     _pilePick = card;
                     ShowDiscardPile(me);
                     return false; // the card stays in the hand until a legend is picked
@@ -1138,10 +1207,11 @@ namespace BrawlTCG.UnityApp
         /// <summary>Imposter (#48): only the decoy's owner, looking at their own side, may see that it is one.</summary>
         bool ShowsImposter(LegendCard legend) => legend.IsImposter && legend.Owner != null && legend.Owner.Index == _viewer;
 
-        static bool HasPerk(LegendCard legend, WeaponPerk perk)
+        /// <summary>Whether a perk weapon on the legend that this attack uses gives it <paramref name="perk"/>.</summary>
+        static bool HasPerk(LegendCard legend, WeaponPerk perk, Attack attack)
         {
             foreach (WeaponCard w in legend.StackedWeapons)
-                if (w.HasPerk(perk)) return true;
+                if (w.HasPerk(perk) && attack.UsesWeapon(w.Weapon)) return true;
             return false;
         }
 
@@ -1375,19 +1445,19 @@ namespace BrawlTCG.UnityApp
                     Line(StatusHex, "Imposter", null, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Burn)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
-                    Line(FireHex, "Attacks set targets on fire", w.Name, null),
+                    Line(FireHex, $"{Pretty(w.Weapon)} attacks set targets on fire", w.Name, null),
                     Line(FireHex, "Fiery attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Bleed)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
-                    Line(BloodHex, "Attacks make targets bleed", w.Name, null),
+                    Line(BloodHex, $"{Pretty(w.Weapon)} attacks make targets bleed", w.Name, null),
                     Line(BloodHex, "Bleeding attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Freeze)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
-                    Line(IceHex, "Attacks freeze targets", w.Name, null),
+                    Line(IceHex, $"{Pretty(w.Weapon)} attacks freeze targets", w.Name, null),
                     Line(IceHex, "Freezing attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Stun)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
-                    Line(StatusHex, "Attacks stun targets", w.Name, null),
+                    Line(StatusHex, $"{Pretty(w.Weapon)} attacks stun targets", w.Name, null),
                     Line(StatusHex, "Stunning attacks", w.Name, null)));
             if (legend.Armor > 0)
             {
@@ -1578,13 +1648,13 @@ namespace BrawlTCG.UnityApp
             if (attack.EffectText != null) tags.Add(attack.EffectText);
             // 3-cost perk weapons on the legend: its damaging attacks set the target on fire / stun it too.
             bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
-            if (hits && HasPerk(legend, WeaponPerk.Burn) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
+            if (hits && HasPerk(legend, WeaponPerk.Burn, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
                 tags.Add("SETS TARGET ON FIRE");
-            if (hits && HasPerk(legend, WeaponPerk.Freeze) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
+            if (hits && HasPerk(legend, WeaponPerk.Freeze, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
                 tags.Add("FREEZES TARGET");
-            if (hits && HasPerk(legend, WeaponPerk.Bleed))
+            if (hits && HasPerk(legend, WeaponPerk.Bleed, attack))
                 tags.Add("MAKES TARGET BLEED");
-            if (hits && HasPerk(legend, WeaponPerk.Stun) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
+            if (hits && HasPerk(legend, WeaponPerk.Stun, attack) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
                 tags.Add("STUNS TARGET");
             if (legend.IsBleeding)
                 tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");

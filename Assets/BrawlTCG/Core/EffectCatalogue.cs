@@ -371,6 +371,118 @@ namespace BrawlTCG.Core
 
         public const int ImposterId = 538;
 
+        /// <summary>Blood Shard: stacks on a legend, which gets +2/+2 every time a legend dies (see Game.GrowBloodShards).</summary>
+        public const int BloodShardId = 539;
+        public const int BloodShardGain = 2;
+
+        /// <summary>Fireballs: a hit of 5 damage on every opposing legend. Armor blocks it like a hit from an attack.</summary>
+        public const int FireballsId = 541;
+        public const int FireballsDamage = 5;
+
+        public static readonly Effect Fireballs = new Effect(
+            $"Deal {FireballsDamage} damage to every opposing legend",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetOpponent(card.Owner).PlayingField.ToList())
+                    legend.TakeHit(FireballsDamage);
+            });
+
+        /// <summary>Abracadabra: one of your legends goes back to your hand with every card on it.</summary>
+        public const int AbracadabraId = 542;
+
+        public static readonly Effect Abracadabra = new Effect(
+            "Return one of your legends and every card on it to your hand",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend) game.ReturnLegendToHand(legend);
+            });
+
+        /// <summary>Enchantress: when played, puts an Abracadabra in your hand.</summary>
+        public static readonly Effect CraftAbracadabra = new Effect(
+            "Craft Abracadabra",
+            (target, card, game, played) => game.GenerateCardFor(card.Owner, AbracadabraId));
+
+        /// <summary>Shooting Star (the battle card; a Cosmic weapon shares the name): pick a legend from your deck.</summary>
+        public const int ShootingStarCardId = 543;
+
+        public static readonly Effect ShootingStar = new Effect(
+            "Choose a legend from your deck and put it in your hand, then shuffle your deck",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend) game.TakeLegendFromDeck(card.Owner, legend);
+            });
+
+        public const int StarSpeakerId = 4006;
+
+        /// <summary>Mastermind: when played, sets Matrix (its own lock doesn't stop that); while in play the stage is
+        /// locked (the lock itself is <see cref="Game.StageLocked"/>; the while-in-play effect only gives the card its text).</summary>
+        public const int MastermindId = 5002;
+
+        public static readonly Effect Mastermind_WhenPlayed = new Effect(
+            "Set stage to Matrix",
+            (target, card, game, played) => game.GenerateAndPlayStage(MatrixId, card as LegendCard));
+
+        public static readonly Effect StageLock_WhileInPlay = new Effect(
+            "The stage can't be changed",
+            (target, card, game, played) => { });
+
+        // ───────────── Brawlfest ─────────────
+        /// <summary>Brawlfest: whenever a legend dies, its owner's opponent draws a card (see Game.ResolveDeaths).</summary>
+        public const int BrawlfestId = 112;
+
+        public static readonly Effect Brawlfest_WhileInPlay = new Effect(
+            "Whenever a legend dies, the player who killed it draws a card",
+            (target, card, game, played) => { });
+
+        // ───────────── Western Air Temple ─────────────
+        public const int WesternAirTempleId = 113;
+
+        /// <summary>Swaps the legend's current HP and attack. Max HP moves by the same amount, so damage taken is kept,
+        /// and swapping twice gives the same numbers back.</summary>
+        static void TempleSwap(LegendCard legend)
+        {
+            int hp = legend.CurrentHP, power = legend.Power;
+            legend.ModifyStat(Stat.Health, power - hp);
+            legend.ModifyStat(Stat.Power, hp - power);
+            legend.SwappedByTemple = !legend.SwappedByTemple;
+        }
+
+        public static readonly Effect WesternAirTemple_WhenPlayed = new Effect(
+            "N/A",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
+                    if (!legend.SwappedByTemple) TempleSwap(legend);
+            });
+
+        public static readonly Effect WesternAirTemple_WhileInPlay = new Effect(
+            "Every legend's HP and attack are swapped. They swap back when the stage leaves",
+            (target, card, game, played) =>
+            {
+                if (target is LegendCard legend && !legend.SwappedByTemple) TempleSwap(legend);
+            });
+
+        public static readonly Effect WesternAirTemple_WhenDiscarded = new Effect(
+            "N/A",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
+                    if (legend.SwappedByTemple) TempleSwap(legend);
+            });
+
+        /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
+        public const int PsychoPowerId = 540;
+
+        public static readonly Effect PsychoPower = new Effect(
+            "The legend can attack twice every turn",
+            (target, card, game, played) =>
+            {
+                // Played after the legend's first attack this turn: that one is its first of two. (The card is stacked
+                // after this runs, so AttacksPerTurn doesn't count it yet.)
+                if (target is LegendCard legend)
+                    legend.AttackedThisTurn = legend.AttacksThisTurn >= 2;
+            });
+
         /// <summary>
         /// Imposter (#48). The game plays it itself (<see cref="Game"/>.PlayImposter), so this only gives the description.
         /// </summary>
@@ -416,7 +528,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
-                    legend.AttackedThisTurn = false;
+                    legend.RefundAttack();
             });
 
         public static readonly Effect DeathsHour = new Effect(
@@ -452,13 +564,16 @@ namespace BrawlTCG.Core
                     legend.LoseHealth(Math.Max(1, legend.CurrentHP));
             });
 
-        /// <summary>Fallout: every legend on the board, both sides, is eliminated, whatever its HP.</summary>
+        public const int FalloutDamage = 100;
+
+        /// <summary>Fallout (the battle card, and Final Form Petra when eliminated): a hit of 100 damage on every legend on
+        /// the board, both sides. Armor blocks it like a hit from an attack (and loses 1).</summary>
         public static readonly Effect Fallout = new Effect(
-            "Eliminate every legend",
+            $"Deal {FalloutDamage} damage to every legend",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    legend.LoseHealth(Math.Max(1, legend.CurrentHP));
+                    legend.TakeHit(FalloutDamage);
             });
 
         /// <summary>Superfan Brynn: your legends that use a Spear or an Axe get the card's boost, then craft a random Spear and a random Axe.</summary>
