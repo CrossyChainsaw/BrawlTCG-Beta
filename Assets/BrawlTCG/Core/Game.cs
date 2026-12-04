@@ -835,13 +835,16 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>
-        /// Star Speaker: while one is on the field (either side) with its abilities on (not frozen, not an Imposter
+        /// Mastermind: while one is on the field (either side) with its abilities on (not frozen, not an Imposter
         /// decoy), no one can play or set a stage.
         /// </summary>
-        public bool StageLocked =>
-            _players.Any(p => p.PlayingField.Any(l => l.Id == EffectCatalogue.StarSpeakerId && !l.IsFrozen && !l.IsImposter));
+        public bool StageLocked => StageLockedBesides(null);
 
-        public const string StageLockedReason = "Star Speaker: the stage can't be changed";
+        /// <summary>Locked by a Mastermind other than <paramref name="except"/> (whose own "when played" Matrix still goes through).</summary>
+        bool StageLockedBesides(LegendCard except) =>
+            _players.Any(p => p.PlayingField.Any(l => l != except && l.Id == EffectCatalogue.MastermindId && !l.IsFrozen && !l.IsImposter));
+
+        public const string StageLockedReason = "Mastermind: the stage can't be changed";
 
         /// <summary>Shooting Star: the legend leaves the player's deck for their hand, then the deck is shuffled.</summary>
         public void TakeLegendFromDeck(Player player, LegendCard legend)
@@ -922,9 +925,10 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>Gives the active player the stage plus the essence it costs, and plays it.</summary>
-        public void GenerateAndPlayStage(int cardId)
+        /// <param name="lockOwner">The Mastermind setting the stage itself: its own lock doesn't stop it.</param>
+        public void GenerateAndPlayStage(int cardId, LegendCard lockOwner = null)
         {
-            if (StageLocked)
+            if (StageLockedBesides(lockOwner))
             {
                 Notify(StageLockedReason);
                 return;

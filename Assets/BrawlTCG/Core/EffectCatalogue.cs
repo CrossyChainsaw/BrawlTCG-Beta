@@ -412,10 +412,17 @@ namespace BrawlTCG.Core
                 if (target is LegendCard legend) game.TakeLegendFromDeck(card.Owner, legend);
             });
 
-        /// <summary>Star Speaker: the lock itself is <see cref="Game.StageLocked"/>; this only gives the card its text.</summary>
         public const int StarSpeakerId = 4006;
 
-        public static readonly Effect StarSpeaker_WhileInPlay = new Effect(
+        /// <summary>Mastermind: when played, sets Matrix (its own lock doesn't stop that); while in play the stage is
+        /// locked (the lock itself is <see cref="Game.StageLocked"/>; the while-in-play effect only gives the card its text).</summary>
+        public const int MastermindId = 5002;
+
+        public static readonly Effect Mastermind_WhenPlayed = new Effect(
+            "Set stage to Matrix",
+            (target, card, game, played) => game.GenerateAndPlayStage(MatrixId, card as LegendCard));
+
+        public static readonly Effect StageLock_WhileInPlay = new Effect(
             "The stage can't be changed",
             (target, card, game, played) => { });
 
