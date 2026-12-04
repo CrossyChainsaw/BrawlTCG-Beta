@@ -375,6 +375,19 @@ namespace BrawlTCG.Core
         public const int BloodShardId = 539;
         public const int BloodShardGain = 2;
 
+        /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
+        public const int PsychoPowerId = 540;
+
+        public static readonly Effect PsychoPower = new Effect(
+            "The legend can attack twice every turn",
+            (target, card, game, played) =>
+            {
+                // Played after the legend's first attack this turn: that one is its first of two. (The card is stacked
+                // after this runs, so AttacksPerTurn doesn't count it yet.)
+                if (target is LegendCard legend)
+                    legend.AttackedThisTurn = legend.AttacksThisTurn >= 2;
+            });
+
         /// <summary>
         /// Imposter (#48). The game plays it itself (<see cref="Game"/>.PlayImposter), so this only gives the description.
         /// </summary>
@@ -420,7 +433,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
-                    legend.AttackedThisTurn = false;
+                    legend.RefundAttack();
             });
 
         public static readonly Effect DeathsHour = new Effect(

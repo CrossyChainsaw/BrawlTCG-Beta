@@ -277,7 +277,31 @@ namespace BrawlTCG.Core
         /// <summary>Bleeding: loses <see cref="BleedDamage"/> HP every time it uses an attack, until cured.</summary>
         public bool IsBleeding { get; internal set; }
         public bool CanAttack { get; internal set; } = true;
+        /// <summary>No attacks left this turn (a legend gets <see cref="AttacksPerTurn"/>).</summary>
         public bool AttackedThisTurn { get; internal set; }
+        /// <summary>Attacks used this turn.</summary>
+        public int AttacksThisTurn { get; internal set; }
+        /// <summary>1, or 2 while Psycho Power is on the legend (more copies don't add more).</summary>
+        public int AttacksPerTurn => StackedCards.Any(c => c.Id == EffectCatalogue.PsychoPowerId) ? 2 : 1;
+
+        internal void UseAttack()
+        {
+            AttacksThisTurn++;
+            AttackedThisTurn = AttacksThisTurn >= AttacksPerTurn;
+        }
+
+        /// <summary>Gives back one used attack (Adrenaline).</summary>
+        internal void RefundAttack()
+        {
+            AttacksThisTurn = Math.Max(0, Math.Min(AttacksThisTurn, AttacksPerTurn) - 1);
+            AttackedThisTurn = AttacksThisTurn >= AttacksPerTurn;
+        }
+
+        internal void ResetAttacks()
+        {
+            AttacksThisTurn = 0;
+            AttackedThisTurn = false;
+        }
         public bool OnPlayingField { get; internal set; }
 
         /// <summary>
@@ -355,6 +379,7 @@ namespace BrawlTCG.Core
             IsBleeding = false;
             CanAttack = true;
             AttackedThisTurn = false;
+            AttacksThisTurn = 0;
             OnPlayingField = false;
             ReefSavedMaxHP = null;
             _reefEnteredMaxHP = 0;

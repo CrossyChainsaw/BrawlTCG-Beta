@@ -195,7 +195,7 @@ namespace BrawlTCG.Core
             foreach (LegendCard legend in ending.PlayingField)
             {
                 legend.IsStunned = false;
-                legend.AttackedThisTurn = false;
+                legend.ResetAttacks();
                 legend.CanAttack = true;
             }
 
@@ -626,7 +626,7 @@ namespace BrawlTCG.Core
                 BurnWeapons(legend, attack.WeaponOne, attack.WeaponOneBurnAmount);
                 BurnWeapons(legend, attack.WeaponTwo, attack.WeaponTwoBurnAmount);
             }
-            legend.AttackedThisTurn = true;
+            legend.UseAttack();
             // Bleeding: using an attack (any kind) costs the legend HP, after the attack has resolved.
             if (legend.IsBleeding)
             {
