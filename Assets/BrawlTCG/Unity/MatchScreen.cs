@@ -68,7 +68,15 @@ namespace BrawlTCG.UnityApp
         LegendCard _targetAttacker;
         int _targetAttackIndex = -1;
         bool _targetOwnSide;
+        bool _targetFreeze;
         bool Targeting => _targetAttacker != null;
+
+        /// <summary>Attacks the player switched the freeze on for (freeze weapons): legend and attack index.</summary>
+        readonly HashSet<(LegendCard legend, int attack)> _freezeOn = new HashSet<(LegendCard, int)>();
+
+        /// <summary>Whether the attack is set to freeze (switched on, and still possible).</summary>
+        bool FreezeOn(LegendCard legend, int index) =>
+            _freezeOn.Contains((legend, index)) && Game.CanChooseFreeze(legend, legend.AttackAt(index));
 
         Card _detailCard;
 
@@ -561,7 +569,7 @@ namespace BrawlTCG.UnityApp
             {
                 Attack attack = _targetAttacker.AttackAt(_targetAttackIndex);
                 string side = _targetOwnSide ? "one of your legends" : "an enemy legend";
-                Theme.Label(t, attack.Name.ToUpperInvariant(), 28, Theme.Gold, 28, 10, 600, 40, TextAnchor.MiddleLeft, display: true);
+                Theme.Label(t, attack.Name.ToUpperInvariant() + (_targetFreeze ? "  +  FREEZE" : ""), 28, Theme.Gold, 28, 10, 600, 40, TextAnchor.MiddleLeft, display: true);
                 Theme.Label(t, $"Click {side} to target it.  Right-click or Esc to cancel.", 17, Theme.Text, 28, 48, 700, 30, TextAnchor.MiddleLeft);
                 Theme.Ghost(t, "CANCEL", Strip.width - 200, 20, 176, 52, () => { CancelTargeting(); Refresh(); }, 20);
                 return;
@@ -887,7 +895,7 @@ namespace BrawlTCG.UnityApp
             {
                 if (view.Zone == BoardZone.PlayingField && view.Card is LegendCard target && IsValidAttackTarget(_game.Players[view.PlayerIndex], target))
                 {
-                    SubmitAttack(_targetAttacker, _targetAttackIndex, view.Index);
+                    SubmitAttack(_targetAttacker, _targetAttackIndex, view.Index, _targetFreeze);
                 }
                 return;
             }
@@ -1075,6 +1083,7 @@ namespace BrawlTCG.UnityApp
         {
             _targetAttacker = null;
             _targetAttackIndex = -1;
+            _targetFreeze = false;
             StopTargetLine();
         }
 
@@ -1453,8 +1462,8 @@ namespace BrawlTCG.UnityApp
                     Line(BloodHex, "Bleeding attacks", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Freeze)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
-                    Line(IceHex, $"{Pretty(w.Weapon)} attacks freeze targets", w.Name, null),
-                    Line(IceHex, "Freezing attacks", w.Name, null)));
+                    Line(IceHex, $"{Pretty(w.Weapon)} attacks can freeze", w.Name, "switch FREEZE on: burns 1 more weapon (or throw this weapon)"),
+                    Line(IceHex, "Can freeze", w.Name, null)));
             foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Stun)).Take(1))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
                     Line(StatusHex, $"{Pretty(w.Weapon)} attacks stun targets", w.Name, null),
@@ -1613,7 +1622,8 @@ namespace BrawlTCG.UnityApp
 
         void AttackRow(Transform t, LegendCard legend, int index, float x, float y, float w)
         {
-            Attack attack = legend.AttackAt(index);
+            bool freezeOn = FreezeOn(legend, index);
+            Attack attack = Game.AttackFor(legend, index, freezeOn);
             bool meets = attack.MeetsWeaponRequirements(legend);
             string reason = null;
             if (!meets) reason = "Needs " + RequirementText(attack);
@@ -1641,21 +1651,17 @@ namespace BrawlTCG.UnityApp
             if (attack.WeaponTwo != null)
                 ix = RequirementChip(rt, attack.WeaponTwo.Value, attack.WeaponTwoAmount, attack.WeaponTwoBurnAmount, ix, alpha);
 
+            // What the attack does to its target (fire, bleed, stun, freeze) as icons left of the damage; they narrow the text.
+            float textW = w - ix - 120;
+            float icons = StatusIcons(rt, legend, index, attack, freezeOn, w - 120, 74, alpha);
+            if (icons > 0) textW -= icons + 8;
+
             // Name + tags / reason
-            var name = Theme.Label(rt, attack.Name, 22, new Color(1, 1, 1, alpha), ix + 6, 8, w - ix - 120, 30, TextAnchor.MiddleLeft, display: true);
+            var name = Theme.Label(rt, attack.Name, 22, new Color(1, 1, 1, alpha), ix + 6, 8, textW, 30, TextAnchor.MiddleLeft, display: true);
             name.verticalOverflow = VerticalWrapMode.Truncate;
             var tags = new List<string>();
-            if (attack.EffectText != null) tags.Add(attack.EffectText);
-            // 3-cost perk weapons on the legend: its damaging attacks set the target on fire / stun it too.
-            bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
-            if (hits && HasPerk(legend, WeaponPerk.Burn, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FIRE")))
-                tags.Add("SETS TARGET ON FIRE");
-            if (hits && HasPerk(legend, WeaponPerk.Freeze, attack) && (attack.EffectText == null || !attack.EffectText.Contains("FREEZE")))
-                tags.Add("FREEZES TARGET");
-            if (hits && HasPerk(legend, WeaponPerk.Bleed, attack))
-                tags.Add("MAKES TARGET BLEED");
-            if (hits && HasPerk(legend, WeaponPerk.Stun, attack) && (attack.EffectText == null || !attack.EffectText.Contains("STUN")))
-                tags.Add("STUNS TARGET");
+            string effectText = IsStatusText(attack.EffectText) ? null : attack.EffectText; // statuses are icons now
+            if (effectText != null) tags.Add(effectText);
             if (legend.IsBleeding)
                 tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");
             if (attack.Kind != AttackKind.Strike) tags.Add(attack.Kind.ToString().ToUpperInvariant());
@@ -1665,12 +1671,12 @@ namespace BrawlTCG.UnityApp
             if (attack.OneHitKO) tags.Add("KNOCK-OUT");
             int burns = attack.WeaponOneBurnAmount + attack.WeaponTwoBurnAmount;
             if (burns > 0) tags.Add($"BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}");
-            // A reason it can't be used comes first, but the attack's own effect (STUNS TARGET...) stays visible after it.
+            // A reason it can't be used comes first, but the attack's own effect (GAINS 2 ARMOR...) stays visible after it.
             string sub = reason != null
-                ? (attack.EffectText != null ? $"{reason}  ·  {attack.EffectText}" : reason)
+                ? (effectText != null ? $"{reason}  ·  {effectText}" : reason)
                 : (tags.Count > 0 ? string.Join("  ·  ", tags) : "Ready");
             Color subColor = reason != null ? new Color32(255, 160, 160, 255) : usable ? ReadyGreen : Theme.TextDim;
-            var subText = Theme.Label(rt, sub, 14, subColor, ix + 6, 40, w - ix - 120, 24, TextAnchor.MiddleLeft, display: true);
+            var subText = Theme.Label(rt, sub, 14, subColor, ix + 6, 40, textW, 24, TextAnchor.MiddleLeft, display: true);
             subText.verticalOverflow = VerticalWrapMode.Truncate;
             subText.resizeTextForBestFit = true;
             subText.resizeTextMinSize = 9;
@@ -1708,7 +1714,8 @@ namespace BrawlTCG.UnityApp
         void WeaponThrowButton(Transform t, LegendCard legend, float x, float y, float w)
         {
             int index = legend.WeaponThrowIndex;
-            Attack attack = legend.AttackAt(index);
+            bool freezeOn = FreezeOn(legend, index);
+            Attack attack = Game.AttackFor(legend, index, freezeOn);
             string reason;
             if (!attack.MeetsWeaponRequirements(legend)) reason = "Needs a weapon to throw";
             else if (!CanControlAttacks(legend)) reason = legend.Owner == _game.ActivePlayer ? null : "Only on its owner's turn";
@@ -1729,10 +1736,18 @@ namespace BrawlTCG.UnityApp
             else row.raycastTarget = false;
             Transform rt = row.transform;
 
-            var name = Theme.Label(rt, "WEAPON THROW", 18, new Color(1, 1, 1, alpha), 14, 6, w - 80, 26, TextAnchor.MiddleLeft, display: true);
+            float textW = w - 80;
+            float icons = StatusIcons(rt, legend, index, attack, freezeOn, w - 80, WeaponThrowH, alpha);
+            if (icons > 0) textW -= icons + 8;
+            var name = Theme.Label(rt, "WEAPON THROW", 18, new Color(1, 1, 1, alpha), 14, 6, textW, 26, TextAnchor.MiddleLeft, display: true);
             name.raycastTarget = false;
             Color subColor = reason != null ? new Color32(255, 160, 160, 255) : usable ? ReadyGreen : Theme.TextDim;
-            var sub = Theme.Label(rt, reason ?? "ANY LEGEND  ·  BURNS 1 WEAPON", 12, subColor, 14, 32, w - 80, 20, TextAnchor.MiddleLeft, display: true);
+            int burns = attack.WeaponOneBurnAmount;
+            bool perkWeapon = legend.StackedWeapons.Any(wc => wc.Perk != WeaponPerk.None);
+            string what = perkWeapon
+                ? "ANY LEGEND  ·  THROWS 1 WEAPON  ·  ITS EFFECT HITS"
+                : $"ANY LEGEND  ·  BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}";
+            var sub = Theme.Label(rt, reason ?? what, 12, subColor, 14, 32, textW, 20, TextAnchor.MiddleLeft, display: true);
             sub.verticalOverflow = VerticalWrapMode.Truncate;
             sub.resizeTextForBestFit = true;
             sub.resizeTextMinSize = 9;
@@ -1740,6 +1755,77 @@ namespace BrawlTCG.UnityApp
             sub.raycastTarget = false;
             Theme.Label(rt, "1", 28, new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, alpha), w - 64, 2, 50, 36, TextAnchor.MiddleRight, display: true).raycastTarget = false;
             Theme.Label(rt, "DMG", 11, new Color(1, 1, 1, 0.6f * alpha), w - 74, 36, 60, 16, TextAnchor.MiddleRight, display: true).raycastTarget = false;
+        }
+
+        /// <summary>Size of the round status icons on an attack (and of the freeze switch), and the gap between them.</summary>
+        const float StatusIconSize = 42, StatusIconGap = 8;
+
+        /// <summary>An attack's own effect text that is a status, now shown as an icon instead (SETS TARGET ON FIRE...).</summary>
+        static bool IsStatusText(string text) =>
+            text != null && (text.Contains("FIRE") || text.Contains("FREEZE") || text.Contains("STUN") || text.Contains("BLEED"));
+
+        /// <summary>
+        /// What the attack does to the target it hits, as round icons ending at <paramref name="right"/>, centred in a row
+        /// <paramref name="rowH"/> high: fire, bleed, stun, freeze (the attack's own, or from the legend's 3-cost perk
+        /// weapons). Freeze weapons give a switch instead (see <see cref="FreezeToggle"/>), nearest the damage.
+        /// Returns the width used (0 = none).
+        /// </summary>
+        float StatusIcons(Transform row, LegendCard legend, int index, Attack attack, bool freezeOn, float right, float rowH, float alpha)
+        {
+            // Weapon Throw: the effect depends on the weapon thrown, chosen when it is thrown (see the burn picker).
+            if (attack == AttackCatalogue.WeaponThrow) return 0;
+            bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
+            string own = attack.EffectText ?? "";
+            var icons = new List<TriggerIcons.EffectIcon>();
+            if (own.Contains("FIRE") || (hits && HasPerk(legend, WeaponPerk.Burn, attack))) icons.Add(TriggerIcons.EffectIcon.Burned);
+            if (own.Contains("BLEED") || (hits && HasPerk(legend, WeaponPerk.Bleed, attack))) icons.Add(TriggerIcons.EffectIcon.Bleeding);
+            if (attack == AttackCatalogue.Any_BlowAKiss || own.Contains("STUN") || (hits && HasPerk(legend, WeaponPerk.Stun, attack)))
+                icons.Add(TriggerIcons.EffectIcon.Stunned);
+            if (attack.Freezes) icons.Add(TriggerIcons.EffectIcon.Frozen);
+            bool freezeSwitch = Game.CanChooseFreeze(legend, legend.AttackAt(index));
+            if (icons.Count == 0 && !freezeSwitch) return 0;
+
+            // One holder for them all, so an attack that can't be used now dims its icons with the rest of the row.
+            var holder = UI.Place(UI.Rect("Statuses", row), 0, 0, right, rowH);
+            holder.gameObject.AddComponent<CanvasGroup>().alpha = alpha;
+            float x = right, y = (rowH - StatusIconSize) / 2;
+            if (freezeSwitch)
+            {
+                x -= StatusIconSize;
+                FreezeToggle(holder, legend, index, freezeOn, x, y, CanControlAttacks(legend));
+                x -= StatusIconGap;
+            }
+            for (int i = icons.Count - 1; i >= 0; i--)
+            {
+                x -= StatusIconSize;
+                TriggerIcons.MiniEffect(holder, icons[i], x, y, StatusIconSize);
+                x -= StatusIconGap;
+            }
+            return right - x - StatusIconGap;
+        }
+
+        /// <summary>
+        /// The freeze switch on an attack a freeze weapon fits, left of the damage: a snowflake with a 1-burn flame. Grey
+        /// when off (the attack doesn't freeze); ice blue with an orange flame when on (it freezes what it hits and burns
+        /// 1 more weapon). Clicking toggles it; its own button, so it doesn't start the attack. Only its owner, on their
+        /// turn, can click it (<paramref name="interactive"/>); others see it off.
+        /// </summary>
+        void FreezeToggle(Transform parent, LegendCard legend, int index, bool on, float x, float y, bool interactive)
+        {
+            RectTransform icon = TriggerIcons.FreezeSwitch(parent, on, x, y, StatusIconSize);
+            icon.name = on ? "Freeze On" : "Freeze Off";
+            if (!interactive) return;
+            var hit = UI.Panel(icon, new Color(1, 1, 1, 0), 0, 0, StatusIconSize, StatusIconSize, "Hit"); // clickable area
+            hit.raycastTarget = true;
+            var b = icon.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() =>
+            {
+                if (!_freezeOn.Remove((legend, index))) _freezeOn.Add((legend, index));
+                Sfx.Play("ui_click", 0.5f);
+                RefreshDetail();
+            });
+            icon.gameObject.AddComponent<HoverFx>().Init(hit, new Color(1, 1, 1, 0), new Color(1, 1, 1, 0), 1.08f);
         }
 
         static float RequirementChip(Transform parent, Weapon weapon, int amount, int burn, float x, float alpha)
@@ -1790,7 +1876,8 @@ namespace BrawlTCG.UnityApp
                 _app.Toast("It is not your turn!");
                 return;
             }
-            Attack attack = legend.AttackAt(attackIndex);
+            bool freeze = FreezeOn(legend, attackIndex);
+            Attack attack = Game.AttackFor(legend, attackIndex, freeze);
             string error = _game.CanUseAttack(legend, attack);
             if (error != null)
             {
@@ -1809,12 +1896,13 @@ namespace BrawlTCG.UnityApp
                 _targetAttacker = legend;
                 _targetAttackIndex = attackIndex;
                 _targetOwnSide = mode == AttackMode.OwnLegend;
+                _targetFreeze = freeze;
                 CloseDetail();
                 Refresh();
                 StartTargetLine();
                 return;
             }
-            SubmitAttack(legend, attackIndex, -1);
+            SubmitAttack(legend, attackIndex, -1, freeze);
         }
 
         // ───────────────────────────── Overlays ─────────────────────────────

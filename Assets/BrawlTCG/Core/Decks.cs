@@ -15,17 +15,27 @@ namespace BrawlTCG.Core
 
         public static int CountCopies(IEnumerable<int> deck, int cardId) => deck.Count(id => id == cardId);
 
-        /// <summary>Returns null if another copy may be added, otherwise why not.</summary>
-        public static string CanAddCard(IList<int> deck, int cardId)
+        /// <summary>
+        /// Decks named DEBUG_... are for testing: they ignore the deck rules (size, Essence, copies) in offline play
+        /// (vs bot, hot-seat) and can be saved as they are. Online they must follow the rules like any deck.
+        /// </summary>
+        public const string DebugPrefix = "DEBUG_";
+        public static bool IsDebugDeck(string name) => name != null && name.StartsWith(DebugPrefix, StringComparison.Ordinal);
+        /// <summary>Offline, a player using a debug deck starts every turn with this much Essence.</summary>
+        public const int DebugTurnEssence = 50;
+
+        /// <summary>Returns null if another copy may be added, otherwise why not. Debug decks take any number of copies.</summary>
+        public static string CanAddCard(IList<int> deck, int cardId, string deckName = null)
         {
             if (!CardCatalogue.Exists(cardId)) return $"Unknown card {cardId}";
-            if (cardId != EssenceId && CountCopies(deck, cardId) >= MaxCopies)
+            if (cardId != EssenceId && !IsDebugDeck(deckName) && CountCopies(deck, cardId) >= MaxCopies)
                 return $"You can only add up to {MaxCopies} copies of this card!";
             return null;
         }
 
-        public static string ValidateForSave(IList<int> deck)
+        public static string ValidateForSave(IList<int> deck, string deckName = null)
         {
+            if (IsDebugDeck(deckName)) return UnknownCard(deck);
             if (deck.Count(id => id == EssenceId) < MinimumEssenceToSave)
                 return $"Your deck must contain at least {MinimumEssenceToSave} Essence cards!";
             if (deck.Count < MinimumCardsToSave)
@@ -40,6 +50,25 @@ namespace BrawlTCG.Core
             if (deck.Count < MinimumCardsToPlay)
                 return $"Your deck does not contain at least {MinimumCardsToPlay} cards. Your deck: {deck.Count}";
             return ValidateCards(deck);
+        }
+
+        /// <summary>
+        /// Offline play (vs bot, hot-seat): <see cref="ValidateForPlay"/>, except that a debug deck
+        /// (<see cref="IsDebugDeck"/>) only needs a card in it.
+        /// </summary>
+        public static string ValidateForOfflinePlay(IList<int> deck, string deckName)
+        {
+            if (!IsDebugDeck(deckName)) return ValidateForPlay(deck);
+            if (deck == null || deck.Count == 0)
+                return "Your deck is empty! Please select or build a deck before playing.";
+            return UnknownCard(deck);
+        }
+
+        static string UnknownCard(IList<int> deck)
+        {
+            foreach (int id in deck.Distinct())
+                if (!CardCatalogue.Exists(id)) return $"Unknown card id {id} in deck.";
+            return null;
         }
 
         static string ValidateCards(IList<int> deck)
@@ -175,7 +204,7 @@ namespace BrawlTCG.Core
             Make(1, 83.5f, "Silent Commander", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Astro Commander and Aurora Brynn hit.",
                 (0, 14), (107, 4), (512, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
             // #2, 75.4%
-            Make(2, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge on Ninja Spirit freezes a legend every turn; Dullahan Jiro makes more Ninja Spirits.",
+            Make(2, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge lets Ninja Spirit freeze a legend by burning a sword; Dullahan Jiro makes more Ninja Spirits.",
                 (0, 14), (511, 2), (523, 2), (524, 1), (533, 1), (537, 2), (5003, 4), (5004, 2), (5005, 3), (5006, 1), (15001, 2), (25000, 2), (25001, 1), (25002, 3)),
             // #3, 65.3%
             Make(3, 65.3f, "Hideout Gang", Element.Shadow, "Evil Hideout gives Shadow and Wild legends +3 attack; a swarm of cheap hitters.",

@@ -191,7 +191,7 @@ namespace BrawlTCG.Core
                 legend.TakeBurnDamage();
 
             ResolveDeaths();
-            p.Essence = p.EssenceField.Count;
+            p.Essence = Math.Max(p.EssenceField.Count, p.DebugTurnEssence); // debug decks: 50 every turn
             p.BluffEssence = 0;
             CheckGameOver();
         }
@@ -246,7 +246,8 @@ namespace BrawlTCG.Core
                     if (!InRange(cmd.LegendIndex, me.PlayingField.Count)) return "Invalid legend.";
                     LegendCard legend = me.PlayingField[cmd.LegendIndex];
                     if (!InRange(cmd.AttackIndex, legend.AttackCount)) return "Invalid attack.";
-                    Attack attack = legend.AttackAt(cmd.AttackIndex);
+                    Attack attack = AttackFor(legend, cmd.AttackIndex, cmd.Freeze);
+                    if (attack == null) return "This attack can't freeze.";
                     string error = CanUseAttack(legend, attack);
                     if (error != null) return error;
                     if (!IsValidBurnMask(legend, attack, cmd.BurnMask)) return "Choose which weapons to burn.";
@@ -256,7 +257,11 @@ namespace BrawlTCG.Core
                             return IsTargetableLegend(me, cmd.TargetIndex) ? null : "Choose one of your legends.";
                         case AttackMode.EnemyLegend:
                             if (!IsTargetableLegend(enemy, cmd.TargetIndex)) return "Choose an enemy legend.";
-                            return WantedAllows(enemy.PlayingField[cmd.TargetIndex]) ? null : "Attack a Wanted legend first.";
+                            if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex])) return "Attack a Wanted legend first.";
+                            // A chosen freeze costs a weapon: not on a legend it can't freeze.
+                            return cmd.Freeze && enemy.PlayingField[cmd.TargetIndex].IsFrozen ? "That legend is already frozen." : null;
+                        case AttackMode.Player when cmd.Freeze:
+                            return "There is no legend to freeze.";
                         default:
                             return null;
                     }
@@ -382,7 +387,7 @@ namespace BrawlTCG.Core
                 case CommandType.Attack:
                 {
                     LegendCard legend = me.PlayingField[cmd.LegendIndex];
-                    PerformAttack(legend, legend.AttackAt(cmd.AttackIndex), cmd.TargetIndex, cmd.BurnMask);
+                    PerformAttack(legend, AttackFor(legend, cmd.AttackIndex, cmd.Freeze), cmd.TargetIndex, cmd.BurnMask);
                     return;
                 }
                 case CommandType.BurnWeapon:
@@ -585,6 +590,43 @@ namespace BrawlTCG.Core
 
         static int CalculateDamageSafe(LegendCard legend, Attack attack) => Attack.CalculateDamage(legend, attack);
 
+        /// <summary>
+        /// Freeze weapons (Chopsicle, Permafrost, Glacier's Grace, Frozen Edge) don't freeze by themselves: they let the
+        /// legend choose to freeze with an attack that hits and uses the weapon's type, for 1 more burned weapon of that
+        /// type (any weapon for attacks that take any). Returns that version of the attack, or null when it can't be
+        /// chosen: the attack already freezes, doesn't hit, no freeze weapon fits it, or there is no weapon left to burn.
+        /// </summary>
+        public static Attack FreezeVariant(LegendCard legend, Attack attack)
+        {
+            if (attack.Freezes || attack.FreezeChosen) return null;
+            // Weapon Throw has no switch: it freezes when the weapon thrown is a freeze weapon (see ThrownWeapons).
+            if (attack == AttackCatalogue.WeaponThrow) return null;
+            if (attack.Kind != AttackKind.Strike || attack.InstaEffect || attack.FriendlyFire || attack.OneHitKO || attack.HealBonus != null)
+                return null;
+            if (Attack.CalculateDamage(legend, attack) <= 0) return null;
+            WeaponCard freezer = legend.StackedWeapons.FirstOrDefault(w => w.HasPerk(WeaponPerk.Freeze) && attack.UsesWeapon(w.Weapon));
+            if (freezer == null) return null;
+            bool fitsOne = attack.WeaponOne == freezer.Weapon || (attack.WeaponOne == Weapon.Any && attack.WeaponOneAmount > 0);
+            Attack variant = attack.WithFreeze(slotTwo: !fitsOne);
+            // Every burn must be payable: a requirement can't burn more weapons than the legend holds for it.
+            List<BurnSlot> slots = BurnSlots(legend, variant);
+            int wantOne = variant.WeaponOneBurnAmount, wantTwo = variant.WeaponTwoBurnAmount;
+            int k = 0;
+            if (wantOne > 0 && slots[k++].Candidates.Count < wantOne) return null;
+            if (variant.WeaponTwo != null && wantTwo > 0 && slots[k].Candidates.Count < wantTwo) return null;
+            return variant;
+        }
+
+        /// <summary>Whether the legend can choose to freeze with this attack (see <see cref="FreezeVariant"/>).</summary>
+        public static bool CanChooseFreeze(LegendCard legend, Attack attack) => FreezeVariant(legend, attack) != null;
+
+        /// <summary>The attack at <paramref name="index"/>, with the freeze chosen when <paramref name="freeze"/> (null if it can't be).</summary>
+        public static Attack AttackFor(LegendCard legend, int index, bool freeze)
+        {
+            Attack attack = legend.AttackAt(index);
+            return freeze ? FreezeVariant(legend, attack) : attack;
+        }
+
         /// <summary>A legend carrying a Wanted card (#47).</summary>
         public static bool IsWanted(LegendCard legend) => legend.StackedCards.Any(c => c.Id == EffectCatalogue.WantedId);
 
@@ -609,13 +651,14 @@ namespace BrawlTCG.Core
             return AttackMode.EnemyLegend;
         }
 
-        void PerformAttack(LegendCard legend, Attack attack, int targetIndex, int burnMask)
-        {
-            Player me = legend.Owner;
-            Player enemy = GetOpponent(me);
-            // The chosen weapons, picked out now: the mask refers to the stack as it is before the attack.
-            List<WeaponCard> chosenBurns = burnMask == 0 ? null : MaskedStack(legend, burnMask);
+        /// <summary>
+        /// During a Weapon Throw: the weapons being thrown. Only their perks apply to the hit (throw the stun weapon to
+        /// stun, the freeze weapon to freeze...). Null at any other time.
+        /// </summary>
+        internal IReadOnlyList<WeaponCard> ThrownWeapons { get; private set; }
 
+        void ExecuteAttack(LegendCard legend, Attack attack, int targetIndex, Player me, Player enemy)
+        {
             switch (GetAttackMode(legend, attack))
             {
                 case AttackMode.Insta:
@@ -635,6 +678,29 @@ namespace BrawlTCG.Core
                     foreach (LegendCard target in enemy.PlayingField.ToList())
                         attack.Execute(legend, target, this);
                     break;
+            }
+        }
+
+        void PerformAttack(LegendCard legend, Attack attack, int targetIndex, int burnMask)
+        {
+            Player me = legend.Owner;
+            Player enemy = GetOpponent(me);
+            // The chosen weapons, picked out now: the mask refers to the stack as it is before the attack.
+            List<WeaponCard> chosenBurns = burnMask == 0 ? null : MaskedStack(legend, burnMask);
+            // Weapon Throw: only the weapon thrown gives its perk (fire, bleed, stun, freeze), so it is known before the hit.
+            if (attack == AttackCatalogue.WeaponThrow)
+            {
+                int defaultMask = chosenBurns == null ? DefaultBurnMask(legend, attack) : 0;
+                if (defaultMask != 0) chosenBurns = MaskedStack(legend, defaultMask);
+                ThrownWeapons = chosenBurns ?? new List<WeaponCard>();
+            }
+            try
+            {
+                ExecuteAttack(legend, attack, targetIndex, me, enemy);
+            }
+            finally
+            {
+                ThrownWeapons = null;
             }
 
             // Weapons are burned once per attack, after the damage has been dealt.

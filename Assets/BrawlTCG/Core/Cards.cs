@@ -149,12 +149,15 @@ namespace BrawlTCG.Core
         {
             var parts = new List<string>();
             if ((perk & WeaponPerk.Burn) != 0) parts.Add("set the target on fire");
-            if ((perk & WeaponPerk.Freeze) != 0) parts.Add("freeze the target");
             if ((perk & WeaponPerk.Bleed) != 0) parts.Add(parts.Count > 0 ? "make it bleed" : "make the target bleed");
             if ((perk & WeaponPerk.Stun) != 0) parts.Add(parts.Count > 0 ? "stun it" : "stun the target");
-            if (parts.Count == 0) return "";
-            string list = parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
-            return $"Its {(weapon == Weapon.RocketLance ? "Rocket Lance" : weapon.ToString())} attacks " + list;
+            // Freeze is a choice, not automatic: the attack burns 1 more weapon to freeze (Game.FreezeVariant).
+            string freeze = (perk & WeaponPerk.Freeze) != 0
+                ? (parts.Count > 0 ? ", and can freeze it" : "can freeze the target") + " by burning 1 more weapon, or by throwing this one"
+                : "";
+            if (parts.Count == 0 && freeze == "") return "";
+            string list = parts.Count == 0 ? "" : parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[parts.Count - 1];
+            return $"Its {(weapon == Weapon.RocketLance ? "Rocket Lance" : weapon.ToString())} attacks " + list + freeze;
         }
 
         /// <param name="elementalBonus">Overrides the bonus that comes with the cost (1, or 2 from 2 cost up).</param>
