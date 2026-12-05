@@ -257,9 +257,15 @@ namespace BrawlTCG.Core
                             return IsTargetableLegend(me, cmd.TargetIndex) ? null : "Choose one of your legends.";
                         case AttackMode.EnemyLegend:
                             if (!IsTargetableLegend(enemy, cmd.TargetIndex)) return "Choose an enemy legend.";
-                            if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex])) return "Attack a Wanted legend first.";
+                            if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex], legend)) return "Attack a Wanted legend first.";
                             // A chosen freeze costs a weapon: not on a legend it can't freeze.
                             return cmd.Freeze && enemy.PlayingField[cmd.TargetIndex].IsFrozen ? "That legend is already frozen." : null;
+                        case AttackMode.AnyLegend:
+                        {
+                            LegendCard aimed = AnyLegendTarget(me, cmd.TargetIndex);
+                            if (aimed == null) return "Choose a legend.";
+                            return IsWanted(aimed) ? "That legend is already Wanted." : null;
+                        }
                         case AttackMode.Player when cmd.Freeze:
                             return "There is no legend to freeze.";
                         default:
@@ -627,6 +633,32 @@ namespace BrawlTCG.Core
             return freeze ? FreezeVariant(legend, attack) : attack;
         }
 
+        /// <summary>
+        /// The legend an <see cref="AttackMode.AnyLegend"/> target index names for <paramref name="me"/>: an enemy field
+        /// index, or <see cref="MaxLegendsOnField"/> + the index of one of your own. Null when it names no legend.
+        /// </summary>
+        public LegendCard AnyLegendTarget(Player me, int targetIndex)
+        {
+            if (targetIndex >= MaxLegendsOnField)
+                return InRange(targetIndex - MaxLegendsOnField, me.PlayingField.Count) ? me.PlayingField[targetIndex - MaxLegendsOnField] : null;
+            Player enemy = GetOpponent(me);
+            return InRange(targetIndex, enemy.PlayingField.Count) ? enemy.PlayingField[targetIndex] : null;
+        }
+
+        /// <summary>The <see cref="AttackMode.AnyLegend"/> target index of <paramref name="target"/> for an attack by <paramref name="me"/>.</summary>
+        public static int AnyLegendTargetIndex(Player me, LegendCard target) =>
+            target.Owner == me ? MaxLegendsOnField + me.PlayingField.IndexOf(target) : target.Owner.PlayingField.IndexOf(target);
+
+        /// <summary>Set Bounty: a crafted Wanted card from <paramref name="crafter"/> goes onto <paramref name="target"/>.</summary>
+        public void SetBounty(Player crafter, LegendCard target)
+        {
+            if (IsWanted(target)) return;
+            Card wanted = Crafted(CardCatalogue.Create(EffectCatalogue.WantedId));
+            wanted.Owner = crafter;
+            target.StackedCards.Add(wanted);
+            Notify($"{target.Name} is now Wanted.");
+        }
+
         /// <summary>A legend carrying a Wanted card (#47).</summary>
         public static bool IsWanted(LegendCard legend) => legend.StackedCards.Any(c => c.Id == EffectCatalogue.WantedId);
 
@@ -634,8 +666,12 @@ namespace BrawlTCG.Core
         /// Wanted: while one or more of a player's legends are Wanted, single-target attacks on that player's legends
         /// must pick a Wanted one. Battle cards and attacks that hit everyone are not affected.
         /// </summary>
-        public bool WantedAllows(LegendCard target)
+        public bool WantedAllows(LegendCard target) => WantedAllows(target, null);
+
+        /// <summary>Wanted, for an attack by <paramref name="attacker"/>: Bounty Hunter ignores it.</summary>
+        public bool WantedAllows(LegendCard target, LegendCard attacker)
         {
+            if (attacker != null && attacker.Id == EffectCatalogue.BountyHunterId) return true;
             Player side = target.Owner;
             return side == null || IsWanted(target) || !side.PlayingField.Any(IsWanted);
         }
@@ -644,6 +680,7 @@ namespace BrawlTCG.Core
         {
             Player enemy = GetOpponent(legend.Owner);
             if (attack.InstaEffect) return AttackMode.Insta;
+            if (attack.AnySide) return AttackMode.AnyLegend; // your own legends are always there to pick
             if (enemy.PlayingField.Count == 0 && !attack.FriendlyFire)
                 return attack.CanHitPlayer(legend) ? AttackMode.Player : AttackMode.None;
             if (attack.FriendlyFire) return AttackMode.OwnLegend;
@@ -674,6 +711,9 @@ namespace BrawlTCG.Core
                 case AttackMode.EnemyLegend:
                     attack.Execute(legend, enemy.PlayingField[targetIndex], this);
                     break;
+                case AttackMode.AnyLegend:
+                    attack.Execute(legend, AnyLegendTarget(me, targetIndex), this);
+                    break;
                 case AttackMode.AllEnemies:
                     foreach (LegendCard target in enemy.PlayingField.ToList())
                         attack.Execute(legend, target, this);
@@ -701,6 +741,21 @@ namespace BrawlTCG.Core
             finally
             {
                 ThrownWeapons = null;
+            }
+            // Bounty Hunter: an Essence card for every enemy legend this attack killed (a revealed decoy doesn't count).
+            if (legend.Id == EffectCatalogue.BountyHunterId && !legend.IsImposter)
+            {
+                int kills = enemy.PlayingField.Count(l => l.CurrentHP <= 0 && l.OnPlayingField && !l.IsImposter);
+                if (kills > 0)
+                {
+                    EffectContext.Push($"{legend.Name} · Bounty");
+                    try
+                    {
+                        for (int i = 0; i < kills; i++) GenerateCardFor(me, 0); // Essence
+                    }
+                    finally { EffectContext.Pop(); }
+                    Notify($"{legend.Name} collects the bounty: {kills} Essence card{(kills > 1 ? "s" : "")}.");
+                }
             }
 
             // Weapons are burned once per attack, after the damage has been dealt.

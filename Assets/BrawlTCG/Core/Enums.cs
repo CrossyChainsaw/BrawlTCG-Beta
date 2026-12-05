@@ -97,6 +97,11 @@ namespace BrawlTCG.Core
         OwnLegend,
         /// <summary>Requires one opposing legend as target (stunned ones too).</summary>
         EnemyLegend,
+        /// <summary>
+        /// Requires one legend on either side (Set Bounty). <see cref="GameCommand.TargetIndex"/> is the enemy field index,
+        /// or <see cref="Game.MaxLegendsOnField"/> + the index for one of your own legends (see <see cref="Game.AnyLegendTarget"/>).
+        /// </summary>
+        AnyLegend,
         /// <summary>Hits every opposing legend.</summary>
         AllEnemies,
     }

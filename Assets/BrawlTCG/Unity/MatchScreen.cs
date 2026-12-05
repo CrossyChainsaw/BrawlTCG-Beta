@@ -68,6 +68,8 @@ namespace BrawlTCG.UnityApp
         LegendCard _targetAttacker;
         int _targetAttackIndex = -1;
         bool _targetOwnSide;
+        /// <summary>Targeting a legend on either side (Set Bounty).</summary>
+        bool _targetAnySide;
         bool _targetFreeze;
         bool Targeting => _targetAttacker != null;
 
@@ -568,7 +570,7 @@ namespace BrawlTCG.UnityApp
             if (Targeting)
             {
                 Attack attack = _targetAttacker.AttackAt(_targetAttackIndex);
-                string side = _targetOwnSide ? "one of your legends" : "an enemy legend";
+                string side = _targetAnySide ? "any legend" : _targetOwnSide ? "one of your legends" : "an enemy legend";
                 Theme.Label(t, attack.Name.ToUpperInvariant() + (_targetFreeze ? "  +  FREEZE" : ""), 28, Theme.Gold, 28, 10, 600, 40, TextAnchor.MiddleLeft, display: true);
                 Theme.Label(t, $"Click {side} to target it.  Right-click or Esc to cancel.", 17, Theme.Text, 28, 48, 700, 30, TextAnchor.MiddleLeft);
                 Theme.Ghost(t, "CANCEL", Strip.width - 200, 20, 176, 52, () => { CancelTargeting(); Refresh(); }, 20);
@@ -895,7 +897,8 @@ namespace BrawlTCG.UnityApp
             {
                 if (view.Zone == BoardZone.PlayingField && view.Card is LegendCard target && IsValidAttackTarget(_game.Players[view.PlayerIndex], target))
                 {
-                    SubmitAttack(_targetAttacker, _targetAttackIndex, view.Index, _targetFreeze);
+                    SubmitAttack(_targetAttacker, _targetAttackIndex,
+                        _targetAnySide ? Game.AnyLegendTargetIndex(_targetAttacker.Owner, target) : view.Index, _targetFreeze);
                 }
                 return;
             }
@@ -1075,8 +1078,9 @@ namespace BrawlTCG.UnityApp
         bool IsValidAttackTarget(Player side, LegendCard legend)
         {
             if (!Targeting) return false;
+            if (_targetAnySide) return !Game.IsWanted(legend); // Set Bounty: any legend not Wanted yet
             Player wanted = _targetOwnSide ? _targetAttacker.Owner : _game.GetOpponent(_targetAttacker.Owner);
-            return side == wanted && (_targetOwnSide || _game.WantedAllows(legend)); // Wanted legends must be attacked first
+            return side == wanted && (_targetOwnSide || _game.WantedAllows(legend, _targetAttacker)); // Wanted legends must be attacked first
         }
 
         void CancelTargeting()
@@ -1084,6 +1088,7 @@ namespace BrawlTCG.UnityApp
             _targetAttacker = null;
             _targetAttackIndex = -1;
             _targetFreeze = false;
+            _targetAnySide = false;
             StopTargetLine();
         }
 
@@ -1668,6 +1673,7 @@ namespace BrawlTCG.UnityApp
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL ENEMIES");
             if (attack.FriendlyFire) tags.Add("TARGETS YOUR LEGEND");
+            if (attack.AnySide) tags.Add("TARGETS ANY LEGEND");
             if (attack.OneHitKO) tags.Add("KNOCK-OUT");
             int burns = attack.WeaponOneBurnAmount + attack.WeaponTwoBurnAmount;
             if (burns > 0) tags.Add($"BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}");
@@ -1885,6 +1891,23 @@ namespace BrawlTCG.UnityApp
                 return;
             }
             AttackMode mode = _game.GetAttackMode(legend, attack);
+            if (mode == AttackMode.AnyLegend)
+            {
+                if (!_game.GetAllLegendsOnPlayingField().Any(l => !Game.IsWanted(l)))
+                {
+                    _app.Toast("Every legend is already Wanted.");
+                    return;
+                }
+                _targetAttacker = legend;
+                _targetAttackIndex = attackIndex;
+                _targetOwnSide = false;
+                _targetAnySide = true;
+                _targetFreeze = freeze;
+                CloseDetail();
+                Refresh();
+                StartTargetLine();
+                return;
+            }
             if (mode == AttackMode.OwnLegend || mode == AttackMode.EnemyLegend)
             {
                 Player side = mode == AttackMode.OwnLegend ? legend.Owner : _game.GetOpponent(legend.Owner);

@@ -105,6 +105,8 @@ namespace BrawlTCG.Core
             Legend(6001, "Fox Spirit", 2, Element.Wild, "Fox_Spirit", 1, 6, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Yumiko_GrabOrbs)),
             Legend(6002, "Dander", 1, Element.Wild, "Dander", 5, 2, Weapon.Katars, null, A(AC.Katar_Slash)),
             Legend(6003, "The Rock", 5, Element.Wild, "TheRock", 4, 20, Weapon.Hammer, Weapon.Katars, A(AC.Hammer_Swing, AC.Katar_Slash)),
+            Legend(EC.BountyHunterId, "Bounty Hunter", 5, Element.Wild, "BountyHunter", 12, 9, Weapon.Blasters, Weapon.Orb,
+                A(AC.Blaster_Shot, AC.Blaster_DoubleShot, AC.BountyHunter_SetBounty), whileInPlay: EC.BountyHunter_WhileInPlay),
             // Arctic legends
             Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Kor_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),

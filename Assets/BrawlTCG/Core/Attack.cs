@@ -34,6 +34,8 @@ namespace BrawlTCG.Core
         public bool MultiHit { get; }
         /// <summary>Resolves immediately without a target.</summary>
         public bool InstaEffect { get; }
+        /// <summary>Targets one legend on either side, yours or your opponent's (Set Bounty). See <see cref="AttackMode.AnyLegend"/>.</summary>
+        public bool AnySide { get; }
 
         /// <summary>What kind of attack this is; Silent Galaxy only blocks <see cref="AttackKind.Strike"/>.</summary>
         public AttackKind Kind { get; }
@@ -54,8 +56,9 @@ namespace BrawlTCG.Core
             int weaponOneBurnAmount = 0, Weapon? weaponTwo = null, int weaponTwoAmount = 0, int weaponTwoBurnAmount = 0,
             bool friendlyFire = false, bool multiHit = false, bool instaEffect = false, bool oneHitKO = false,
             Func<Game, LegendCard, string> precondition = null, AttackKind kind = AttackKind.Strike, string effectText = null,
-            int? fixedDamage = null, int? healBonus = null)
+            int? fixedDamage = null, int? healBonus = null, bool anySide = false)
         {
+            AnySide = anySide;
             Name = name;
             AttackModifier = attackModifier;
             WeaponOne = weaponOne;
@@ -99,7 +102,7 @@ namespace BrawlTCG.Core
         {
             var copy = new Attack(Name, AttackModifier, WeaponOne, WeaponOneAmount, _execute,
                 WeaponOneBurnAmount + (slotTwo ? 0 : 1), WeaponTwo, WeaponTwoAmount, WeaponTwoBurnAmount + (slotTwo ? 1 : 0),
-                FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus);
+                FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus, AnySide);
             copy.Freezes = Freezes;
             copy.FreezeChosen = true;
             return copy;

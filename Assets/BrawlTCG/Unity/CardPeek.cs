@@ -25,6 +25,7 @@ namespace BrawlTCG.UnityApp
             [AttackCatalogue.Stalker_SummonOwlSpirit] = new[] { 7003 },
             [AttackCatalogue.AstroCommander_Silence] = new[] { EffectCatalogue.SilentGalaxyId },
             [AttackCatalogue.StarSpeaker_CraftShootingStar] = new[] { EffectCatalogue.ShootingStarCardId },
+            [AttackCatalogue.BountyHunter_SetBounty] = new[] { EffectCatalogue.WantedId },
         };
 
         /// <summary>Cards mentioned by a card's own text (abilities, stage or battle effects).</summary>
@@ -37,6 +38,7 @@ namespace BrawlTCG.UnityApp
             [527] = new[] { 6003 },                          // Did Shaw Win Yet?: 2x The Rock
             [7000] = new[] { EffectCatalogue.SnowballId },   // Snowman Kor: when eliminated, craft a Snowball
             [4001] = new[] { EffectCatalogue.AbracadabraId }, // Enchantress: when played, craft Abracadabra
+            [EffectCatalogue.BountyHunterId] = new[] { 0 },    // Bounty Hunter: a kill crafts an Essence card
         };
 
         public static int[] For(Attack attack) => attack != null && ByAttack.TryGetValue(attack, out int[] ids) ? ids : null;
