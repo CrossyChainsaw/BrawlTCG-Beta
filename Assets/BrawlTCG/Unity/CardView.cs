@@ -223,6 +223,13 @@ namespace BrawlTCG.UnityApp
 
             // Rim (receives pointer events), rim sheen, body, body glow
             Theme.RoundedPanel(face, rim, 0, 0, FW, FH, 22, "Frame");
+            // Cards that cost 5 or more: a rainbow foil shine on the rim only.
+            if (card.Cost >= FoilMinCost)
+            {
+                var foil = UI.Panel(face, Color.white, 0, 0, FW, FH, "FoilRim");
+                foil.sprite = FoilRim;
+                foil.raycastTarget = false;
+            }
             // Body is a mask so the glow and sheen follow its rounded corners.
             var bodyPanel = Quiet(Theme.RoundedPanel(face, body, 7, 7, FW - 14, FH - 14, 17, "Body"));
             bodyPanel.gameObject.AddComponent<Mask>().showMaskGraphic = true;
@@ -236,6 +243,7 @@ namespace BrawlTCG.UnityApp
 
             bool coverArt = card is LegendCard || card is StageCard;
             PaintArtWindow(face, card, elem, accent, coverArt);
+            PaintNameRibbon(face, Color.Lerp(elem, Theme.Night, 0.8f));
             PaintName(face, card);
             PaintCost(face, card.Cost);
             PaintTypePill(face, card, body, accent);
@@ -277,6 +285,99 @@ namespace BrawlTCG.UnityApp
             if (card is LegendCard bleeding && bleeding.IsBleeding) TriggerIcons.PaintBleeding(face, card);
             if (card is LegendCard wanted && Game.IsWanted(wanted)) TriggerIcons.PaintWanted(face, card); // #47
             if (card is LegendCard armored) TriggerIcons.PaintArmor(face, armored);
+        }
+
+        /// <summary>The cost of the cheapest cards with a foil rim.</summary>
+        public const int FoilMinCost = 5;
+
+        /// <summary>A dark ribbon with gold edges behind the name, its right end notched. It starts under the cost gem.</summary>
+        static void PaintNameRibbon(RectTransform face, Color fill)
+        {
+            const float x = 58, y = 24, w = 232, h = 38;
+            var ribbon = UI.Panel(face, fill, x, y, w, h, "NameRibbon");
+            ribbon.sprite = Ribbon;
+            ribbon.raycastTarget = false;
+            Quiet(UI.Panel(face, Theme.Gold, x, y, w, 1.5f, "RibbonTop"));
+            Quiet(UI.Panel(face, Theme.Gold, x, y + h - 1.5f, w, 1.5f, "RibbonBottom"));
+        }
+
+        static Sprite _foilRim, _ribbon;
+
+        // No domain reload on Play: forget the sprites made at runtime so they are made again.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSprites() => _foilRim = _ribbon = null;
+
+        /// <summary>The card's rim (between the outer edge and the body) with a diagonal rainbow band across it.</summary>
+        static Sprite FoilRim => _foilRim ??= MakeFoilRim();
+
+        /// <summary>White ribbon shape: a rectangle whose right end has a notch reaching 5% into it.</summary>
+        static Sprite Ribbon => _ribbon ??= MakeRibbon();
+
+        /// <summary>Signed distance to a rounded rectangle (negative inside), in design units.</summary>
+        static float RoundedRectDistance(float px, float py, float x, float y, float w, float h, float r)
+        {
+            float qx = Mathf.Abs(px - (x + w / 2)) - (w / 2 - r);
+            float qy = Mathf.Abs(py - (y + h / 2)) - (h / 2 - r);
+            float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude;
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
+        }
+
+        static Sprite MakeFoilRim()
+        {
+            const int scale = 2, tw = (int)FW * scale, th = (int)FH * scale;
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[tw * th];
+            // The band runs at 115 degrees, like a CSS linear-gradient(115deg, ...): its direction in design space (y down).
+            float dx = Mathf.Sin(115 * Mathf.Deg2Rad), dy = -Mathf.Cos(115 * Mathf.Deg2Rad);
+            float length = Mathf.Abs(FW * dx) + Mathf.Abs(FH * dy);
+            var stops = new (float t, Color c)[]
+            {
+                (0.22f, new Color(1f, 0.35f, 0.82f, 0f)),
+                (0.34f, new Color(1f, 0.35f, 0.82f, 0.6f)),
+                (0.44f, new Color(0.35f, 0.86f, 1f, 0.6f)),
+                (0.54f, new Color(1f, 0.94f, 0.47f, 0.6f)),
+                (0.66f, new Color(1f, 0.94f, 0.47f, 0f)),
+            };
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                float x = (i + 0.5f) / scale, y = FH - (j + 0.5f) / scale; // texture rows go bottom-up
+                float outer = Mathf.Clamp01(0.5f - RoundedRectDistance(x, y, 0, 0, FW, FH, 22) * scale);
+                float inner = Mathf.Clamp01(0.5f - RoundedRectDistance(x, y, 7, 7, FW - 14, FH - 14, 17) * scale);
+                float ring = outer * (1 - inner);
+                if (ring <= 0) continue;
+                float t = ((x - FW / 2) * dx + (y - FH / 2) * dy) / length + 0.5f;
+                Color c = new Color(1, 1, 1, 0);
+                if (t > stops[0].t && t < stops[stops.Length - 1].t)
+                    for (int k = 0; k < stops.Length - 1; k++)
+                        if (t <= stops[k + 1].t)
+                        {
+                            c = Color.Lerp(stops[k].c, stops[k + 1].c, (t - stops[k].t) / (stops[k + 1].t - stops[k].t));
+                            break;
+                        }
+                c.a *= ring;
+                px[j * tw + i] = c;
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        static Sprite MakeRibbon()
+        {
+            const int tw = 464, th = 76; // 2x the ribbon's design size
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                float x = i + 0.5f, fromMiddle = Mathf.Abs(j + 0.5f - th / 2f) / (th / 2f);
+                float edge = tw * 0.95f + tw * 0.05f * fromMiddle; // the notch: deepest in the middle
+                px[j * tw + i] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(edge - x + 0.5f) * 255));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100);
         }
 
         static void PaintName(RectTransform face, Card card)
