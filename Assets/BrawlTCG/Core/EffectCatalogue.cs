@@ -426,6 +426,17 @@ namespace BrawlTCG.Core
             "The stage can't be changed",
             (target, card, game, played) => { });
 
+        // ───────────── Bounty Hunter ─────────────
+        /// <summary>
+        /// Bounty Hunter: ignores Wanted (see <see cref="Game.WantedAllows(LegendCard, LegendCard)"/>), and crafts an
+        /// Essence card for every legend its attacks kill (see Game.PerformAttack). The effect only gives the card its text.
+        /// </summary>
+        public const int BountyHunterId = 6004;
+
+        public static readonly Effect BountyHunter_WhileInPlay = new Effect(
+            "This legend ignores Wanted. When it kills a legend, craft an Essence card",
+            (target, card, game, played) => { });
+
         // ───────────── Brawlfest ─────────────
         /// <summary>Brawlfest: whenever a legend dies, its owner's opponent draws a card (see Game.ResolveDeaths).</summary>
         public const int BrawlfestId = 112;

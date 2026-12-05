@@ -272,6 +272,10 @@ namespace BrawlTCG.Core
             (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.AtlantisId), instaEffect: true,
             weaponTwo: Weapon.Spear, weaponTwoAmount: 1,
             kind: AttackKind.Set);
+        /// <summary>Bounty Hunter: a crafted Wanted card goes onto any legend without one, yours or your opponent's.</summary>
+        public static readonly Attack BountyHunter_SetBounty = new Attack("Set Bounty", Status, Weapon.Any, 1,
+            (a, t, atk, g) => { if (t is LegendCard legend) g.SetBounty(a.Owner, legend); }, weaponOneBurnAmount: 1,
+            kind: AttackKind.Hex, effectText: "MAKES TARGET WANTED", anySide: true);
         public static readonly Attack Seven_CraftWeapons = new Attack("Craft 4 Random Weapons", Status, Weapon.Spear, 1,
             (a, t, atk, g) => g.GenerateRandomWeaponCards(4), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Craft);

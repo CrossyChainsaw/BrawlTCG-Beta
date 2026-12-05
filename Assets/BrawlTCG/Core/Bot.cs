@@ -264,10 +264,14 @@ namespace BrawlTCG.Core
                     {
                         case AttackMode.EnemyLegend:
                             for (int t = 0; t < enemy.PlayingField.Count; t++)
-                                if (game.WantedAllows(enemy.PlayingField[t])) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
+                                if (game.WantedAllows(enemy.PlayingField[t], legend)) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
                             break;
                         case AttackMode.OwnLegend:
                             for (int t = 0; t < me.PlayingField.Count; t++) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
+                            break;
+                        case AttackMode.AnyLegend:
+                            foreach (LegendCard aimed in enemy.PlayingField.Concat(me.PlayingField))
+                                if (!Game.IsWanted(aimed)) moves.Add(GameCommand.Attack(p, l, a, Game.AnyLegendTargetIndex(me, aimed), burn, freeze));
                             break;
                         default:
                             moves.Add(GameCommand.Attack(p, l, a, -1, burn, freeze));

@@ -476,6 +476,7 @@ namespace BrawlTCG.UnityApp
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL");
             if (attack.FriendlyFire) tags.Add("ALLY");
+            if (attack.AnySide) tags.Add("ANY LEGEND");
             int burns = attack.WeaponOneBurnAmount + attack.WeaponTwoBurnAmount;
             if (burns > 0) tags.Add($"BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}");
             var tagText = Theme.Label(rt, tags.Count > 0 ? string.Join(" · ", tags) : "", 12, Theme.TextDim, ix + 4, 30, w - ix - right, 18, TextAnchor.MiddleLeft, display: true);

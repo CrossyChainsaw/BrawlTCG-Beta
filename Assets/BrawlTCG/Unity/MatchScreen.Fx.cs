@@ -101,6 +101,7 @@ namespace BrawlTCG.UnityApp
                 s.Mode = _game.GetAttackMode(s.Attacker, s.Attack);
                 Player side = s.Mode == AttackMode.OwnLegend ? me : s.Mode == AttackMode.EnemyLegend ? enemy : null;
                 if (side != null && cmd.TargetIndex >= 0 && cmd.TargetIndex < side.PlayingField.Count) s.Target = side.PlayingField[cmd.TargetIndex];
+                if (s.Mode == AttackMode.AnyLegend) s.Target = _game.AnyLegendTarget(me, cmd.TargetIndex);
             }
             else if (cmd.Type != CommandType.EndTurn && cmd.HandIndex >= 0 && cmd.HandIndex < me.Hand.Count)
             {
