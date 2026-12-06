@@ -197,6 +197,9 @@ namespace BrawlTCG.Core
         public static readonly Attack Heatblast_Incinerate = new Attack("Incinerate", 2, Weapon.Blasters, 1,
             (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), weaponOneBurnAmount: 1,
             effectText: "SETS TARGET ON FIRE (-1 HP EACH TURN)");
+        public static readonly Attack LinFei_FireDance = new Attack("Fire Dance", -4, Weapon.Katars, 2,
+            (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), weaponOneBurnAmount: 1, multiHit: true,
+            effectText: "SETS TARGETS ON FIRE (-1 HP EACH TURN)");
         public static readonly Attack AstroCommander_Silence = new Attack("Silence", Status, Weapon.Any, 3,
             (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.SilentGalaxyId), weaponOneBurnAmount: 3, instaEffect: true,
             kind: AttackKind.Set);

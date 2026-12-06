@@ -293,8 +293,8 @@ namespace BrawlTCG.Core
         public bool AttackedThisTurn { get; internal set; }
         /// <summary>Attacks used this turn.</summary>
         public int AttacksThisTurn { get; internal set; }
-        /// <summary>1, or 2 while Psycho Power is on the legend (more copies don't add more).</summary>
-        public int AttacksPerTurn => StackedCards.Any(c => c.Id == EffectCatalogue.PsychoPowerId) ? 2 : 1;
+        /// <summary>1, plus 1 for Fired-Up Lin Fei and 1 for every Psycho Power on the legend.</summary>
+        public int AttacksPerTurn => 1 + (Id == EffectCatalogue.LinFeiId ? 1 : 0) + StackedCards.Count(c => c.Id == EffectCatalogue.PsychoPowerId);
 
         internal void UseAttack()
         {

@@ -120,6 +120,20 @@ namespace BrawlTCG.UnityApp
             Theme.Label(band.transform, text, 28, textColor, 0, 0, FW, h, TextAnchor.MiddleCenter, display: true);
         }
 
+        /// <summary>A dark band with big two-line text across a card back (RANDOM CARD...), readable on a small thumbnail.</summary>
+        public void AddBackLabel(string text)
+        {
+            if (_face == null || FaceUp) return;
+            const float h = 180;
+            var band = UI.Panel(_face, new Color(0.01f, 0.02f, 0.06f, 0.88f), 7, (FH - h) / 2, FW - 14, h, "BackLabel");
+            band.raycastTarget = false;
+            var label = Theme.Label(band.transform, text, 68, Theme.Gold, 4, 0, FW - 22, h, TextAnchor.MiddleCenter, display: true);
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.resizeTextForBestFit = true; // as big as fits
+            label.resizeTextMinSize = 30;
+            label.resizeTextMaxSize = 68;
+        }
+
         /// <summary>Badge for a legend that can't deal damage (Silent Galaxy), in the ability-badge row.</summary>
         public void AddNoStrikes()
         {
@@ -199,7 +213,7 @@ namespace BrawlTCG.UnityApp
     }
 
     /// <summary>Paints card faces and backs (design space 300x400).</summary>
-    public static class CardArt
+    public static partial class CardArt
     {
         const float FW = 300, FH = 400;
 
@@ -221,8 +235,36 @@ namespace BrawlTCG.UnityApp
             shadow.sprite = Theme.Soft;
             shadow.raycastTarget = false;
 
+            bool coverArt = card is LegendCard || card is StageCard || card.Art == "Fallout" || card.Art == "YmirsBreath"; // these two have card-sized art
+            bool obsidian = card.Cost >= ObsidianMinCost;
+            if (obsidian) PaintObsidian(face, card, accent, coverArt);
+            else PaintStandard(face, card, elem, rim, body, accent, coverArt);
+
+            Text name = PaintName(face, card);
+            PaintNameRibbon(face, name, new Color(0, 0, 0, 0.5f)); // see-through, so it is a darker shade of the element colour below
+            PaintCost(face, card.Cost);
+            PaintTypePill(face, card, body, accent);
+
+            if (card is LegendCard legend && obsidian) PaintObsidianFooter(face, legend, accent, detailed);
+            else if (card is LegendCard standard) PaintLegendFooter(face, standard, accent, detailed);
+            else PaintTextBox(face, card, accent);
+            TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
+            if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
+            else if (stunned) PaintStunnedOverlay(face);
+        }
+
+        /// <summary>The normal card: coloured rim and body with the art in a window.</summary>
+        static void PaintStandard(RectTransform face, Card card, Color elem, Color rim, Color body, Color accent, bool coverArt)
+        {
             // Rim (receives pointer events), rim sheen, body, body glow
             Theme.RoundedPanel(face, rim, 0, 0, FW, FH, 22, "Frame");
+            // Cards that cost 5 or more: a rainbow foil shine on the rim only.
+            if (card.Cost >= FoilMinCost)
+            {
+                var foil = UI.Panel(face, Color.white, 0, 0, FW, FH, "FoilRim");
+                foil.sprite = FoilRim;
+                foil.raycastTarget = false;
+            }
             // Body is a mask so the glow and sheen follow its rounded corners.
             var bodyPanel = Quiet(Theme.RoundedPanel(face, body, 7, 7, FW - 14, FH - 14, 17, "Body"));
             bodyPanel.gameObject.AddComponent<Mask>().showMaskGraphic = true;
@@ -233,18 +275,7 @@ namespace BrawlTCG.UnityApp
             sheen.sprite = Theme.Gradient(false, 0f, 0.14f);
             sheen.raycastTarget = false;
             Quiet(Theme.RoundedPanel(face, new Color(accent.r, accent.g, accent.b, 0.5f), 7, 7, FW - 14, FH - 14, 17, "BodyLine", outline: true));
-
-            bool coverArt = card is LegendCard || card is StageCard;
             PaintArtWindow(face, card, elem, accent, coverArt);
-            PaintName(face, card);
-            PaintCost(face, card.Cost);
-            PaintTypePill(face, card, body, accent);
-
-            if (card is LegendCard legend) PaintLegendFooter(face, legend, accent, detailed);
-            else PaintTextBox(face, card, accent);
-            TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
-            if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
-            else if (stunned) PaintStunnedOverlay(face);
         }
 
         static void PaintArtWindow(RectTransform face, Card card, Color elem, Color accent, bool cover)
@@ -272,6 +303,11 @@ namespace BrawlTCG.UnityApp
             fade.raycastTarget = false;
             Quiet(Theme.RoundedPanel(face, new Color(accent.r, accent.g, accent.b, 0.85f), x, y, w, h, 12, "ArtLine", outline: true));
 
+            PaintStatusBadges(face, card);
+        }
+
+        static void PaintStatusBadges(RectTransform face, Card card)
+        {
             // Burned: a flame badge in the badge row, left of the ability badges.
             if (card is LegendCard legend && legend.IsBurned) TriggerIcons.PaintBurned(face, card);
             if (card is LegendCard bleeding && bleeding.IsBleeding) TriggerIcons.PaintBleeding(face, card);
@@ -279,14 +315,114 @@ namespace BrawlTCG.UnityApp
             if (card is LegendCard armored) TriggerIcons.PaintArmor(face, armored);
         }
 
-        static void PaintName(RectTransform face, Card card)
+        /// <summary>The cost of the cheapest cards with a foil rim.</summary>
+        public const int FoilMinCost = 5;
+
+        /// <summary>A see-through dark ribbon with gold edges behind the name, its right end notched. It starts under the cost gem, and is taller when the name takes two lines.</summary>
+        static void PaintNameRibbon(RectTransform face, Text name, Color fill)
         {
-            var name = Theme.Label(face, card.Name, 30, Theme.Text, 84, 18, FW - 102, 50, TextAnchor.MiddleLeft, display: true);
+            var lines = new TextGenerator();
+            lines.Populate(name.text, name.GetGenerationSettings(new Vector2(NameW, NameH)));
+            const float x = 58, w = 232;
+            float h = lines.lineCount > 1 ? 58 : 38, y = NameY + (NameH - h) / 2;
+            var ribbon = UI.Panel(face, fill, x, y, w, h, "NameRibbon");
+            ribbon.sprite = Ribbon;
+            ribbon.raycastTarget = false;
+            Quiet(UI.Panel(face, Theme.Gold, x, y, w, 1.5f, "RibbonTop"));
+            Quiet(UI.Panel(face, Theme.Gold, x, y + h - 1.5f, w, 1.5f, "RibbonBottom"));
+            name.transform.SetAsLastSibling(); // the name goes on top of its ribbon
+        }
+
+        static Sprite _foilRim, _ribbon;
+
+        // No domain reload on Play: forget the sprites made at runtime so they are made again.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSprites() => _foilRim = _ribbon = null;
+
+        /// <summary>The card's rim (between the outer edge and the body) with a diagonal rainbow band across it.</summary>
+        static Sprite FoilRim => _foilRim ??= MakeFoilRim();
+
+        /// <summary>White ribbon shape: a rectangle whose right end has a notch reaching 5% into it.</summary>
+        static Sprite Ribbon => _ribbon ??= MakeRibbon();
+
+        /// <summary>Signed distance to a rounded rectangle (negative inside), in design units.</summary>
+        static float RoundedRectDistance(float px, float py, float x, float y, float w, float h, float r)
+        {
+            float qx = Mathf.Abs(px - (x + w / 2)) - (w / 2 - r);
+            float qy = Mathf.Abs(py - (y + h / 2)) - (h / 2 - r);
+            float outside = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude;
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
+        }
+
+        static Sprite MakeFoilRim()
+        {
+            const int scale = 2, tw = (int)FW * scale, th = (int)FH * scale;
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[tw * th];
+            // The band runs at 115 degrees, like a CSS linear-gradient(115deg, ...): its direction in design space (y down).
+            float dx = Mathf.Sin(115 * Mathf.Deg2Rad), dy = -Mathf.Cos(115 * Mathf.Deg2Rad);
+            float length = Mathf.Abs(FW * dx) + Mathf.Abs(FH * dy);
+            var stops = new (float t, Color c)[]
+            {
+                (0.22f, new Color(1f, 0.35f, 0.82f, 0f)),
+                (0.34f, new Color(1f, 0.35f, 0.82f, 0.6f)),
+                (0.44f, new Color(0.35f, 0.86f, 1f, 0.6f)),
+                (0.54f, new Color(1f, 0.94f, 0.47f, 0.6f)),
+                (0.66f, new Color(1f, 0.94f, 0.47f, 0f)),
+            };
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                float x = (i + 0.5f) / scale, y = FH - (j + 0.5f) / scale; // texture rows go bottom-up
+                float outer = Mathf.Clamp01(0.5f - RoundedRectDistance(x, y, 0, 0, FW, FH, 22) * scale);
+                float inner = Mathf.Clamp01(0.5f - RoundedRectDistance(x, y, 7, 7, FW - 14, FH - 14, 17) * scale);
+                float ring = outer * (1 - inner);
+                if (ring <= 0) continue;
+                float t = ((x - FW / 2) * dx + (y - FH / 2) * dy) / length + 0.5f;
+                Color c = new Color(1, 1, 1, 0);
+                if (t > stops[0].t && t < stops[stops.Length - 1].t)
+                    for (int k = 0; k < stops.Length - 1; k++)
+                        if (t <= stops[k + 1].t)
+                        {
+                            c = Color.Lerp(stops[k].c, stops[k + 1].c, (t - stops[k].t) / (stops[k + 1].t - stops[k].t));
+                            break;
+                        }
+                c.a *= ring;
+                px[j * tw + i] = c;
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        static Sprite MakeRibbon()
+        {
+            const int tw = 464, th = 76; // 2x the ribbon's design size
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                float x = i + 0.5f, fromMiddle = Mathf.Abs(j + 0.5f - th / 2f) / (th / 2f);
+                float edge = tw * 0.95f + tw * 0.05f * fromMiddle; // the notch: deepest in the middle
+                px[j * tw + i] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(edge - x + 0.5f) * 255));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100);
+        }
+
+        const float NameY = 18, NameW = FW - 102, NameH = 50;
+
+        static Text PaintName(RectTransform face, Card card)
+        {
+            var name = Theme.Label(face, card.Name, 30, Theme.Text, 84, NameY, NameW, NameH, TextAnchor.MiddleLeft, display: true);
             name.verticalOverflow = VerticalWrapMode.Truncate;
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 14;
             name.resizeTextMaxSize = 30;
             Theme.AddShadow(name, 2, 0.7f);
+            return name;
         }
 
         static void PaintCost(RectTransform face, int cost)
