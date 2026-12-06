@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.16.0 Beta
+
+Two new legends, a new look for the cards, sharper art and freezing that costs a weapon. **Can't play online with v1.15.x.**
+
+### New legends
+
+- **Fired-Up Lin Fei** (9 Essence, Fire): 14 ATK, 20 HP, Cannon / Katars. Gets **an additional attack every turn**. Cannon Blast, Slash and **Fire Dance** (2 Katars, burns 1: hits all enemy legends for ATK - 4 and sets them on fire).
+- **Bounty Hunter** (5 Essence, Wild): 12 ATK, 9 HP, Blasters / Orb. Shot, Double Shot and **Set Bounty** (burns 1 weapon of any kind: makes any legend Wanted, yours or your opponent's). Killing a Wanted legend crafts **an Essence card and a random battle card**.
+
+### Card changes
+
+- **Freeze weapons** (Chopsicle, Permafrost, Glacier's Grace, Frozen Edge) don't freeze by themselves anymore. They unlock a **FREEZE switch** on attacks that use their weapon type, which burns 1 more matching weapon.
+- **Weapon Throw** applies only the thrown weapon's effect (fire, bleed, stun or freeze).
+- **Psycho Power** stacks: every copy gives an additional attack.
+- **Promotion I** costs 3 (was 5). **Promotion II** costs 6 (was 8).
+- **Build a Snowman** (Alpine Kaya) doesn't burn a weapon anymore.
+
+### Looks
+
+- **Obsidian cards**: cards that cost 8 or more are full art under cut black stone, with a gleam.
+- **Foil rim** on the other cards that cost 5 or more.
+- **Name ribbon** on every card.
+- **New art** for The Rock, Fallout, Ymir's Breath and both Promotions, and **13 more cards in high resolution**.
+
+### Screens
+
+- **Attacks show status icons** for fire, bleed, stun and freeze.
+- **Random and drawn cards** are previewed as a labelled card back.
+- **The cost filter** in the deck builder goes up to 10.
+- **Decks named DEBUG_...** skip the deck rules offline and start every turn with 50 Essence.
+
 ## v1.15.0 Beta
 
 Ten new cards, 32 new premade decks, a Settings screen and a harsher empty deck. **Can't play online with v1.14.x.**
