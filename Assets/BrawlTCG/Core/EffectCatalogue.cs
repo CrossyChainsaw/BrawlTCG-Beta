@@ -428,13 +428,21 @@ namespace BrawlTCG.Core
 
         // ───────────── Bounty Hunter ─────────────
         /// <summary>
-        /// Bounty Hunter: ignores Wanted (see <see cref="Game.WantedAllows(LegendCard, LegendCard)"/>), and crafts an
-        /// Essence card for every legend its attacks kill (see Game.PerformAttack). The effect only gives the card its text.
+        /// Bounty Hunter: crafts an Essence card and a random battle card for every Wanted legend its attacks kill
+        /// (see Game.PerformAttack). The effect only gives the card its text.
         /// </summary>
         public const int BountyHunterId = 6004;
 
         public static readonly Effect BountyHunter_WhileInPlay = new Effect(
-            "This legend ignores Wanted. When it kills a legend, craft an Essence card",
+            "When this legend kills a Wanted legend, craft an Essence card and a random battle card",
+            (target, card, game, played) => { });
+
+        // ───────────── Fired-Up Lin Fei ─────────────
+        /// <summary>Fired-Up Lin Fei: gets an additional attack every turn (see LegendCard.AttacksPerTurn). The effect only gives the card its text.</summary>
+        public const int LinFeiId = 2008;
+
+        public static readonly Effect LinFei_WhileInPlay = new Effect(
+            "This legend gets an additional attack every turn",
             (target, card, game, played) => { });
 
         // ───────────── Brawlfest ─────────────
@@ -481,17 +489,17 @@ namespace BrawlTCG.Core
                     if (legend.SwappedByTemple) TempleSwap(legend);
             });
 
-        /// <summary>Psycho Power: stacks on a legend, which can attack twice every turn (see LegendCard.AttacksPerTurn).</summary>
+        /// <summary>Psycho Power: stacks on a legend, which gets an additional attack every turn (see LegendCard.AttacksPerTurn).</summary>
         public const int PsychoPowerId = 540;
 
         public static readonly Effect PsychoPower = new Effect(
-            "The legend can attack twice every turn",
+            "The legend gets an additional attack every turn",
             (target, card, game, played) =>
             {
-                // Played after the legend's first attack this turn: that one is its first of two. (The card is stacked
+                // Played after the legend's first attack this turn: it has attacks left again. (The card is stacked
                 // after this runs, so AttacksPerTurn doesn't count it yet.)
                 if (target is LegendCard legend)
-                    legend.AttackedThisTurn = legend.AttacksThisTurn >= 2;
+                    legend.AttackedThisTurn = legend.AttacksThisTurn >= legend.AttacksPerTurn + 1;
             });
 
         /// <summary>

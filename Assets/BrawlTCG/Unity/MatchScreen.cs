@@ -1080,7 +1080,7 @@ namespace BrawlTCG.UnityApp
             if (!Targeting) return false;
             if (_targetAnySide) return !Game.IsWanted(legend); // Set Bounty: any legend not Wanted yet
             Player wanted = _targetOwnSide ? _targetAttacker.Owner : _game.GetOpponent(_targetAttacker.Owner);
-            return side == wanted && (_targetOwnSide || _game.WantedAllows(legend, _targetAttacker)); // Wanted legends must be attacked first
+            return side == wanted && (_targetOwnSide || _game.WantedAllows(legend)); // Wanted legends must be attacked first
         }
 
         void CancelTargeting()

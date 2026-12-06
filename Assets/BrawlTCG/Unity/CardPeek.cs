@@ -12,6 +12,21 @@ namespace BrawlTCG.UnityApp
     /// </summary>
     public static class CardReferences
     {
+        /// <summary>Stand for a card nobody knows yet: shown as a card back with a label (see <see cref="BackLabel"/>).</summary>
+        public const int RandomCard = -1, RandomBattleCard = -2, DrawnCard = -3;
+
+        /// <summary>The label on the card back of an unknown card, or null for a real card id.</summary>
+        public static string BackLabel(int cardId) => cardId switch
+        {
+            RandomCard => "RANDOM\nCARD",
+            RandomBattleCard => "BATTLE\nCARD",
+            DrawnCard => "DRAW\nCARD",
+            _ => null,
+        };
+
+        // Before the dictionaries: static fields are set in order.
+        static readonly int[] Random = { RandomCard }, RandomBattle = { RandomBattleCard }, Draw = { DrawnCard };
+
         static readonly Dictionary<Attack, int[]> ByAttack = new Dictionary<Attack, int[]>
         {
             [AttackCatalogue.Any_GenerateAndPlayMatrix] = new[] { EffectCatalogue.MatrixId },
@@ -26,6 +41,12 @@ namespace BrawlTCG.UnityApp
             [AttackCatalogue.AstroCommander_Silence] = new[] { EffectCatalogue.SilentGalaxyId },
             [AttackCatalogue.StarSpeaker_CraftShootingStar] = new[] { EffectCatalogue.ShootingStarCardId },
             [AttackCatalogue.BountyHunter_SetBounty] = new[] { EffectCatalogue.WantedId },
+            [AttackCatalogue.Any_BurnForThreeCard] = Draw,
+            [AttackCatalogue.Any_CraftFireCard] = Random,
+            [AttackCatalogue.Any_CraftCosmicCard] = Random,
+            [AttackCatalogue.Any_CraftBattleCard] = RandomBattle,
+            [AttackCatalogue.DarkMage_CraftScythe] = Random,
+            [AttackCatalogue.Seven_CraftWeapons] = Random,
         };
 
         /// <summary>Cards mentioned by a card's own text (abilities, stage or battle effects).</summary>
@@ -38,7 +59,16 @@ namespace BrawlTCG.UnityApp
             [527] = new[] { 6003 },                          // Did Shaw Win Yet?: 2x The Rock
             [7000] = new[] { EffectCatalogue.SnowballId },   // Snowman Kor: when eliminated, craft a Snowball
             [4001] = new[] { EffectCatalogue.AbracadabraId }, // Enchantress: when played, craft Abracadabra
-            [EffectCatalogue.BountyHunterId] = new[] { 0 },    // Bounty Hunter: a kill crafts an Essence card
+            [EffectCatalogue.BountyHunterId] = new[] { 0, RandomBattleCard }, // Bounty Hunter: a Wanted kill crafts Essence and a random battle card
+            [506] = Random, [512] = Random, [513] = Random, [514] = Random, [515] = Random, [516] = Random, // chests
+            [517] = Random,                                 // Dark Duo
+            [523] = Random,                                 // Cursed Kunai
+            [526] = Random,                                 // Scythe Forever
+            [531] = Random,                                 // Superfan Brynn
+            [532] = Random,                                 // Art Class
+            [EffectCatalogue.WorkshopId] = Random,          // The Workshop: a random card instead of the draw
+            [105] = Draw,                                    // Space Time: both players draw
+            [EffectCatalogue.BrawlfestId] = Draw,            // Brawlfest: a kill draws a card
         };
 
         public static int[] For(Attack attack) => attack != null && ByAttack.TryGetValue(attack, out int[] ids) ? ids : null;
@@ -60,8 +90,19 @@ namespace BrawlTCG.UnityApp
         /// Adds a thumbnail of <paramref name="cardId"/> at (x, y) inside <paramref name="parent"/>. The full-size
         /// preview appears in <paramref name="layer"/> with its top-left corner at <paramref name="previewAt"/>.
         /// </summary>
-        public static CardView Create(Transform parent, int cardId, float x, float y, float scale, RectTransform layer, Vector2 previewAt) =>
-            Create(parent, CardCatalogue.Create(cardId), x, y, scale, layer, previewAt);
+        /// <remarks>An unknown card (<see cref="CardReferences.BackLabel"/>) gives a labelled card back, without a preview.</remarks>
+        public static CardView Create(Transform parent, int cardId, float x, float y, float scale, RectTransform layer, Vector2 previewAt)
+        {
+            string backLabel = CardReferences.BackLabel(cardId);
+            if (backLabel == null)
+                return Create(parent, CardCatalogue.Create(cardId), x, y, scale, layer, previewAt);
+            CardView back = CardView.Create(parent, null, false, x, y, scale);
+            back.name = "Peek Unknown";
+            back.AddBackLabel(backLabel);
+            // Nothing to show or click: clicks go to whatever is behind it (an attack row).
+            foreach (Graphic g in back.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            return back;
+        }
 
         /// <summary>A thumbnail of this exact card, so match-only details (like the crafted hammer) are kept.</summary>
         public static CardView Create(Transform parent, Card card, float x, float y, float scale, RectTransform layer, Vector2 previewAt)

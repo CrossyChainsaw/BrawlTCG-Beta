@@ -199,15 +199,15 @@ namespace BrawlTCG.UnityApp
                 x += cw + 6;
             }
 
-            // Cost filter chips 1-9
+            // Cost filter chips 1-10
             Theme.Label(t, "COST", 14, Theme.TextDim, x + 8, 200, 50, 30, TextAnchor.MiddleLeft, display: true);
             x += 56;
-            for (int cost = 1; cost <= 9; cost++)
+            for (int cost = 1; cost <= 10; cost++)
             {
                 int c = cost;
-                var (bg, label) = Chip(t, cost.ToString(), x, 200, 28, 30, () => { _costFilter = _costFilter == c ? (int?)null : c; ApplyFilters(); });
+                var (bg, label) = Chip(t, cost.ToString(), x, 200, 26, 30, () => { _costFilter = _costFilter == c ? (int?)null : c; ApplyFilters(); });
                 _costChips.Add((cost, bg, label));
-                x += 32;
+                x += 29;
             }
             Theme.Label(t, "Double-click to add", 14, Theme.TextFaint, x + 4, 204, w - 20 - (x + 4), 22, TextAnchor.MiddleRight);
 

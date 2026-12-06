@@ -257,7 +257,7 @@ namespace BrawlTCG.Core
                             return IsTargetableLegend(me, cmd.TargetIndex) ? null : "Choose one of your legends.";
                         case AttackMode.EnemyLegend:
                             if (!IsTargetableLegend(enemy, cmd.TargetIndex)) return "Choose an enemy legend.";
-                            if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex], legend)) return "Attack a Wanted legend first.";
+                            if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex])) return "Attack a Wanted legend first.";
                             // A chosen freeze costs a weapon: not on a legend it can't freeze.
                             return cmd.Freeze && enemy.PlayingField[cmd.TargetIndex].IsFrozen ? "That legend is already frozen." : null;
                         case AttackMode.AnyLegend:
@@ -666,12 +666,8 @@ namespace BrawlTCG.Core
         /// Wanted: while one or more of a player's legends are Wanted, single-target attacks on that player's legends
         /// must pick a Wanted one. Battle cards and attacks that hit everyone are not affected.
         /// </summary>
-        public bool WantedAllows(LegendCard target) => WantedAllows(target, null);
-
-        /// <summary>Wanted, for an attack by <paramref name="attacker"/>: Bounty Hunter ignores it.</summary>
-        public bool WantedAllows(LegendCard target, LegendCard attacker)
+        public bool WantedAllows(LegendCard target)
         {
-            if (attacker != null && attacker.Id == EffectCatalogue.BountyHunterId) return true;
             Player side = target.Owner;
             return side == null || IsWanted(target) || !side.PlayingField.Any(IsWanted);
         }
@@ -742,19 +738,24 @@ namespace BrawlTCG.Core
             {
                 ThrownWeapons = null;
             }
-            // Bounty Hunter: an Essence card for every enemy legend this attack killed (a revealed decoy doesn't count).
+            // Bounty Hunter: an Essence card and a random battle card for every Wanted enemy legend this attack killed
+            // (a revealed decoy doesn't count). Deaths aren't resolved yet, so the legends still hold their Wanted card.
             if (legend.Id == EffectCatalogue.BountyHunterId && !legend.IsImposter)
             {
-                int kills = enemy.PlayingField.Count(l => l.CurrentHP <= 0 && l.OnPlayingField && !l.IsImposter);
+                int kills = enemy.PlayingField.Count(l => l.CurrentHP <= 0 && l.OnPlayingField && !l.IsImposter && IsWanted(l));
                 if (kills > 0)
                 {
                     EffectContext.Push($"{legend.Name} · Bounty");
                     try
                     {
-                        for (int i = 0; i < kills; i++) GenerateCardFor(me, 0); // Essence
+                        for (int i = 0; i < kills; i++)
+                        {
+                            GenerateCardFor(me, 0); // Essence
+                            GenerateRandomCards(1, type: CardType.Battle);
+                        }
                     }
                     finally { EffectContext.Pop(); }
-                    Notify($"{legend.Name} collects the bounty: {kills} Essence card{(kills > 1 ? "s" : "")}.");
+                    Notify($"{legend.Name} collects the bounty: {kills} Essence and {kills} random battle card{(kills > 1 ? "s" : "")}.");
                 }
             }
 

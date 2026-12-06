@@ -120,6 +120,20 @@ namespace BrawlTCG.UnityApp
             Theme.Label(band.transform, text, 28, textColor, 0, 0, FW, h, TextAnchor.MiddleCenter, display: true);
         }
 
+        /// <summary>A dark band with big two-line text across a card back (RANDOM CARD...), readable on a small thumbnail.</summary>
+        public void AddBackLabel(string text)
+        {
+            if (_face == null || FaceUp) return;
+            const float h = 180;
+            var band = UI.Panel(_face, new Color(0.01f, 0.02f, 0.06f, 0.88f), 7, (FH - h) / 2, FW - 14, h, "BackLabel");
+            band.raycastTarget = false;
+            var label = Theme.Label(band.transform, text, 68, Theme.Gold, 4, 0, FW - 22, h, TextAnchor.MiddleCenter, display: true);
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.resizeTextForBestFit = true; // as big as fits
+            label.resizeTextMinSize = 30;
+            label.resizeTextMaxSize = 68;
+        }
+
         /// <summary>Badge for a legend that can't deal damage (Silent Galaxy), in the ability-badge row.</summary>
         public void AddNoStrikes()
         {
@@ -199,7 +213,7 @@ namespace BrawlTCG.UnityApp
     }
 
     /// <summary>Paints card faces and backs (design space 300x400).</summary>
-    public static class CardArt
+    public static partial class CardArt
     {
         const float FW = 300, FH = 400;
 
@@ -221,6 +235,27 @@ namespace BrawlTCG.UnityApp
             shadow.sprite = Theme.Soft;
             shadow.raycastTarget = false;
 
+            bool coverArt = card is LegendCard || card is StageCard || card.Art == "Fallout" || card.Art == "YmirsBreath"; // these two have card-sized art
+            bool obsidian = card.Cost >= ObsidianMinCost;
+            if (obsidian) PaintObsidian(face, card, accent, coverArt);
+            else PaintStandard(face, card, elem, rim, body, accent, coverArt);
+
+            Text name = PaintName(face, card);
+            PaintNameRibbon(face, name, new Color(0, 0, 0, 0.5f)); // see-through, so it is a darker shade of the element colour below
+            PaintCost(face, card.Cost);
+            PaintTypePill(face, card, body, accent);
+
+            if (card is LegendCard legend && obsidian) PaintObsidianFooter(face, legend, accent, detailed);
+            else if (card is LegendCard standard) PaintLegendFooter(face, standard, accent, detailed);
+            else PaintTextBox(face, card, accent);
+            TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
+            if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
+            else if (stunned) PaintStunnedOverlay(face);
+        }
+
+        /// <summary>The normal card: coloured rim and body with the art in a window.</summary>
+        static void PaintStandard(RectTransform face, Card card, Color elem, Color rim, Color body, Color accent, bool coverArt)
+        {
             // Rim (receives pointer events), rim sheen, body, body glow
             Theme.RoundedPanel(face, rim, 0, 0, FW, FH, 22, "Frame");
             // Cards that cost 5 or more: a rainbow foil shine on the rim only.
@@ -240,19 +275,7 @@ namespace BrawlTCG.UnityApp
             sheen.sprite = Theme.Gradient(false, 0f, 0.14f);
             sheen.raycastTarget = false;
             Quiet(Theme.RoundedPanel(face, new Color(accent.r, accent.g, accent.b, 0.5f), 7, 7, FW - 14, FH - 14, 17, "BodyLine", outline: true));
-
-            bool coverArt = card is LegendCard || card is StageCard;
             PaintArtWindow(face, card, elem, accent, coverArt);
-            PaintNameRibbon(face, Color.Lerp(elem, Theme.Night, 0.8f));
-            PaintName(face, card);
-            PaintCost(face, card.Cost);
-            PaintTypePill(face, card, body, accent);
-
-            if (card is LegendCard legend) PaintLegendFooter(face, legend, accent, detailed);
-            else PaintTextBox(face, card, accent);
-            TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
-            if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
-            else if (stunned) PaintStunnedOverlay(face);
         }
 
         static void PaintArtWindow(RectTransform face, Card card, Color elem, Color accent, bool cover)
@@ -280,6 +303,11 @@ namespace BrawlTCG.UnityApp
             fade.raycastTarget = false;
             Quiet(Theme.RoundedPanel(face, new Color(accent.r, accent.g, accent.b, 0.85f), x, y, w, h, 12, "ArtLine", outline: true));
 
+            PaintStatusBadges(face, card);
+        }
+
+        static void PaintStatusBadges(RectTransform face, Card card)
+        {
             // Burned: a flame badge in the badge row, left of the ability badges.
             if (card is LegendCard legend && legend.IsBurned) TriggerIcons.PaintBurned(face, card);
             if (card is LegendCard bleeding && bleeding.IsBleeding) TriggerIcons.PaintBleeding(face, card);
@@ -290,15 +318,19 @@ namespace BrawlTCG.UnityApp
         /// <summary>The cost of the cheapest cards with a foil rim.</summary>
         public const int FoilMinCost = 5;
 
-        /// <summary>A dark ribbon with gold edges behind the name, its right end notched. It starts under the cost gem.</summary>
-        static void PaintNameRibbon(RectTransform face, Color fill)
+        /// <summary>A see-through dark ribbon with gold edges behind the name, its right end notched. It starts under the cost gem, and is taller when the name takes two lines.</summary>
+        static void PaintNameRibbon(RectTransform face, Text name, Color fill)
         {
-            const float x = 58, y = 24, w = 232, h = 38;
+            var lines = new TextGenerator();
+            lines.Populate(name.text, name.GetGenerationSettings(new Vector2(NameW, NameH)));
+            const float x = 58, w = 232;
+            float h = lines.lineCount > 1 ? 58 : 38, y = NameY + (NameH - h) / 2;
             var ribbon = UI.Panel(face, fill, x, y, w, h, "NameRibbon");
             ribbon.sprite = Ribbon;
             ribbon.raycastTarget = false;
             Quiet(UI.Panel(face, Theme.Gold, x, y, w, 1.5f, "RibbonTop"));
             Quiet(UI.Panel(face, Theme.Gold, x, y + h - 1.5f, w, 1.5f, "RibbonBottom"));
+            name.transform.SetAsLastSibling(); // the name goes on top of its ribbon
         }
 
         static Sprite _foilRim, _ribbon;
@@ -380,14 +412,17 @@ namespace BrawlTCG.UnityApp
             return Sprite.Create(tex, new Rect(0, 0, tw, th), new Vector2(0.5f, 0.5f), 100);
         }
 
-        static void PaintName(RectTransform face, Card card)
+        const float NameY = 18, NameW = FW - 102, NameH = 50;
+
+        static Text PaintName(RectTransform face, Card card)
         {
-            var name = Theme.Label(face, card.Name, 30, Theme.Text, 84, 18, FW - 102, 50, TextAnchor.MiddleLeft, display: true);
+            var name = Theme.Label(face, card.Name, 30, Theme.Text, 84, NameY, NameW, NameH, TextAnchor.MiddleLeft, display: true);
             name.verticalOverflow = VerticalWrapMode.Truncate;
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 14;
             name.resizeTextMaxSize = 30;
             Theme.AddShadow(name, 2, 0.7f);
+            return name;
         }
 
         static void PaintCost(RectTransform face, int cost)
