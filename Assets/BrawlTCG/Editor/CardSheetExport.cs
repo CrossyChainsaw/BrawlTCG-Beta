@@ -65,7 +65,7 @@ namespace BrawlTCG.EditorTools
                 Card card = CardCatalogue.Create(ids[i]);
                 float x = (i % Columns) * SlotW + 30, y = (i / Columns) * SlotH + 30;
                 var face = UI.Place(UI.Rect(card.Name, canvasGo.transform), x, y, 300, 400);
-                CardArt.PaintFront(face, card, detailed: true);
+                CardArt.PaintFront(face, card);
             }
 
             Canvas.ForceUpdateCanvases();

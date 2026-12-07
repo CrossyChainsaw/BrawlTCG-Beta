@@ -37,7 +37,10 @@ namespace BrawlTCG.UnityApp
             public GameCommand Cmd;
             public int Viewer;
             public Dictionary<Card, Placement> Layout;
-            public readonly Dictionary<LegendCard, (int hp, int power)> Legends = new Dictionary<LegendCard, (int, int)>(RefEq<LegendCard>.Instance);
+            public readonly Dictionary<LegendCard, (int hp, int power, int armor, bool frozen)> Legends = new Dictionary<LegendCard, (int, int, int, bool)>(RefEq<LegendCard>.Instance);
+            /// <summary>Each legend's <see cref="LegendCard.BurnTicks"/> and <see cref="LegendCard.BleedTicks"/> before the command.</summary>
+            public readonly Dictionary<LegendCard, (int burn, int bleed)> Ticks = new Dictionary<LegendCard, (int, int)>(RefEq<LegendCard>.Instance);
+            public readonly HashSet<LegendCard> Protected = new HashSet<LegendCard>();
             public readonly int[] Hp = new int[2];
             public readonly int[] EssenceCards = new int[2];
             public LegendCard Attacker, Target;
@@ -81,7 +84,12 @@ namespace BrawlTCG.UnityApp
             {
                 s.Hp[p.Index] = p.Health;
                 s.EssenceCards[p.Index] = p.EssenceField.Count;
-                foreach (LegendCard l in p.PlayingField) s.Legends[l] = (l.CurrentHP, l.Power);
+                foreach (LegendCard l in p.PlayingField)
+                {
+                    s.Legends[l] = (l.CurrentHP, l.Power, l.Armor, l.IsFrozen);
+                    s.Ticks[l] = (l.BurnTicks, l.BleedTicks);
+                    if (l.IsProtected) s.Protected.Add(l);
+                }
             }
             if (cmd.PlayerIndex < 0 || cmd.PlayerIndex > 1) return s;
             Player me = _game.Players[cmd.PlayerIndex];
@@ -91,10 +99,11 @@ namespace BrawlTCG.UnityApp
                 if (cmd.LegendIndex < 0 || cmd.LegendIndex >= me.PlayingField.Count) return s;
                 s.Attacker = me.PlayingField[cmd.LegendIndex];
                 if (cmd.AttackIndex < 0 || cmd.AttackIndex >= s.Attacker.AttackCount) return s;
-                s.Attack = s.Attacker.AttackAt(cmd.AttackIndex);
+                s.Attack = Game.AttackFor(s.Attacker, cmd.AttackIndex, cmd.Freeze) ?? s.Attacker.AttackAt(cmd.AttackIndex);
                 s.Mode = _game.GetAttackMode(s.Attacker, s.Attack);
                 Player side = s.Mode == AttackMode.OwnLegend ? me : s.Mode == AttackMode.EnemyLegend ? enemy : null;
                 if (side != null && cmd.TargetIndex >= 0 && cmd.TargetIndex < side.PlayingField.Count) s.Target = side.PlayingField[cmd.TargetIndex];
+                if (s.Mode == AttackMode.AnyLegend) s.Target = _game.AnyLegendTarget(me, cmd.TargetIndex);
             }
             else if (cmd.Type != CommandType.EndTurn && cmd.HandIndex >= 0 && cmd.HandIndex < me.Hand.Count)
             {
@@ -211,6 +220,7 @@ namespace BrawlTCG.UnityApp
         {
             if (s == null || _fx == null) return;
             if (s.Viewer != _viewer || _handoffPending) return; // the board flipped; the hand-off intro takes over
+            DisguiseImposterPlay(s);
             int actor = s.Cmd.PlayerIndex;
             float impact = 0;
             Element? source = null;
@@ -255,7 +265,7 @@ namespace BrawlTCG.UnityApp
             else if (s.Played != null)
             {
                 source = s.Played.Element;
-                impact = s.Cmd.Type == CommandType.PlayBattle ? 0.9f : 0.42f;
+                impact = s.Played is BattleCard ? 0.9f : 0.42f;
             }
             else if (s.Cmd.Type == CommandType.EndTurn)
             {
@@ -264,6 +274,7 @@ namespace BrawlTCG.UnityApp
             }
 
             float leaveDelay = impact + 0.6f; // cards that leave the field wait for their K.O.
+            bool ReturnedToHand(Card card) => card.Owner != null && card.Owner.Hand.Contains(card);
             int drawn = 0;
             var leavers = new List<(Card card, Placement before, Vector2 dest, float scale, CardView real)>();
 
@@ -363,13 +374,15 @@ namespace BrawlTCG.UnityApp
             foreach (var lv in leavers)
             {
                 var ghost = Ghost(lv.card, lv.before.FaceUp, lv.before.Scale);
-                CardHit.Apply(ghost, DamageRed, 1, impact);
-                var f = CardFlight.Begin(ghost, lv.before.Center, lv.before.Scale, leaveDelay).NoRaise().To(lv.dest, lv.scale, 0.45f, 0, 50);
+                // Sent back to the hand (Abracadabra): no hit and no K.O. wait, it just flies home.
+                bool retreat = ReturnedToHand(lv.card);
+                if (!retreat) CardHit.Apply(ghost, DamageRed, 1, impact);
+                var f = CardFlight.Begin(ghost, lv.before.Center, lv.before.Scale, retreat ? impact : leaveDelay).NoRaise().To(lv.dest, lv.scale, 0.45f, 0, 50);
                 Reveal(f, lv.real);
             }
 
             // ── Legends: damage, healing, buffs, K.O.s ──
-            foreach (KeyValuePair<LegendCard, (int hp, int power)> kv in s.Legends)
+            foreach (KeyValuePair<LegendCard, (int hp, int power, int armor, bool frozen)> kv in s.Legends)
             {
                 LegendCard l = kv.Key;
                 bool alive = l.OnPlayingField;
@@ -377,7 +390,16 @@ namespace BrawlTCG.UnityApp
                 CardView view = alive && _views.TryGetValue(l, out CardView v) ? v : null;
                 bool mainHit = s.Attacker != null && l == s.Target;
                 string hitClip = source != null ? Fx.HitClip(source.Value) : (l.IsBurned ? "HitFire" : "HitBig");
+                StatusDamageLabel(s, l, c, impact);
 
+                if (!alive && ReturnedToHand(l))
+                {
+                    // Abracadabra: the legend left the field alive, back to its owner's hand.
+                    Color tint = Fx.Tint(l.Element);
+                    Fx.Play(_fx, "Sparkle", c, 320, impact, 30, tint);
+                    Fx.Float(_top, "RETURNED", c + new Vector2(0, 40), tint, 56, impact + 0.05f, 70);
+                    continue;
+                }
                 if (!alive)
                 {
                     int dealt = Mathf.Max(1, kv.Value.hp - Mathf.Min(0, l.CurrentHP));
@@ -398,6 +420,44 @@ namespace BrawlTCG.UnityApp
 
                 int dHp = l.CurrentHP - kv.Value.hp;
                 int dPow = l.Power - kv.Value.power;
+                int dArmor = l.Armor - kv.Value.armor;
+                // Frozen legends: "SHATTER" when a hit broke the ice, "FROZEN" when it just froze.
+                if (kv.Value.frozen && !l.IsFrozen && dHp < 0)
+                {
+                    Color ice = TriggerIcons.IceColor;
+                    Fx.Sparks(_fx, c, ice, 30, 640, impact);
+                    Fx.Shockwave(_fx, c, ice, 300, impact, 0.4f);
+                    Fx.Float(_top, "SHATTER", c + new Vector2(0, 56), ice, 40, impact + 0.1f, 70);
+                }
+                if (!kv.Value.frozen && l.IsFrozen)
+                {
+                    Color ice = TriggerIcons.IceColor;
+                    Fx.Glow(_fx, c, new Color(ice.r, ice.g, ice.b, 0.7f), 320, impact + 0.2f, 0.6f);
+                    Fx.Float(_top, "FROZEN", c + new Vector2(0, 56), ice, 38, impact + 0.25f, 70);
+                }
+                if (l.IsProtected && !s.Protected.Contains(l)) // Serene Night
+                {
+                    Color steel = TriggerIcons.ArmorColor;
+                    Fx.Glow(_fx, c, new Color(steel.r, steel.g, steel.b, 0.6f), 340, impact + 0.3f, 0.6f);
+                    Fx.Float(_top, "IMMUNE", c + new Vector2(0, 56), steel, 38, impact + 0.3f, 70);
+                    Sound("buff", impact + 0.3f);
+                }
+                if (dArmor < 0)
+                {
+                    // Armor took the hit: a steel flash and "ARMOR" instead of a damage number.
+                    Color steel = TriggerIcons.ArmorColor;
+                    if (!mainHit) Sound(s.Attack != null ? WeaponCue(s.Attacker, s.Attack) : "hit", impact, 0.8f);
+                    CardHit.Apply(view, steel, 0.6f, impact);
+                    Fx.Sparks(_fx, c, steel, 18, 420, impact);
+                    Fx.Float(_top, "ARMOR", c + new Vector2(0, -10), steel, 46, impact + 0.04f, 70);
+                }
+                else if (dArmor > 0)
+                {
+                    Color steel = TriggerIcons.ArmorColor;
+                    Fx.Glow(_fx, c, new Color(steel.r, steel.g, steel.b, 0.6f), 300, impact + 0.3f, 0.5f);
+                    Fx.Float(_top, "+" + dArmor + " ARMOR", c + new Vector2(0, 56), steel, 38, impact + 0.3f, 70);
+                    Sound("buff", impact + 0.3f);
+                }
                 if (dHp < 0)
                 {
                     if (!mainHit) { Fx.Play(_fx, hitClip, c, 280, impact); Shake(0.22f, impact); }
@@ -448,6 +508,25 @@ namespace BrawlTCG.UnityApp
             }
         }
 
+        /// <summary>
+        /// Names the damage when burn or bleeding cost a legend HP during this command: "BURN -1" in fire orange,
+        /// "BLEED -2" in blood red, above the damage number, so the player sees why the legend lost health.
+        /// </summary>
+        void StatusDamageLabel(Snapshot s, LegendCard l, Vector2 c, float impact)
+        {
+            if (!s.Ticks.TryGetValue(l, out var before)) return;
+            var labels = new List<(string text, Color color)>();
+            int burns = l.BurnTicks - before.burn, bleeds = l.BleedTicks - before.bleed;
+            if (burns > 0) labels.Add(($"BURN -{burns * LegendCard.BurnDamage}", TriggerIcons.FireColor));
+            if (bleeds > 0) labels.Add(($"BLEED -{bleeds * LegendCard.BleedDamage}", TriggerIcons.BloodColor));
+            for (int i = 0; i < labels.Count; i++)
+            {
+                Vector2 at = c + new Vector2(0, -86 - 46 * i);
+                Fx.Glow(_fx, at, new Color(labels[i].color.r, labels[i].color.g, labels[i].color.b, 0.45f), 220, impact, 0.5f);
+                Fx.Float(_top, labels[i].text, at, labels[i].color, 40, impact + 0.04f + 0.12f * i, 70);
+            }
+        }
+
         static bool IsLeaving(BoardZone from, BoardZone to) =>
             (from == BoardZone.PlayingField || from == BoardZone.Stacked) && to != BoardZone.PlayingField && to != BoardZone.Stacked;
 
@@ -482,6 +561,27 @@ namespace BrawlTCG.UnityApp
             (a.TopLeft - b.TopLeft).sqrMagnitude < 1 && Mathf.Abs(a.Scale - b.Scale) < 0.01f && a.FaceUp == b.FaceUp;
 
         static float Duration(Vector2 a, Vector2 b) => Mathf.Clamp(0.22f + Vector2.Distance(a, b) / 3200f, 0.22f, 0.5f);
+
+        /// <summary>
+        /// Imposter (#48): played, it looks like its decoy legend being played from the hand (for both players), never
+        /// like a battle card.
+        /// </summary>
+        void DisguiseImposterPlay(Snapshot s)
+        {
+            if (!(s.Played is BattleCard imposter) || imposter.Id != EffectCatalogue.ImposterId) return;
+            foreach (Player p in _game.Players)
+                foreach (LegendCard l in p.PlayingField)
+                {
+                    if (l.ImposterSource != imposter) continue;
+                    if (s.Layout.TryGetValue(imposter, out Placement from))
+                    {
+                        s.Layout.Remove(imposter);
+                        s.Layout[l] = from;
+                    }
+                    s.Played = l;
+                    return;
+                }
+        }
 
         /// <summary>The card that was just played: battle cards are shown off mid-board first, the rest fly straight in and land with a bang.</summary>
         void FlyPlayed(Snapshot s, Placement? before, Vector2 dest, float destScale, bool faceUp, CardView real)

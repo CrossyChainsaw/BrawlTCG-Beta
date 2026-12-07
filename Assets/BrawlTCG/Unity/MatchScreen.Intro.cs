@@ -8,7 +8,7 @@ namespace BrawlTCG.UnityApp
 {
     /// <summary>
     /// Opening animation: the two players slide in from either side, "VS" slams down between them, and the one who
-    /// goes first is announced. When a coin flip decided that, the coin is tossed with an avatar on each face. Click to skip. Fully opaque, so in hot seat no hand shows through.
+    /// goes first is announced. When a coin flip decided that, the coin is tossed with an avatar on each face. Click to skip (except online, where it always plays in full). Fully opaque, so in hot seat no hand shows through.
     /// </summary>
     public sealed partial class MatchScreen
     {
@@ -44,8 +44,13 @@ namespace BrawlTCG.UnityApp
             first.raycastTarget = false;
             var firstGroup = first.gameObject.AddComponent<CanvasGroup>();
             firstGroup.alpha = 0;
-            var skip = Theme.Label(dim, "click to skip", 15, Theme.TextFaint, 0, 1030, 1920, 24, TextAnchor.MiddleCenter);
-            skip.raycastTarget = false;
+            // Online, both players watch the coin flip in full: no skipping.
+            bool canSkip = _net == null || VsBot;
+            if (canSkip)
+            {
+                var skip = Theme.Label(dim, "click to skip", 15, Theme.TextFaint, 0, 1030, 1920, 24, TextAnchor.MiddleCenter);
+                skip.raycastTarget = false;
+            }
 
             bool finished = false;
             void Finish()
@@ -55,7 +60,7 @@ namespace BrawlTCG.UnityApp
                 CloseOverlay();
                 done();
             }
-            UI.Clicks(dim.gameObject, _ => Finish());
+            if (canSkip) UI.Clicks(dim.gameObject, _ => Finish());
             bool leftWins = _game.ActiveIndex == leftIndex;
             StartCoroutine(VersusRoutine(group, leftSide, rightSide, vs, coin, leftWins, firstGroup, () => finished, Finish));
         }

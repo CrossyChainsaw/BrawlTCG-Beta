@@ -42,14 +42,21 @@ namespace BrawlTCG.Core
             switch (level)
             {
                 case Level.Easy: bot.Lookahead = false; break;
-                case Level.Normal: bot.Lookahead = true; break;
-                default: bot.Lookahead = true; bot.Rollouts = true; break;
+                case Level.Normal: bot.Lookahead = true; bot.DiscardWhenStuck = true; break;
+                default: bot.Lookahead = true; bot.Rollouts = true; bot.DiscardWhenStuck = true; break;
             }
             return bot;
         }
 
+        /// <summary>
+        /// When the hand is full (<see cref="Game.MaxCardsInHand"/>, so it can't draw) and no card in it can be played,
+        /// discard one before ending the turn (Normal and Hard): a card it holds two or more of, otherwise a random one.
+        /// Once per turn; Essence only when nothing else can be discarded.
+        /// </summary>
+        public bool DiscardWhenStuck { get; set; }
+
         readonly Random _rng;
-        int _movesThisTurn, _turnSeen = -1;
+        int _movesThisTurn, _turnSeen = -1, _discardedTurn = -1;
 
         public Bot(int playerIndex, int seed)
         {
@@ -69,7 +76,7 @@ namespace BrawlTCG.Core
             if (++_movesThisTurn > MaxMovesPerTurn) return GameCommand.EndTurn(PlayerIndex);
 
             List<GameCommand> moves = LegalMoves(game);
-            if (moves.Count == 0) return GameCommand.EndTurn(PlayerIndex);
+            if (moves.Count == 0) return EndTurnOrDiscard(game, moves);
 
             double stay = Evaluate(game, PlayerIndex);
             var scored = new List<(GameCommand cmd, double score, Game after)>(moves.Count);
@@ -79,7 +86,7 @@ namespace BrawlTCG.Core
                 if (copy.TryApply(cmd) != null) continue;
                 scored.Add((cmd, Evaluate(copy, PlayerIndex), copy));
             }
-            if (scored.Count == 0) return GameCommand.EndTurn(PlayerIndex);
+            if (scored.Count == 0) return EndTurnOrDiscard(game, moves);
 
             if (Lookahead)
             {
@@ -100,7 +107,7 @@ namespace BrawlTCG.Core
             }
 
             var top = scored.OrderByDescending(s => s.score).First();
-            if (top.score <= stay + 0.01) return GameCommand.EndTurn(PlayerIndex);
+            if (top.score <= stay + 0.01) return EndTurnOrDiscard(game, moves);
             if (!Rollouts) return top.cmd;
 
             // Which of the good moves holds up best once the turn and the opponent's reply are played out? Every
@@ -127,6 +134,32 @@ namespace BrawlTCG.Core
                 }
             }
             return bestCmd;
+        }
+
+        /// <summary>
+        /// The bot is done for the turn. With <see cref="DiscardWhenStuck"/>, if its hand is full and none of its cards can
+        /// be played, it first discards one it can pay for: one it holds a duplicate of, otherwise a random one.
+        /// </summary>
+        GameCommand EndTurnOrDiscard(Game game, List<GameCommand> moves)
+        {
+            var endTurn = GameCommand.EndTurn(PlayerIndex);
+            if (!DiscardWhenStuck || _discardedTurn == game.TurnNumber) return endTurn;
+            List<Card> hand = game.Players[PlayerIndex].Hand;
+            if (hand.Count < Game.MaxCardsInHand) return endTurn; // it can still draw: not stuck
+            if (moves.Any(m => m.Type != CommandType.Attack && m.Type != CommandType.BurnWeapon)) return endTurn; // a card could still be played
+
+            var payable = Enumerable.Range(0, hand.Count)
+                .Where(h => game.Validate(GameCommand.DiscardCard(PlayerIndex, h)) == null)
+                .ToList();
+            // Keep Essence unless nothing else can go.
+            var options = payable.Where(h => !(hand[h] is EssenceCard)).ToList();
+            if (options.Count == 0) options = payable;
+            if (options.Count == 0) return endTurn;
+
+            var doubles = options.Where(h => hand.Count(c => c.Id == hand[h].Id) >= 2).ToList();
+            var pool = doubles.Count > 0 ? doubles : options;
+            _discardedTurn = game.TurnNumber;
+            return GameCommand.DiscardCard(PlayerIndex, pool[_rng.Next(pool.Count)]);
         }
 
         /// <summary>Finishes the bot's turn and plays the opponent's reply with plain greedy bots on both sides.</summary>
@@ -187,6 +220,16 @@ namespace BrawlTCG.Core
                         if (pick >= 0) moves.Add(GameCommand.PlayBattle(p, h, pick));
                         break;
                     }
+                    case BattleCard battle when battle.PicksFromDeck:
+                    {
+                        // Shooting Star: the most expensive legend in the deck.
+                        int pick = -1;
+                        for (int d = 0; d < me.Deck.Count; d++)
+                            if (me.Deck[d] is LegendCard && (pick < 0 || me.Deck[d].Cost > me.Deck[pick].Cost))
+                                pick = d;
+                        if (pick >= 0) moves.Add(GameCommand.PlayBattle(p, h, pick));
+                        break;
+                    }
                     case BattleCard battle:
                         if (!battle.TargetRequired) moves.Add(GameCommand.PlayBattle(p, h, -1));
                         else
@@ -201,25 +244,45 @@ namespace BrawlTCG.Core
             {
                 LegendCard legend = me.PlayingField[l];
                 for (int a = 0; a < legend.AttackCount; a++) // Weapon Throw included
+                for (int f = 0; f < 2; f++) // f = 1: the same attack with the freeze chosen (freeze weapons)
                 {
-                    Attack attack = legend.AttackAt(a);
-                    if (game.CanUseAttack(legend, attack) != null) continue;
+                    bool freeze = f == 1;
+                    Attack attack = Game.AttackFor(legend, a, freeze);
+                    if (attack == null || game.CanUseAttack(legend, attack) != null) continue;
                     // Burn the weapons the legend's attacks need least, then the ones giving the least elemental bonus.
-                    int burn = Game.BurnChoiceNeeded(legend, attack) ? Game.SmartBurnMask(legend, attack) : 0;
+                    var burns = new List<int> { Game.BurnChoiceNeeded(legend, attack) ? Game.SmartBurnMask(legend, attack) : 0 };
+                    // Weapon Throw: the thrown weapon's perk applies, so try throwing each different weapon card.
+                    if (attack == AttackCatalogue.WeaponThrow && Game.BurnChoiceNeeded(legend, attack))
+                    {
+                        var throwIds = new HashSet<int>();
+                        for (int k = 0; k < legend.StackedCards.Count && k < 31; k++)
+                            if (legend.StackedCards[k] is WeaponCard thrownW && throwIds.Add(thrownW.Id) && !burns.Contains(1 << k))
+                                burns.Add(1 << k);
+                    }
+                    foreach (int burn in burns)
                     switch (game.GetAttackMode(legend, attack))
                     {
                         case AttackMode.EnemyLegend:
                             for (int t = 0; t < enemy.PlayingField.Count; t++)
-                                if (game.WantedAllows(enemy.PlayingField[t])) moves.Add(GameCommand.Attack(p, l, a, t, burn));
+                                if (game.WantedAllows(enemy.PlayingField[t])) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
                             break;
                         case AttackMode.OwnLegend:
-                            for (int t = 0; t < me.PlayingField.Count; t++) moves.Add(GameCommand.Attack(p, l, a, t, burn));
+                            for (int t = 0; t < me.PlayingField.Count; t++) moves.Add(GameCommand.Attack(p, l, a, t, burn, freeze));
+                            break;
+                        case AttackMode.AnyLegend:
+                            foreach (LegendCard aimed in enemy.PlayingField.Concat(me.PlayingField))
+                                if (!Game.IsWanted(aimed)) moves.Add(GameCommand.Attack(p, l, a, Game.AnyLegendTargetIndex(me, aimed), burn, freeze));
                             break;
                         default:
-                            moves.Add(GameCommand.Attack(p, l, a, -1, burn));
+                            moves.Add(GameCommand.Attack(p, l, a, -1, burn, freeze));
                             break;
                     }
                 }
+                // Burning a weapon for 1 Essence (and to thaw the legend): one move per different weapon card.
+                var burnSeen = new HashSet<int>();
+                for (int k = 0; k < legend.StackedCards.Count; k++)
+                    if (legend.StackedCards[k] is WeaponCard w && burnSeen.Add(w.Id))
+                        moves.Add(GameCommand.BurnWeapon(p, l, k));
             }
             return moves.Where(m => game.Validate(m) == null).ToList();
         }
@@ -287,11 +350,17 @@ namespace BrawlTCG.Core
         static double LegendValue(Game game, LegendCard l)
         {
             double v = 4; // being on the field (blocks direct hits, uses a slot)
+            // Imposter decoy: can't attack and any damage eliminates it, so it is worth a slot and a soaked hit.
+            if (l.IsImposter) return v + 0.55 + l.Armor * 2.5;
             v += Math.Max(0, l.CurrentHP) * 0.55 + Math.Max(0, l.BaseHealth - l.CurrentHP) * 0.05;
+            v += l.Armor * 2.5; // each point soaks a whole hit
             v += Potential(game, l) * 1.1;
             v += l.StackedWeapons.Count() * 0.4;
+            if (l.IsProtected) v += 1; // Serene Night: worth a card with two or more legends out
             if (l.IsBurned) v -= 1.5;
+            if (l.IsBleeding) v -= 2; // every attack costs it 2 HP
             if (l.IsStunned && l.Owner != game.ActivePlayer) v -= 1.5;
+            if (l.IsFrozen) v -= 3; // stuck until something hits it
             if (l.WhileInPlayEffect != null) v += 2;
             v += l.Attacks.Count(a => a.Kind == AttackKind.Craft || a.Kind == AttackKind.Draw || a.Kind == AttackKind.Summon) * 0.6;
             return v;
@@ -324,7 +393,7 @@ namespace BrawlTCG.Core
         /// <summary>Damage the legend can deal with an attack it can use (as if it hadn't attacked yet when <paramref name="ignoreUsed"/>).</summary>
         static int StrikeDamage(Game game, LegendCard l, bool ignoreUsed)
         {
-            if (l.IsStunned || !l.CanAttack || (!ignoreUsed && l.AttackedThisTurn)) return 0;
+            if (l.IsStunned || l.IsFrozen || !l.CanAttack || (!ignoreUsed && l.AttackedThisTurn)) return 0;
             int best = 0;
             foreach (Attack a in l.Attacks)
                 if (a.Kind == AttackKind.Strike && !a.OneHitKO && a.MeetsWeaponRequirements(l))

@@ -1,0 +1,72 @@
+# Uploads the Windows build to itch.io whenever a GitHub release is published.
+# The game is built locally (see the release steps); this only takes the release's
+# BrawlTCG-*-Windows.zip and pushes it with butler, itch's upload tool.
+#
+# Each release gets its own upload slot (butler calls it a channel) named after the version,
+# e.g. v1.13.0-beta-windows, so the version is in the download's name on the page.
+# Old versions stay on the page until they're deleted there.
+#
+# Needs the repository secret BUTLER_API_KEY (an itch.io API key:
+# https://itch.io/user/settings/api-keys).
+# To upload an older release again: Actions > Upload to itch.io > Run workflow, with its tag.
+
+name: Upload to itch.io
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload, e.g. v1.13.0-beta"
+        required: true
+      hidden:
+        description: "Upload hidden (not shown on the page), to test"
+        type: boolean
+        default: false
+
+env:
+  ITCH_USER: crossychainsaw
+  ITCH_GAME: brawltcg
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the Windows zip from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "BrawlTCG-*-Windows.zip" --dir build
+          ls -la build
+
+      - name: Install butler
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          HIDDEN: ${{ inputs.hidden && '--hidden' || '' }}
+        run: |
+          # v1.13.0-beta -> "1.13.0 Beta", the version itch shows next to the download
+          VERSION=$(echo "${TAG#v}" | sed 's/-beta$/ Beta/')
+          # v1.13.0-beta -> slot v1.13.0-beta-windows ("windows" tags it as a Windows download)
+          CHANNEL=$(echo "$TAG" | tr '[:upper:]' '[:lower:]')-windows
+          ./butler/butler push build/BrawlTCG-*-Windows.zip "$ITCH_USER/$ITCH_GAME:$CHANNEL" --userversion "$VERSION" $HIDDEN
+
+      - name: List the page's downloads
+        continue-on-error: true
+        env:
+          KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          GAME_ID=$(curl -sS "https://itch.io/api/1/$KEY/my-games" | jq -r --arg g "$ITCH_GAME" '.games[] | select(.url | endswith("/" + $g)) | .id')
+          curl -sS "https://itch.io/api/1/$KEY/game/$GAME_ID/uploads" \
+            | jq -r '.uploads[] | "\(.filename)  |  display name: \(.display_name // "-")  |  channel: \(.channel_name // "-")  |  hidden: \(.hidden // false)"'

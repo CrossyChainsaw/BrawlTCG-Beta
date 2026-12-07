@@ -39,10 +39,12 @@ namespace BrawlTCG.UnityApp
         const string PrefName = "BrawlTCG.Name", PrefName2 = "BrawlTCG.Name2", PrefDeck = "BrawlTCG.Deck",
             PrefDeck2 = "BrawlTCG.Deck2", PrefIp = "BrawlTCG.Ip", PrefPort = "BrawlTCG.Port", PrefMode = "BrawlTCG.OnlineMode";
 
-        enum Panel { None, Online, Bot, Local }
+        enum Panel { None, Online, Bot, Local, Settings }
         const string PrefCoinFlip = "BrawlTCG.LocalCoinFlip", PrefOnlineCoinFlip = "BrawlTCG.OnlineCoinFlip";
         const string PrefBotMyDeck = "BrawlTCG.BotMyDeck", PrefBotLevel = "BrawlTCG.BotLevel", PrefBotDeck = "BrawlTCG.BotDeck";
         const string BotDeckRandom = "Random bot deck";
+        /// <summary>A random deck from everything the player can play (starters, unlocked bot decks, their own decks).</summary>
+        const string BotDeckAnyRandom = "Random deck";
         enum OnlineMode { CreateRoom, JoinRoom, LanHost, LanJoin }
 
         App _app;
@@ -85,10 +87,13 @@ namespace BrawlTCG.UnityApp
 
         // Bot panel
         GameObject _botPanel;
+        GameObject _settingsPanel;
+        InputField _giftField;
+        Text _giftResult;
         ThemedSelector _botMyDeck, _botLevel, _botDeck;
         Text _botMyInfo, _botPool;
         GameObject _botMystery, _botChooser;
-        NavItem _navOnline, _navBot, _navLocal;
+        NavItem _navOnline, _navBot, _navLocal, _navSettings;
 
         // Networking state
         NetSession.Listener _listener;
@@ -112,6 +117,7 @@ namespace BrawlTCG.UnityApp
             BuildOnlinePanel();
             BuildLocalPanel();
             BuildBotPanel();
+            BuildSettingsPanel();
             BuildFooter();
             _deckPickerLayer = UI.Stretch(UI.Rect("DeckPickerLayer", transform)); // ALL DECKS grid of the deck pickers
             _pickerLayer = UI.Stretch(UI.Rect("AvatarPickerLayer", transform));
@@ -194,6 +200,7 @@ namespace BrawlTCG.UnityApp
                 ("VS BOT", "No one around? Battle the computer", () => TogglePanel(Panel.Bot)),
                 ("LOCAL MATCH", "Two players, one screen", () => TogglePanel(Panel.Local)),
                 ("DECK BUILDER", "Build and tune your decks", () => { if (!_busy) _app.ShowDeckBuilder(); }),
+                ("SETTINGS", "Gift codes and more", () => TogglePanel(Panel.Settings)),
 #if !UNITY_WEBGL
                 ("QUIT", "See you next brawl", Quit),
 #endif
@@ -204,13 +211,14 @@ namespace BrawlTCG.UnityApp
                 var item = NavItem.Create(transform, items[i].title, items[i].subtitle, 92, y, 500, 88, items[i].action, i * 0.07f);
                 _nav.Add(item);
                 y += 100;
-                if (items[i].title == "PLAY ONLINE") _navOnline = item;
-#if UNITY_WEBGL
-                if (items[i].title == "PLAY ONLINE") item.Disabled = true;
-#endif
-                else if (items[i].title == "VS BOT") _navBot = item;
-                else if (items[i].title == "LOCAL MATCH") _navLocal = item;
             }
+            _navOnline = _nav[0];
+            _navBot = _nav[1];
+            _navLocal = _nav[2];
+            _navSettings = _nav[4];
+#if UNITY_WEBGL
+            _navOnline.Disabled = true;
+#endif
         }
 
         void BuildProfile()
@@ -364,10 +372,12 @@ namespace BrawlTCG.UnityApp
             _onlinePanel.SetActive(panel == Panel.Online);
             _localPanel.SetActive(panel == Panel.Local);
             _botPanel.SetActive(panel == Panel.Bot);
+            _settingsPanel.SetActive(panel == Panel.Settings);
             _showcase.gameObject.SetActive(panel == Panel.None);
-            if (_navOnline != null) _navOnline.Selected = panel == Panel.Online; // no PLAY ONLINE in the web build
+            _navOnline.Selected = panel == Panel.Online;
             _navBot.Selected = panel == Panel.Bot;
             _navLocal.Selected = panel == Panel.Local;
+            _navSettings.Selected = panel == Panel.Settings;
             if (panel == Panel.Bot)
             {
                 RefreshDeckInfo(_botMyDeck, _botMyInfo);
@@ -591,6 +601,37 @@ namespace BrawlTCG.UnityApp
                 17, Theme.TextDim, 88, 0, 606, 34, TextAnchor.MiddleLeft);
         }
 
+        void BuildSettingsPanel()
+        {
+            RectTransform t = PanelShell("SettingsPanel", "SETTINGS", "Got a gift word? Enter it here.", 400, out _settingsPanel);
+            _giftField = Theme.Field(t, "Gift", "Enter a word", "", 48, 156, 470, 40);
+            _giftField.onEndEdit.AddListener(_ =>
+            {
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) RedeemGift();
+            });
+            Theme.Cta(t, "REDEEM", 538, 180, 204, 52, RedeemGift, 24);
+            _giftResult = Theme.Label(t, "", 18, Theme.TextDim, 50, 256, 694, 60);
+        }
+
+        void RedeemGift()
+        {
+            if (string.IsNullOrWhiteSpace(_giftField.text)) return;
+            int unlocked = Collection.RedeemGift(_giftField.text);
+            if (unlocked < 0)
+            {
+                _giftResult.color = Theme.TextDim;
+                _giftResult.text = "That word isn't a gift.";
+                return;
+            }
+            _giftField.text = "";
+            _giftResult.color = Theme.Gold;
+            _giftResult.text = unlocked > 0
+                ? $"Gift redeemed! {unlocked} bot {(unlocked == 1 ? "deck is" : "decks are")} unlocked."
+                : "Gift redeemed, but you already own every bot deck.";
+            if (unlocked > 0) _app.Toast("All bot decks unlocked!");
+        }
+
         void BuildBotPanel()
         {
             List<string> decks = DeckLibrary.Playable();
@@ -612,7 +653,8 @@ namespace BrawlTCG.UnityApp
             _botChooser = UI.Stretch(UI.Rect("BotDeckChooser", t)).gameObject;
             _botDeck = new ThemedSelector(_botChooser.transform, "Bot's deck", 48, 276, 694, BotDeckOptions(), PlayerPrefs.GetString(PrefBotDeck, BotDeckRandom));
             Theme.Ghost(_botChooser.transform, "ALL DECKS", 612, 270, 130, 30, () =>
-                DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name)), 14);
+                DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name),
+                    extraOptions: new[] { BotDeckRandom, BotDeckAnyRandom }), 14);
 
             var levels = new List<string> { "Easy", "Normal", "Hard" };
             _botLevel = new ThemedSelector(t, "Difficulty", 48, 396, 694, levels, PlayerPrefs.GetString(PrefBotLevel, "Normal"));
@@ -640,10 +682,13 @@ namespace BrawlTCG.UnityApp
             _botPool.color = locked > 0 ? Theme.Text : Theme.Success;
         }
 
-        /// <summary>The bot-deck chooser's options: a random bot deck first, then every deck the player can play.</summary>
+        /// <summary>
+        /// The bot-deck chooser's options: a random bot deck of the chosen difficulty, a random deck of any kind, then
+        /// every deck the player can play.
+        /// </summary>
         static List<string> BotDeckOptions()
         {
-            var options = new List<string> { BotDeckRandom };
+            var options = new List<string> { BotDeckRandom, BotDeckAnyRandom };
             options.AddRange(DeckLibrary.Playable());
             return options;
         }
@@ -656,10 +701,19 @@ namespace BrawlTCG.UnityApp
 
             // The bot's deck: chosen by the player once every bot deck is unlocked, else a surprise (null).
             string botDeck = null;
-            if (Collection.AllBotDecksUnlocked && _botDeck.Index > 0)
+            if (Collection.AllBotDecksUnlocked && _botDeck.Value == BotDeckAnyRandom)
+            {
+                if (LegalPlayableDecks().Count == 0)
+                {
+                    _app.Toast("No deck is ready to play.", 5);
+                    return;
+                }
+                botDeck = BotDeckAnyRandom; // picked in LaunchBotMatch, so PLAY AGAIN draws a new one
+            }
+            else if (Collection.AllBotDecksUnlocked && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
             {
                 botDeck = _botDeck.Value;
-                string invalid = DeckRules.ValidateForPlay(DeckLibrary.Load(botDeck));
+                string invalid = DeckRules.ValidateForOfflinePlay(DeckLibrary.Load(botDeck), botDeck);
                 if (invalid != null)
                 {
                     _app.Toast($"The bot can't play {botDeck}: {invalid}", 5);
@@ -672,7 +726,7 @@ namespace BrawlTCG.UnityApp
             PlayerPrefs.SetString(PrefBotLevel, _botLevel.Value);
             if (_botDeck.Value != null) PlayerPrefs.SetString(PrefBotDeck, _botDeck.Value);
             PlayerPrefs.Save();
-            LaunchBotMatch(_app, me.Value.name, DeckLibrary.Load(_botMyDeck.Value), SelectedLevel, botDeck);
+            LaunchBotMatch(_app, me.Value.name, DeckLibrary.Load(_botMyDeck.Value), SelectedLevel, botDeck, _botMyDeck.Value);
         }
 
         Bot.Level SelectedLevel => (Bot.Level)Enum.Parse(typeof(Bot.Level), _botLevel.Value ?? "Normal");
@@ -682,9 +736,22 @@ namespace BrawlTCG.UnityApp
         /// PLAY AGAIN can call it after the menu is gone; every match picks again, so a win moves on to the next deck.
         /// <paramref name="botDeck"/> is the deck the player chose for the bot (all bot decks unlocked), or null to pick one.
         /// </summary>
-        static void LaunchBotMatch(App app, string myName, List<int> myDeck, Bot.Level level, string botDeck = null)
+        /// <summary>Every deck the player can play that is legal right now (their own decks may be unfinished).</summary>
+        static List<string> LegalPlayableDecks() =>
+            DeckLibrary.Playable().Where(n => DeckRules.ValidateForPlay(DeckLibrary.Load(n)) == null).ToList();
+
+        /// <param name="botDeck">Null: a random bot deck of <paramref name="level"/>. <see cref="BotDeckAnyRandom"/>: a random
+        /// deck of any kind, picked again for every rematch. Otherwise the name of the deck the bot plays.</param>
+        /// <param name="myDeckName">The player's deck name (a DEBUG_ deck gets 50 Essence a turn).</param>
+        static void LaunchBotMatch(App app, string myName, List<int> myDeck, Bot.Level level, string botDeck = null, string myDeckName = null)
         {
             var rng = new Random();
+            string requested = botDeck;
+            if (botDeck == BotDeckAnyRandom)
+            {
+                List<string> legal = LegalPlayableDecks();
+                botDeck = legal.Count > 0 ? legal[rng.Next(legal.Count)] : null;
+            }
             // A picked bot deck is usually one the player doesn't own yet, so it comes straight from the premade list:
             // DeckLibrary.Load only returns premade decks the player owns. A chosen deck is one they can play, so Load works.
             string botDeckName;
@@ -706,6 +773,8 @@ namespace BrawlTCG.UnityApp
             List<int> mine = DeckRules.Shuffle(myDeck, rng), theirs = DeckRules.Shuffle(botCards, rng);
             Game game = botFirst ? new Game(botName, theirs, myName, mine, rng.Next()) : new Game(myName, mine, botName, theirs, rng.Next());
             int botIndex = botFirst ? 0 : 1;
+            ApplyDebugEssence(game.Players[1 - botIndex], myDeckName);
+            ApplyDebugEssence(game.Players[botIndex], botDeckName);
 
             var avatars = new int[2];
             avatars[botIndex] = BotAvatar(botCards);
@@ -718,7 +787,7 @@ namespace BrawlTCG.UnityApp
                 Avatars = avatars,
                 BotDeck = botDeckName,
                 CoinFlip = true,
-                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, botDeck),
+                Rematch = () => LaunchBotMatch(app, myName, myDeck, level, requested, myDeckName),
             });
         }
 
@@ -754,6 +823,13 @@ namespace BrawlTCG.UnityApp
             string error = DeckRules.ValidateForPlay(deck);
             string kind = DeckLibrary.KindOf(selector.Value);
             string prefix = kind != null ? kind + "  ·  " : "";
+            // A DEBUG_ deck that breaks the rules can still be played offline.
+            if (error != null && DeckRules.ValidateForOfflinePlay(deck, selector.Value) == null)
+            {
+                info.text = $"{prefix}{deck.Count} cards  ·  {essence} Essence  ·  Debug deck: offline only";
+                info.color = Theme.Gold;
+                return;
+            }
             info.text = error == null ? $"{prefix}{deck.Count} cards  ·  {essence} Essence  ·  Ready to play" : $"{prefix}{deck.Count} cards  ·  {error}";
             info.color = error == null ? Theme.Success : Theme.Danger;
         }
@@ -826,8 +902,8 @@ namespace BrawlTCG.UnityApp
                 ? p : Protocol.DefaultPort;
         }
 
-        /// <summary>Name + shuffled deck, or null (with a toast) when invalid.</summary>
-        (string name, List<int> deck)? PrepareLocalPlayer(string name, ThemedSelector deckSelector)
+        /// <summary>Name + shuffled deck, or null (with a toast) when invalid. Offline, DEBUG_ decks skip the deck rules.</summary>
+        (string name, List<int> deck)? PrepareLocalPlayer(string name, ThemedSelector deckSelector, bool online = false)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -842,13 +918,20 @@ namespace BrawlTCG.UnityApp
             var errors = new List<string>();
             List<int> deck = DeckLibrary.Load(deckSelector.Value, errors);
             foreach (string e in errors) _app.Toast(e);
-            string invalid = DeckRules.ValidateForPlay(deck);
+            string invalid = online ? DeckRules.ValidateForPlay(deck) : DeckRules.ValidateForOfflinePlay(deck, deckSelector.Value);
             if (invalid != null)
             {
+                if (online && DeckRules.IsDebugDeck(deckSelector.Value)) invalid = "Debug decks only skip the deck rules offline. " + invalid;
                 _app.Toast(invalid, 5);
                 return null;
             }
             return (Protocol.SanitizeName(name), DeckRules.Shuffle(deck, new Random()));
+        }
+
+        /// <summary>Offline only: a player using a DEBUG_ deck starts every turn with 50 Essence.</summary>
+        static void ApplyDebugEssence(Player player, string deckName)
+        {
+            if (DeckRules.IsDebugDeck(deckName)) player.DebugTurnEssence = DeckRules.DebugTurnEssence;
         }
 
         // ───────────────────────────── Hot-seat ─────────────────────────────
@@ -866,6 +949,8 @@ namespace BrawlTCG.UnityApp
             var game = p2First
                 ? new Game(p2.Value.name, p2.Value.deck, p1.Value.name, p1.Value.deck, rng.Next())
                 : new Game(p1.Value.name, p1.Value.deck, p2.Value.name, p2.Value.deck, rng.Next());
+            ApplyDebugEssence(game.Players[p2First ? 1 : 0], _localDeck1.Value);
+            ApplyDebugEssence(game.Players[p2First ? 0 : 1], _deck2.Value);
             int[] avatars = p2First ? new[] { Avatars.None, Avatars.Saved } : new[] { Avatars.Saved, Avatars.None };
             _app.StartMatch(new MatchSetup { Game = game, Net = null, LocalIndex = 0, Avatars = avatars, CoinFlip = _coinFlip, SeatsSwapped = p2First });
         }
@@ -879,7 +964,7 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         async void RunOnline(string busyText, string failText, Func<(string name, List<int> deck), Task> flow)
         {
-            var me = PrepareLocalPlayer(_name.text, _deck);
+            var me = PrepareLocalPlayer(_name.text, _deck, online: true);
             if (me == null) return;
             SavePrefs();
             SetBusy(true, busyText);

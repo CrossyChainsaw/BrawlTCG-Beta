@@ -199,15 +199,15 @@ namespace BrawlTCG.UnityApp
                 x += cw + 6;
             }
 
-            // Cost filter chips 1-9
+            // Cost filter chips 1-10
             Theme.Label(t, "COST", 14, Theme.TextDim, x + 8, 200, 50, 30, TextAnchor.MiddleLeft, display: true);
             x += 56;
-            for (int cost = 1; cost <= 9; cost++)
+            for (int cost = 1; cost <= 10; cost++)
             {
                 int c = cost;
-                var (bg, label) = Chip(t, cost.ToString(), x, 200, 28, 30, () => { _costFilter = _costFilter == c ? (int?)null : c; ApplyFilters(); });
+                var (bg, label) = Chip(t, cost.ToString(), x, 200, 26, 30, () => { _costFilter = _costFilter == c ? (int?)null : c; ApplyFilters(); });
                 _costChips.Add((cost, bg, label));
-                x += 32;
+                x += 29;
             }
             Theme.Label(t, "Double-click to add", 14, Theme.TextFaint, x + 4, 204, w - 20 - (x + 4), 22, TextAnchor.MiddleRight);
 
@@ -381,7 +381,7 @@ namespace BrawlTCG.UnityApp
             Theme.Label(t, copyText, 18, copies > 0 ? Theme.Text : Theme.TextDim, 20, 456, w - 40, 26, TextAnchor.MiddleCenter, display: true);
 
             var add = _addButton = Theme.Cta(t, "ADD", 20, 492, (w - 52) / 2, 56, AddSelected, 24);
-            add.interactable = _deckName != null && !ReadOnly && DeckRules.CanAddCard(_deck, card.Id) == null;
+            add.interactable = _deckName != null && !ReadOnly && DeckRules.CanAddCard(_deck, card.Id, _deckName) == null;
             var remove = Theme.Ghost(t, "REMOVE", 32 + (w - 52) / 2, 492, (w - 52) / 2, 56, RemoveSelected, 20);
             remove.interactable = copies > 0 && !ReadOnly;
 
@@ -476,6 +476,7 @@ namespace BrawlTCG.UnityApp
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL");
             if (attack.FriendlyFire) tags.Add("ALLY");
+            if (attack.AnySide) tags.Add("ANY LEGEND");
             int burns = attack.WeaponOneBurnAmount + attack.WeaponTwoBurnAmount;
             if (burns > 0) tags.Add($"BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}");
             var tagText = Theme.Label(rt, tags.Count > 0 ? string.Join(" · ", tags) : "", 12, Theme.TextDim, ix + 4, 30, w - ix - right, 18, TextAnchor.MiddleLeft, display: true);
@@ -485,7 +486,8 @@ namespace BrawlTCG.UnityApp
             if (mentioned != null)
                 for (int m = 0; m < mentioned.Length; m++)
                     MentionThumb(rt, mentioned[m], w - 70 - (m + 1) * tw, 3, AttackMentionScale, y + 3);
-            string damage = attack.OneHitKO ? "KO" : attack.AttackModifier <= -1000 ? "—" : Attack.CalculateBaseDamage(legend, attack).ToString();
+            string damage = attack.OneHitKO ? "KO" : attack.HealBonus != null ? "+" + attack.HealAmount(legend)
+                : attack.AttackModifier <= -1000 ? "—" : Attack.CalculateBaseDamage(legend, attack).ToString();
             Theme.Label(rt, damage, 28, Theme.Gold, w - 70, 0, 60, 54, TextAnchor.MiddleRight, display: true);
         }
 
@@ -645,7 +647,7 @@ namespace BrawlTCG.UnityApp
             _deckTitle.text = _deckName == null ? "NO DECK SELECTED" : _deckName.ToUpperInvariant() + tag + (_dirty ? "  ·  UNSAVED" : "");
             _deckTitle.color = _dirty || _locked ? Theme.Gold : Theme.Text;
 
-            string saveError = _deckName == null ? "Create a deck first." : DeckRules.ValidateForSave(_deck);
+            string saveError = _deckName == null ? "Create a deck first." : DeckRules.ValidateForSave(_deck, _deckName);
             _save.interactable = saveError == null && _dirty;
             _deleteLabel.text = _confirmDelete ? "CONFIRM DELETE?" : "DELETE";
             _deleteLabel.color = _confirmDelete ? Theme.Danger : Theme.Text;
@@ -659,6 +661,11 @@ namespace BrawlTCG.UnityApp
                 _status.color = Theme.TextDim;
             }
             else if (playError == null) { _status.text = "Ready to play!"; _status.color = Theme.Success; }
+            else if (saveError == null && DeckRules.ValidateForOfflinePlay(_deck, _deckName) == null)
+            {
+                _status.text = $"Debug deck: plays offline without the deck rules. Online: {playError}";
+                _status.color = Theme.Gold;
+            }
             else { _status.text = saveError ?? playError; _status.color = saveError != null ? Theme.Danger : Theme.Gold; }
 
             DrawStats();
@@ -836,7 +843,7 @@ namespace BrawlTCG.UnityApp
             if (RefuseReadOnly()) return;
             if (_selected == null) { _app.Toast("Select a card first."); return; }
             if (_deckName == null) { _app.Toast("Create a deck first (NEW DECK)."); return; }
-            string error = DeckRules.CanAddCard(_deck, _selected.Id);
+            string error = DeckRules.CanAddCard(_deck, _selected.Id, _deckName);
             if (error != null) { _app.Toast(error); return; }
             _deck.Add(_selected.Id);
             _dirty = true;
@@ -857,7 +864,7 @@ namespace BrawlTCG.UnityApp
         void SaveDeck()
         {
             if (_deckName == null) return;
-            string error = DeckRules.ValidateForSave(_deck);
+            string error = DeckRules.ValidateForSave(_deck, _deckName);
             if (error != null) { _app.Toast(error); return; }
             try
             {
@@ -945,7 +952,7 @@ namespace BrawlTCG.UnityApp
             var dim = UI.FullPanel(_modal, new Color(Theme.Night.r, Theme.Night.g, Theme.Night.b, 0.72f), "Dim");
             UI.Clicks(dim.gameObject, e => Cancel()); // clicking outside = keep editing
 
-            string saveError = DeckRules.ValidateForSave(_deck);
+            string saveError = DeckRules.ValidateForSave(_deck, _deckName);
             const float w = 620;
             float h = saveError == null ? 440 : 380;
             var box = Theme.GlassPanel(dim.rectTransform, 960 - w / 2, 540 - h / 2, w, h, 28, "Unsaved");

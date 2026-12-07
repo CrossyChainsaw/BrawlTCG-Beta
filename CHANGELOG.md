@@ -1,5 +1,284 @@
 # Changelog
 
+## v1.17.0 Beta
+
+New looks for expensive cards, stages and Essence, a card that makes your legends immune, and a much stronger Star Speaker. **Can't play online with v1.16.x.**
+
+### New card
+
+- **Serene Night** (6 Essence, Nature battle card): your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards.
+
+### Card changes
+
+- **Star Speaker** costs 6 (was 4) and has 11 ATK, 16 HP (was 4 / 12). New attack: **Read the Stars** (needs 1 weapon of any kind, burns nothing: crafts a random Cosmic card that costs 2 or more).
+- **Deathcap** costs 7 (was 5) and gets **Orb Swing**. **Storm** needs 2 Orbs (was 3) and burns 1 (was 3), hits all enemy legends for ATK - 4 and **stuns them**.
+- **Snow Stalker** costs 6 (was 5) and has 20 HP (was 18).
+- **Kitsune Hattori** costs 5 (was 6) and has 12 ATK, 10 HP (was 15 / 13).
+- **Sozin's Comet** and **Full Eclipse** cost 5 (were 7).
+- **Space Time**: missing the extra draw costs health, like missing a normal draw.
+
+### Looks
+
+- **Full-art faces now start at 6 Essence** (were 8+), and many have their own look: embers for Fire, a galaxy for Cosmic legends, a forest with fireflies for Nature legends, a blizzard for Snow Stalker, and for battle cards a tarot card (Shadow), a spell circle (Magic), ice (Arctic), moonlight (Nature) and lightning (Wild).
+- **Essence** is the game's butterfly in a neon frame.
+- **Stages** are full art in a thin frame.
+- **Foil rim** on cards that cost 4 or 5.
+- **ATK and HP crests** on every legend, with its weapons between them.
+
+### Screens
+
+- **Dragging a card** only lights up the legends it can be played on.
+
+## v1.16.0 Beta
+
+Two new legends, a new look for the cards, sharper art and freezing that costs a weapon. **Can't play online with v1.15.x.**
+
+### New legends
+
+- **Fired-Up Lin Fei** (9 Essence, Fire): 14 ATK, 20 HP, Cannon / Katars. Gets **an additional attack every turn**. Cannon Blast, Slash and **Fire Dance** (2 Katars, burns 1: hits all enemy legends for ATK - 4 and sets them on fire).
+- **Bounty Hunter** (5 Essence, Wild): 12 ATK, 9 HP, Blasters / Orb. Shot, Double Shot and **Set Bounty** (burns 1 weapon of any kind: makes any legend Wanted, yours or your opponent's). Killing a Wanted legend crafts **an Essence card and a random battle card**.
+
+### Card changes
+
+- **Freeze weapons** (Chopsicle, Permafrost, Glacier's Grace, Frozen Edge) don't freeze by themselves anymore. They unlock a **FREEZE switch** on attacks that use their weapon type, which burns 1 more matching weapon.
+- **Weapon Throw** applies only the thrown weapon's effect (fire, bleed, stun or freeze).
+- **Psycho Power** stacks: every copy gives an additional attack.
+- **Promotion I** costs 3 (was 5). **Promotion II** costs 6 (was 8).
+- **Build a Snowman** (Alpine Kaya) doesn't burn a weapon anymore.
+
+### Looks
+
+- **Obsidian cards**: cards that cost 8 or more are full art under cut black stone, with a gleam.
+- **Foil rim** on the other cards that cost 5 or more.
+- **Name ribbon** on every card.
+- **New art** for The Rock, Fallout, Ymir's Breath and both Promotions, and **13 more cards in high resolution**.
+
+### Screens
+
+- **Attacks show status icons** for fire, bleed, stun and freeze.
+- **Random and drawn cards** are previewed as a labelled card back.
+- **The cost filter** in the deck builder goes up to 10.
+- **Decks named DEBUG_...** skip the deck rules offline and start every turn with 50 Essence.
+
+## v1.15.0 Beta
+
+Ten new cards, 32 new premade decks, a Settings screen and a harsher empty deck. **Can't play online with v1.14.x.**
+
+### New legends
+
+- **Star Speaker** (4 Essence, Cosmic): 4 ATK, 12 HP, Scythe / Orb. Scythe Slash, Orb Swing, and **Craft Shooting Star** (burns 1 Scythe).
+- **Spectral Guardian** (4 Essence, Cosmic): 1 ATK, 28 HP, Greatsword / Hammer. Stab, Slice, Swing and **Armor Up** (burns 1 weapon of any kind: +2 armor).
+- **Magic High Priestess** (5 Essence, Magic): the High Priestess with Magic art.
+
+### New battle cards
+
+- **Blood Shard** (2, Shadow): play it on your legend. It gets **+2/+2 every time a legend dies**.
+- **Psycho Power** (5, Magic): play it on your legend. It can **attack twice every turn**.
+- **Fireballs** (5, Fire): 5 damage to every opposing legend.
+- **Abracadabra** (2, Magic): returns one of your legends and every card on it to your hand.
+- **Shooting Star** (4, Cosmic): choose a legend from your deck and put it in your hand, then your deck is shuffled.
+
+### New stages
+
+- **Brawlfest** (2, Wild): whenever a legend dies, the player who killed it draws a card.
+- **Western Air Temple** (3, Wild): every legend's HP and attack are swapped. They swap back when the stage leaves.
+
+### Card changes
+
+- **High Priestess** loses Craft Cosmic Card. New attack: **Shift to Magic** (burns 1 weapon): she becomes a Magic legend, and the attack becomes **Shift to Cosmic**.
+- **Mastermind**: while in play, **the stage can't be changed** (stage cards, stage-setting attacks and legends).
+- **Enchantress**: when played, crafts an **Abracadabra**.
+- **Fallout** and **Final Form Petra's** explosion deal **100 damage to every legend**: armor blocks it.
+- **Burn, freeze, bleed and stun weapons** only work with attacks that use their weapon type: a Spark of Madness stuns with Rocket Lance attacks, not with a Scythe Slash.
+- **Beta Cupcake** can only be played on a legend with a status effect. **Adrenaline** only on a legend that already attacked this turn.
+
+### Rules
+
+- **No card at the start of your turn** (empty deck or full hand): 1 damage the first turn, then **1 more every turn in a row** (1, 2, 3...).
+
+### Decks
+
+- **32 new premade decks** replace the 40, each built around a strategy card, mostly a stage played 4 times. 8 per bot difficulty, and 8 in the starter pool.
+- **Your deck collection starts over**: unlocked decks are locked again and you get 3 new starter decks. Your own decks are kept.
+
+### Screens
+
+- **Settings** on the main menu, with a field for gift words.
+- **Burn and bleed damage** show a BURN or BLEED label on the legend.
+- **Picking from your deck or discard pile** shows the hovered card's attacks and abilities.
+- **Crafted cards** show next to the attack that crafts them, and Abracadabra shows **RETURNED** instead of K.O.
+- **Burn a Weapon** doesn't ask which weapon when there's only one to choose.
+
+## v1.14.0 Beta
+
+Stunning weapons, the Imposter, two new legends and fifteen new weapons. **Can't play online with v1.13.x.**
+
+### Imposter
+
+- **New battle card: Imposter** (1 Essence, Shadow). It puts a decoy on your field, disguised as a random legend you could have paid for.
+  - **Your opponent sees a normal legend being played**, and sees the full cost of that legend spent from your Essence. You really pay 1, so you can keep playing cards, but spending past what they think you have may give it away.
+  - The decoy **can't attack** and its abilities are off. **Any damage reveals it**: it is eliminated and the Imposter card goes to your discard pile.
+  - Only you see the **IMPOSTER** tag on it (#48).
+
+### Stunning weapons
+
+- **New weapon perk: stun.** Every hit that deals damage stuns the target, so it can't attack on its next turn (#77).
+- **Spark of Madness** (Shadow Rocket Lance), **Ani Electrode** (Cosmic Blasters), **Thermal Runaway** (Cosmic Spear) and **Circuit Breaker** (Shadow Hammer): 3 Essence, stun every target.
+- **Empress' Favor** (Fire Bow): 4 Essence, sets every target on fire and stuns it.
+
+### New cards
+
+- **Crow** (3 Essence, Shadow legend): 5 ATK, 1 HP, Katars. Wing Attack.
+- **High Priestess** (5 Essence, Cosmic legend): 8 ATK, 18 HP, Spear / Katars. Spear Stab, **Cosmic Slam** (2 Spears, +3), Slash and Craft Cosmic Card.
+- **Snow Globe** (3 Essence, Arctic battle card): freezes an opposing legend.
+- **Axe of 1000 Battles** (Fire Axe): 4 Essence, sets every target on fire and makes it bleed.
+- **Menace Maul** (Shadow Hammer): 3 Essence, makes every target bleed.
+- **Core Collapse** (Cosmic Rocket Lance), **Eldritch Core** (Nature Orb) and **Twinkling Justice** (Cosmic Axe): 2 Essence.
+- **Ship Wheel** (Arctic Axe), **Koa Wood Axe** (Wild Axe) and **Dwarven-Forged Axe** (Fire Axe): 1 Essence.
+
+### Card changes
+
+- **Owl Spirit** costs **4** (was 3).
+- **Power Punch** (Rayman) deals **+3** (was +4).
+- **Double Shot** (Hellshot Hattori) deals **+3** (was +5).
+
+## v1.13.0 Beta
+
+Burn a weapon for Essence, freeze toned down, and a help screen for every icon. **Can't play online with v1.12.x.**
+
+### Burn a Weapon
+
+- **New action:** open one of your legends and press **BURN A WEAPON**, then choose one of its weapons. It goes to your discard pile and you get **+1 Essence this turn**, whatever the weapon cost.
+  - Only before that legend attacks this turn. You can burn more than one.
+  - **A frozen legend that burns a weapon breaks free of the ice.**
+- The bot can burn weapons too.
+
+### Freeze changes
+
+- **Hitting a frozen legend only shatters the ice.** It no longer freezes it again, so a freezing attack or weapon can't keep a legend frozen turn after turn.
+- **Losing health doesn't break the ice.** Stage damage, burn and bleeding leave a frozen legend frozen; only a hit does.
+- **Leaves From the Vine** cures every legend of stun, freeze, burn and bleeding at the start of each turn, before healing it (nothing can be hit there, so a freeze would last as long as the stage).
+
+### Card changes
+
+- **Snowman Kor's Freeze** works with any weapon (Gauntlets or Hammer) and **burns 1 weapon** each time.
+- **Glacier's Grace** (Arctic Spear) is now a special weapon: **3** Essence, **freezes every target**.
+- **Snow Arrow** costs **3** Bow (was 2).
+- **Ymir's Breath** costs **8** (was 6).
+- **Beta Cupcake** costs **1** (was 3).
+
+### Match screen
+
+- **Icon help:** a **?** button next to the gear lists every icon in the game and what it means.
+
+### Online
+
+- **The intro coin flip can't be skipped in online matches** (#79).
+
+## v1.12.0 Beta
+
+Freezing and bleeding, special weapons that power up every attack, and 40 brand-new premade decks. **Can't play online with v1.11.x.**
+
+### Stunned, Frozen and Bleeding
+
+- **Stun is now two statuses.**
+  - **Stunned** (Blow a Kiss, Bubble): the legend can't attack on its next turn. Its abilities still work and you can still play cards on it.
+  - **Frozen** (Freeze, Snow Arrow, Ymir's Breath and the ice weapons): the legend can't attack, its abilities are off and its owner can't play cards on it, except Beta Cupcake. It **stays frozen until a hit or stage damage shatters it**.
+  - Freezing a stunned legend makes it frozen. A frozen legend can't be stunned on top.
+- **Bleeding** (new): a bleeding legend loses **2 HP every time it attacks**, until Beta Cupcake cures it.
+- **Mustafar:** while it's in play, **legends can't be frozen**. Playing it thaws every frozen legend.
+- **Armor** blocks the freeze of a freezing attack, and the burn, freeze or bleeding a special weapon adds, along with the hit.
+
+### Special weapons
+
+- **Special weapons cost 3 or more** and give every attack of the legend holding them an effect, on top of the elemental bonus.
+  - **Blazing Fire** (Blasters) and **The Firehawk** (Orb) now cost **3** and set every target on fire.
+  - **Frozen Edge** (Sword) now costs **3** and freezes every target.
+  - **Flashfire** (new, Fire Axe, 3): sets every target on fire.
+  - **Chopsicle** (new, Arctic Axe, 3): freezes every target.
+  - **Permafrost** (new, Arctic Axe, 4, **+3** elemental bonus): freezes every target and makes it bleed.
+- **New Arctic axes:** **Snow Shovel** (1) and **Goofy Goober** (2, +2).
+- When an attack burns weapons, the default choice and the bot keep a special weapon and burn a plain one first.
+
+### Card changes
+
+- **Owl Spirit:** 3 Essence, **5 ATK / 5 HP** (was 2 Essence, 3 / 3).
+- **Snowman Kor's Freeze** needs **1 Gauntlets** (was any weapon).
+- **Ymir's Breath** costs **6** (was 5) and freezes every enemy legend.
+
+### New premade decks
+
+- **All 64 premade decks are replaced by 40 new ones,** each built around one or two key cards and ranked in a 31,200-game round robin with the Hard bot (`docs/DECK_ANALYSIS_NEW40.md`).
+  - **Hard bot:** ranks 1–10. **Normal:** 11–20. **Easy:** 21–30.
+  - **Starter pool:** ranks 31–40.
+- **Old unlocks are gone:** bot decks you had unlocked are removed, and your starter decks are replaced by 3 decks from the new pool. Your own decks stay.
+
+### VS BOT
+
+- **Random deck:** once every bot deck is unlocked, the bot can play a random deck from everything you own (next to "Random bot deck"). The ALL DECKS list has both random options too.
+
+## v1.11.0 Beta
+
+A new mechanic, Armor, three new cards, a reward for beating every bot deck, and balance changes. **Can't play online with v1.10.x.**
+
+### Armor
+
+- **New mechanic:** each point of armor blocks one whole hit, whatever the damage, one-hit K.O.s included. It blocks hits from attacks and from damage battle cards (Snowball, Bouncy Bomb, Orb). A blocked hit uses up 1 armor, and a stun that comes with it is blocked too. With no armor left, hits do damage as usual.
+- Burn, stage damage, not being able to draw, Tombstone and Fallout ignore armor.
+- An armored legend shows a shield with its armor count, and **ARMOR** pops up when it blocks a hit.
+
+### New cards
+
+- **Full Armor** (Fire battle card, 5 Essence): gives one of your legends **2 armor**.
+- **Snow Stalker** (Arctic legend, 5 Essence, 8 ATK / 18 HP, Spear and Bow): **Spear Stab**; **Snow Arrow** (2x Bow, ATK-2, stuns the target); **Summon Owl Spirit** (1x Bow, puts an Owl Spirit on your field).
+- **Owl Spirit** (Arctic legend, 2 Essence, 3 ATK / 3 HP, Katars): **Wing Attack** (no weapons needed); **Icicle Throw** (1x Katars, burns it, ATK+5).
+
+### Card changes
+
+- **Forest Spirit** gets **Healing Arrow** (1x Bow): heals one of your legends by its ATK, and the spirit stays.
+- **Final Form Petra** costs **10** (was 9).
+- **Fallout** costs **9** (was 7).
+- **Death's Hour** costs **7** (was 5).
+- **<3** gives **+7 HP** (was +5).
+- **Breaker Shang:** 5 ATK / **3 HP** (was 5 / 4).
+- **The North Wind** is now called **North Wind**.
+
+### In a match
+
+- **Copies left in your deck:** click one of your own cards to see how many copies are still in your deck.
+- **Healing attacks show how much they heal**, and attacks that eliminate the legend using them say so.
+- An attack you can't use yet still shows its effect (like **STUNS TARGET**) next to what it needs.
+
+### VS BOT
+
+- **Beat every bot deck** and a celebration screen marks it. From then on you choose the deck the bot plays.
+
+## v1.10.0 Beta
+
+Card rebalance with three new attacks, and the Normal and Hard bots discard when they're stuck. **Can't play online with v1.9.x.**
+
+### New attacks
+
+- **Raymesis: Devour** (3x any weapon, burns 2): knocks out an enemy legend and heals Raymesis to full HP. Like the Gimps, it can't hit the player.
+- **Astro Commander: Silence** (3x any weapon, burns 3): sets the stage to Silent Galaxy.
+- **Dark Mage: Craft Scythe** (1x Orb, burns it): crafts a random Scythe.
+
+### Card changes
+
+- **Heatblast:** Burn is renamed **Incinerate** and is now ATK+2 (still sets the target on fire). Heatblast also gets **Shot**.
+- **Ulgrim** gets **Lance Poke**.
+- **Faerie Queen** loses Blow a Kiss and gets Greatsword **Stab**.
+- **Blow a Kiss** needs 1 weapon of any kind (was 2). Briar Rose and Demon Bride keep it.
+- **Fury Shang:** 4 ATK / 8 HP (was 6 / 6).
+- **Meltdown** is ATK+8 (was +7).
+- **Flamethrower** is ATK+3 (was +4).
+- **Did Shaw Win Yet?** crafts 2x The Rock (was 3).
+- **Snowman Kor:** when eliminated, its owner gets a Snowball.
+
+### VS BOT
+
+- **The Normal and Hard bots discard when stuck:** when their hand is full (15 cards, so they can't draw) and none of their cards can be played, they discard one before ending the turn, once per turn: a card they hold two of, otherwise a random one. Essence only goes when nothing else can.
+
 ## v1.9.0 Beta
 
 Single-weapon legends, choose which weapons an attack burns, and a Weapon Throw every legend can use. **Can't play online with v1.8.x.**

@@ -17,6 +17,16 @@ namespace BrawlTCG.Core
         public int WeaponOneAmount { get; }
         public int WeaponOneBurnAmount { get; }
         public Weapon? WeaponTwo { get; }
+
+        /// <summary>
+        /// Whether a weapon of this kind takes part in the attack, so its perk (burn, freeze, bleed, stun) applies:
+        /// the attack names it (Scythe Slash uses scythes, Phantom Slash swords even at 0x), or it takes weapons of
+        /// any kind (Weapon Throw, Freeze). An attack that needs no weapon at all (Wing Attack, 0x Any) uses none.
+        /// </summary>
+        public bool UsesWeapon(Weapon weapon) =>
+            WeaponOne == weapon || WeaponTwo == weapon
+            || (WeaponOne == Weapon.Any && WeaponOneAmount > 0)
+            || (WeaponTwo == Weapon.Any && WeaponTwoAmount > 0);
         public int WeaponTwoAmount { get; }
         public int WeaponTwoBurnAmount { get; }
         public bool FriendlyFire { get; }
@@ -24,6 +34,8 @@ namespace BrawlTCG.Core
         public bool MultiHit { get; }
         /// <summary>Resolves immediately without a target.</summary>
         public bool InstaEffect { get; }
+        /// <summary>Targets one legend on either side, yours or your opponent's (Set Bounty). See <see cref="AttackMode.AnyLegend"/>.</summary>
+        public bool AnySide { get; }
 
         /// <summary>What kind of attack this is; Silent Galaxy only blocks <see cref="AttackKind.Strike"/>.</summary>
         public AttackKind Kind { get; }
@@ -35,13 +47,18 @@ namespace BrawlTCG.Core
         public string EffectText { get; }
         /// <summary>Damage that ignores the legend's ATK and gets no elemental bonus (Weapon Throw). Null for normal attacks.</summary>
         public int? FixedDamage { get; }
+        /// <summary>Healing attacks: they heal the target by the legend's ATK plus this. Null for attacks that don't heal.</summary>
+        public int? HealBonus { get; }
+        /// <summary>How much this attack heals when <paramref name="attacker"/> uses it (0 if it doesn't heal).</summary>
+        public int HealAmount(LegendCard attacker) => HealBonus == null ? 0 : Math.Max(0, attacker.Power + HealBonus.Value);
 
         public Attack(string name, int attackModifier, Weapon weaponOne, int weaponOneAmount, AttackAction execute,
             int weaponOneBurnAmount = 0, Weapon? weaponTwo = null, int weaponTwoAmount = 0, int weaponTwoBurnAmount = 0,
             bool friendlyFire = false, bool multiHit = false, bool instaEffect = false, bool oneHitKO = false,
             Func<Game, LegendCard, string> precondition = null, AttackKind kind = AttackKind.Strike, string effectText = null,
-            int? fixedDamage = null)
+            int? fixedDamage = null, int? healBonus = null, bool anySide = false)
         {
+            AnySide = anySide;
             Name = name;
             AttackModifier = attackModifier;
             WeaponOne = weaponOne;
@@ -59,6 +76,36 @@ namespace BrawlTCG.Core
             Kind = kind;
             EffectText = effectText;
             FixedDamage = fixedDamage;
+            HealBonus = healBonus;
+        }
+
+        /// <summary>The attack freezes on its own (Freeze, Snow Arrow): a freeze weapon offers nothing more.</summary>
+        public bool Freezes { get; private set; }
+        /// <summary>
+        /// The player chose to freeze with a freeze weapon (see <see cref="Game.CanChooseFreeze"/>): this copy of the
+        /// attack burns 1 more weapon and its hits freeze. Without the choice, freeze weapons don't freeze.
+        /// </summary>
+        public bool FreezeChosen { get; private set; }
+
+        /// <summary>Marks a printed attack that freezes by itself.</summary>
+        internal Attack MarkFreezes()
+        {
+            Freezes = true;
+            return this;
+        }
+
+        /// <summary>
+        /// This attack with the freeze chosen: 1 more weapon burned, from the requirement <paramref name="slotTwo"/> names
+        /// (the one the freeze weapon fits).
+        /// </summary>
+        internal Attack WithFreeze(bool slotTwo)
+        {
+            var copy = new Attack(Name, AttackModifier, WeaponOne, WeaponOneAmount, _execute,
+                WeaponOneBurnAmount + (slotTwo ? 0 : 1), WeaponTwo, WeaponTwoAmount, WeaponTwoBurnAmount + (slotTwo ? 1 : 0),
+                FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus, AnySide);
+            copy.Freezes = Freezes;
+            copy.FreezeChosen = true;
+            return copy;
         }
 
         public void Execute(LegendCard attacker, object target, Game game)

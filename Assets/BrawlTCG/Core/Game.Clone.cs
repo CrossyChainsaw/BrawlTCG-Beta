@@ -35,6 +35,9 @@ namespace BrawlTCG.Core
                 p.SetHealth(src.Health, src.MaxHealth);
                 p.Essence = src.Essence;
                 p.PlayedEssenceCardThisTurn = src.PlayedEssenceCardThisTurn;
+                p.BluffEssence = src.BluffEssence;
+                p.NoDrawStreak = src.NoDrawStreak;
+                p.DebugTurnEssence = src.DebugTurnEssence;
                 players[i] = p;
             }
 
@@ -51,6 +54,7 @@ namespace BrawlTCG.Core
                     List<Card> stacked = legend.StackedCards;
                     legend.ReplaceStackedCards(new List<Card>(stacked.Count));
                     foreach (Card s in stacked) legend.StackedCards.Add(MapCard(s));
+                    if (legend.ImposterSource != null) legend.ImposterSource = (BattleCard)MapCard(legend.ImposterSource);
                 }
                 return fresh;
             }

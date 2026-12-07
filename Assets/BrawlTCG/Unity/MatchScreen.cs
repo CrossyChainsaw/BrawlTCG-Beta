@@ -68,7 +68,17 @@ namespace BrawlTCG.UnityApp
         LegendCard _targetAttacker;
         int _targetAttackIndex = -1;
         bool _targetOwnSide;
+        /// <summary>Targeting a legend on either side (Set Bounty).</summary>
+        bool _targetAnySide;
+        bool _targetFreeze;
         bool Targeting => _targetAttacker != null;
+
+        /// <summary>Attacks the player switched the freeze on for (freeze weapons): legend and attack index.</summary>
+        readonly HashSet<(LegendCard legend, int attack)> _freezeOn = new HashSet<(LegendCard, int)>();
+
+        /// <summary>Whether the attack is set to freeze (switched on, and still possible).</summary>
+        bool FreezeOn(LegendCard legend, int index) =>
+            _freezeOn.Contains((legend, index)) && Game.CanChooseFreeze(legend, legend.AttackAt(index));
 
         Card _detailCard;
 
@@ -184,6 +194,7 @@ namespace BrawlTCG.UnityApp
         {
             if (_stageBackdrops == null) return;
             string art = StageVisuals ? _game.ActiveStage?.Art : null;
+            if (art == "SozinsComet" || art == "LeavesFromTheVine") art += "Board"; // the card's picture is cut to fit the card: the board has the whole one
             Texture2D tex = art != null ? Art.Get(art) : null;
             if (tex == null) art = null;
             if (art == _stageBackdropArt) return;
@@ -442,7 +453,8 @@ namespace BrawlTCG.UnityApp
 
             // Essence crystals
             int total = p.EssenceField.Count;
-            int available = p.Essence;
+            // Imposter (#48): the opponent sees the full cost of the legend it pretends to be as spent.
+            int available = p.Index == _viewer ? p.Essence : p.ShownEssence;
             // Past 44, each extra Essence makes a crystal gold (two in one slot), from the first slot on. Spending uses up
             // the gold first (gold turns back to purple), then the purple crystals go dim.
             int shown = Mathf.Min(Mathf.Max(total, available), MaxGems);
@@ -514,18 +526,19 @@ namespace BrawlTCG.UnityApp
                 int shown = Mathf.Min(legend.StackedCards.Count, 4);
                 // Darkened: used up this turn, or (your side) waiting for the opponent's turn to end.
                 bool idle = bottom && WaitingForOpponent;
-                bool spent = idle || legend.AttackedThisTurn && p == _game.ActivePlayer && !legend.IsStunned;
+                bool spent = idle || legend.AttackedThisTurn && p == _game.ActivePlayer && !legend.IsStunned && !legend.IsFrozen;
                 for (int k = shown - 1; k >= 0; k--)
                 {
                     CardView stacked = AddCard(legend.StackedCards[k], true, x, y - 14 * (k + 1), p, BoardZone.Stacked, k);
                     if (spent) stacked.SetDimmed(true); // darkened together with their legend
                 }
 
-                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned);
+                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned && !legend.IsFrozen);
                 _legendViews.Add(view);
+                if (ShowsImposter(legend)) view.AddStatus("IMPOSTER", ImposterTag, Color.white);
 
                 if (idle) view.SetDimmed(true);
-                if (legend.IsStunned) { /* ribbon is painted on the card */ }
+                if (legend.IsStunned || legend.IsFrozen) { /* ribbon is painted on the card */ }
                 else if (legend.AttackedThisTurn && p == _game.ActivePlayer)
                 {
                     // Used up for this turn: darkened so it reads at a glance (no label needed).
@@ -558,8 +571,8 @@ namespace BrawlTCG.UnityApp
             if (Targeting)
             {
                 Attack attack = _targetAttacker.AttackAt(_targetAttackIndex);
-                string side = _targetOwnSide ? "one of your legends" : "an enemy legend";
-                Theme.Label(t, attack.Name.ToUpperInvariant(), 28, Theme.Gold, 28, 10, 600, 40, TextAnchor.MiddleLeft, display: true);
+                string side = _targetAnySide ? "any legend" : _targetOwnSide ? "one of your legends" : "an enemy legend";
+                Theme.Label(t, attack.Name.ToUpperInvariant() + (_targetFreeze ? "  +  FREEZE" : ""), 28, Theme.Gold, 28, 10, 600, 40, TextAnchor.MiddleLeft, display: true);
                 Theme.Label(t, $"Click {side} to target it.  Right-click or Esc to cancel.", 17, Theme.Text, 28, 48, 700, 30, TextAnchor.MiddleLeft);
                 Theme.Ghost(t, "CANCEL", Strip.width - 200, 20, 176, 52, () => { CancelTargeting(); Refresh(); }, 20);
                 return;
@@ -815,8 +828,9 @@ namespace BrawlTCG.UnityApp
                         if (_game.Validate(GameCommand.PlayWeapon(pi, hand, l)) == null) return true;
                     return false;
                 default:
-                    // A discard pick (Afterlife) targets a discard-pile index, the rest a legend on the field.
-                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count : Game.MaxLegendsOnField;
+                    // A pile pick targets a discard-pile (Afterlife) or deck (Shooting Star) index, the rest a legend on the field.
+                    int last = card is BattleCard b && b.PicksFromDiscard ? p.DiscardPile.Count
+                        : card is BattleCard d && d.PicksFromDeck ? p.Deck.Count : Game.MaxLegendsOnField;
                     for (int t = -1; t < last; t++)
                         if (_game.Validate(GameCommand.PlayBattle(pi, hand, t)) == null) return true;
                     return false;
@@ -828,6 +842,7 @@ namespace BrawlTCG.UnityApp
         void DrawCorner()
         {
             GearButton(_board, 1840, 20, 56);
+            HelpButton(_board, 1772, 20, 56); // explains every icon
             var help = Theme.GlassPanel(_board, 1508, 864, 388, 196, 20, "Help");
             help.raycastTarget = false;
             Theme.Label(help.transform, "HOW TO PLAY", 15, Theme.Gold, 20, 14, 340, 20, display: true);
@@ -883,7 +898,8 @@ namespace BrawlTCG.UnityApp
             {
                 if (view.Zone == BoardZone.PlayingField && view.Card is LegendCard target && IsValidAttackTarget(_game.Players[view.PlayerIndex], target))
                 {
-                    SubmitAttack(_targetAttacker, _targetAttackIndex, view.Index);
+                    SubmitAttack(_targetAttacker, _targetAttackIndex,
+                        _targetAnySide ? Game.AnyLegendTargetIndex(_targetAttacker.Owner, target) : view.Index, _targetFreeze);
                 }
                 return;
             }
@@ -897,9 +913,12 @@ namespace BrawlTCG.UnityApp
         int _pileViewPlayer = -1;
         bool PileViewOpen => _pileViewPlayer >= 0;
 
-        /// <summary>The Afterlife being played: the discard pile is open to pick a legend for it (null otherwise).</summary>
+        /// <summary>The Afterlife (discard pile) or Shooting Star (deck) being played: the pile is open to pick a legend
+        /// for it (null otherwise).</summary>
         Card _pilePick;
         const string PickPrompt = "Pick a legend from your discard pile.";
+        const string DeckPickPrompt = "Pick a legend from your deck.";
+        bool PickingFromDeck => _pilePick is BattleCard b && b.PicksFromDeck;
 
         /// <summary>Every card in a player's discard pile, newest first. Hover for the full card, click to open its details.</summary>
         void ShowDiscardPile(int playerIndex)
@@ -907,10 +926,13 @@ namespace BrawlTCG.UnityApp
             Player p = _game.Players[playerIndex];
             UI.Clear(_pileView);
             // A pick only stays open while it can still be made (it's still your turn and the card is still in hand).
-            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick) || !p.DiscardPile.Any(c => c is LegendCard)))
+            if (_pilePick != null && (!CanAct || _pilePick.Owner != p || !p.Hand.Contains(_pilePick)
+                    || !(PickingFromDeck ? p.Deck : p.DiscardPile).Any(c => c is LegendCard)))
                 _pilePick = null;
             bool picking = _pilePick != null;
-            if (p.DiscardPile.Count == 0) { _pileViewPlayer = -1; return; }
+            bool deck = PickingFromDeck;
+            List<Card> pile = deck ? p.Deck : p.DiscardPile;
+            if (pile.Count == 0) { _pileViewPlayer = -1; return; }
             _pileViewPlayer = playerIndex;
 
             var dim = UI.FullPanel(_pileView, new Color(Theme.Night.r, Theme.Night.g, Theme.Night.b, 0.72f), "Dim");
@@ -925,7 +947,10 @@ namespace BrawlTCG.UnityApp
             if (picking)
             {
                 Theme.Label(t, $"{_pilePick.Name.ToUpperInvariant()}  ·  PICK A LEGEND", 36, Theme.Gold, 36, 24, W - 140, 50, display: true);
-                Theme.Label(t, "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL", 15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
+                Theme.Label(t, deck
+                        ? "YOUR DECK, SORTED  ·  CLICK A LEGEND TO PUT IT IN YOUR HAND, THEN THE DECK IS SHUFFLED  ·  CLICK OUTSIDE OR ESC TO CANCEL"
+                        : "CLICK A LEGEND TO RETURN IT TO YOUR HAND  ·  CLICK OUTSIDE OR ESC TO CANCEL",
+                    15, Theme.TextDim, 38, 76, W - 80, 22, display: true);
             }
             else
             {
@@ -959,11 +984,17 @@ namespace BrawlTCG.UnityApp
 
             // The full-size card appears right of the panel.
             var previewAt = new Vector2(X + W + 24, (1080 - CardView.H * 1.9f) / 2);
-            for (int i = p.DiscardPile.Count - 1; i >= 0; i--)
+            // The discard pile newest first. The deck is sorted (legends first, then by cost and name) so that
+            // looking and cancelling doesn't reveal the draw order.
+            IEnumerable<int> order = deck
+                ? Enumerable.Range(0, pile.Count).OrderBy(k => pile[k] is LegendCard ? 0 : 1).ThenBy(k => pile[k].Cost).ThenBy(k => pile[k].Name).ThenBy(k => pile[k].Id)
+                : Enumerable.Range(0, pile.Count).Reverse();
+            foreach (int i in order)
             {
-                Card card = p.DiscardPile[i];
+                Card card = pile[i];
                 var cell = UI.Rect(card.Name, content);
                 CardView thumb = CardPeek.Create(cell, card, 0, 0, Scale, _drag, previewAt);
+                thumb.GetComponent<CardPeek>().Extra = c => PileCardInfo(c, previewAt.x + CardView.W * 1.9f + 16);
                 if (!picking)
                     UI.Clicks(thumb.gameObject, _ => { CloseDiscardPile(); OpenDetail(card); });
                 else if (card is LegendCard)
@@ -975,6 +1006,58 @@ namespace BrawlTCG.UnityApp
                 else
                     thumb.SetDimmed(true, 0.8f); // only legends can be picked
             }
+        }
+
+        /// <summary>
+        /// The pile view's hover column, right of the enlarged card: a legend's attacks and abilities (as in the detail
+        /// panel), or another card's abilities. Clicking a card while picking picks it, so this is the only place to read them.
+        /// </summary>
+        GameObject PileCardInfo(Card card, float x)
+        {
+            float w = App.Width - x - 16;
+            var panel = Theme.GlassPanel(_drag, x, 120, w, 840, 22, "PileCardInfo");
+            panel.color = new Color32(11, 14, 34, 245);
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            Transform t = panel.transform;
+            float y = 20, iw = w - 36;
+            var name = Theme.Label(t, card.Name.ToUpperInvariant(), 24, Theme.Text, 18, y, iw, 34, display: true);
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 14;
+            name.resizeTextMaxSize = 24;
+            y += 38;
+            if (card is LegendCard legend)
+            {
+                Theme.Label(t, $"ATK {legend.Power}  ·  HP {legend.BaseHealth}  ·  {legend.WeaponText(Pretty).ToUpperInvariant()}", 14, Theme.TextDim, 18, y, iw, 20, display: true);
+                y += 34;
+                Theme.Label(t, "ATTACKS", 16, Theme.Gold, 18, y, iw, 22, display: true);
+                y += 28;
+                if (legend.Attacks.Count == 0)
+                {
+                    Theme.Label(t, "This legend has no attacks.", 17, Theme.TextDim, 18, y, iw, 30);
+                    y += 40;
+                }
+                for (int i = 0; i < legend.Attacks.Count; i++)
+                {
+                    AttackRow(t, legend, i, 18, y, iw);
+                    y += 82;
+                }
+            }
+            string abilities = TriggerIcons.SplitCardText(card).abilities;
+            if (!string.IsNullOrWhiteSpace(abilities))
+            {
+                Theme.Label(t, "ABILITIES", 16, Theme.Gold, 18, y + 4, iw, 22, display: true);
+                y += 30 + TriggerIcons.PaintAbilities(t, abilities, 18, y + 30, iw, 160, 16, 11, Theme.Text) + 12;
+            }
+            else if (!(card is LegendCard))
+            {
+                var text = Theme.Label(t, card.Description, 17, Theme.Text, 18, y, iw, 200);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                y += 200;
+            }
+            UI.Place(panel.rectTransform, x, 120, w, Mathf.Min(840, y + 12));
+            if (t.Find("Outline") is RectTransform outline) UI.Place(outline, 0, 0, w, Mathf.Min(840, y + 12));
+            foreach (Graphic g in panel.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            return panel.gameObject;
         }
 
         /// <summary>Plays the Afterlife on the legend at discard-pile <paramref name="index"/>.</summary>
@@ -996,6 +1079,8 @@ namespace BrawlTCG.UnityApp
         bool IsValidAttackTarget(Player side, LegendCard legend)
         {
             if (!Targeting) return false;
+            if (Game.IsImmuneTo(_targetAttacker.Owner, legend)) return false; // Serene Night
+            if (_targetAnySide) return !Game.IsWanted(legend); // Set Bounty: any legend not Wanted yet
             Player wanted = _targetOwnSide ? _targetAttacker.Owner : _game.GetOpponent(_targetAttacker.Owner);
             return side == wanted && (_targetOwnSide || _game.WantedAllows(legend)); // Wanted legends must be attacked first
         }
@@ -1004,6 +1089,8 @@ namespace BrawlTCG.UnityApp
         {
             _targetAttacker = null;
             _targetAttackIndex = -1;
+            _targetFreeze = false;
+            _targetAnySide = false;
             StopTargetLine();
         }
 
@@ -1018,6 +1105,7 @@ namespace BrawlTCG.UnityApp
             {
                 if (_zoneOutlines.TryGetValue((zone, player), out Image line)) line.gameObject.SetActive(true);
             }
+            // Legends only light up when the card can really be played on them (Adrenaline: only those that attacked).
             switch (card.Type)
             {
                 case CardType.Essence: Show(BoardZone.EssenceField, me); break;
@@ -1025,7 +1113,7 @@ namespace BrawlTCG.UnityApp
                 case CardType.Legend: Show(BoardZone.PlayingField, me); break;
                 case CardType.Weapon:
                     foreach (CardView v in _legendViews)
-                        if (v.PlayerIndex == me && ((LegendCard)v.Card).HasWeapon(((WeaponCard)card).Weapon)) v.SetGlow(DropZoneGlow);
+                        if (v.PlayerIndex == me && _game.Validate(GameCommand.PlayWeapon(me, view.Index, v.Index)) == null) v.SetGlow(DropZoneGlow);
                     break;
                 case CardType.Battle:
                     var battle = (BattleCard)card;
@@ -1038,7 +1126,7 @@ namespace BrawlTCG.UnityApp
                     {
                         int side = battle.FriendlyFire ? me : enemy;
                         foreach (CardView v in _legendViews)
-                            if (v.PlayerIndex == side) v.SetGlow(DropZoneGlow);
+                            if (v.PlayerIndex == side && _game.Validate(GameCommand.PlayBattle(me, view.Index, v.Index)) == null) v.SetGlow(DropZoneGlow);
                     }
                     break;
             }
@@ -1100,12 +1188,13 @@ namespace BrawlTCG.UnityApp
                     if (!Over(BoardZone.PlayingField, me, screen)) return false;
                     int legend = LegendUnder(me, screen);
                     return legend >= 0 && Submit(GameCommand.PlayWeapon(me, hand, legend));
-                case BattleCard battle when battle.PicksFromDiscard:
+                case BattleCard battle when battle.PicksFromPile:
                 {
-                    // Afterlife: dropping it opens your discard pile to pick the legend; nothing is played until you do.
+                    // Afterlife / Shooting Star: dropping it opens your discard pile / deck to pick the legend; nothing is
+                    // played until you do.
                     if (!Over(BoardZone.PlayingField, me, screen) && !Over(BoardZone.PlayingField, enemy, screen)) return false;
                     string why = _game.Validate(GameCommand.PlayBattle(me, hand, -1));
-                    if (why != PickPrompt) { _app.Toast(why); return false; }
+                    if (why != (battle.PicksFromDeck ? DeckPickPrompt : PickPrompt)) { _app.Toast(why); return false; }
                     _pilePick = card;
                     ShowDiscardPile(me);
                     return false; // the card stays in the hand until a legend is picked
@@ -1129,6 +1218,28 @@ namespace BrawlTCG.UnityApp
         }
 
         // ───────────────────────────── Detail panel (DetailedCardControl) ─────────────────────────────
+
+        static readonly Color ImposterTag = new Color32(120, 60, 170, 235);
+
+        /// <summary>Imposter (#48): only the decoy's owner, looking at their own side, may see that it is one.</summary>
+        bool ShowsImposter(LegendCard legend) => legend.IsImposter && legend.Owner != null && legend.Owner.Index == _viewer;
+
+        /// <summary>Whether a perk weapon on the legend that this attack uses gives it <paramref name="perk"/>.</summary>
+        static bool HasPerk(LegendCard legend, WeaponPerk perk, Attack attack)
+        {
+            foreach (WeaponCard w in legend.StackedWeapons)
+                if (w.HasPerk(perk) && attack.UsesWeapon(w.Weapon)) return true;
+            return false;
+        }
+
+        /// <summary>How many cards with the same id as <paramref name="card"/> are still in its owner's deck.</summary>
+        static int CopiesInDeck(Card card)
+        {
+            int n = 0;
+            foreach (Card c in card.Owner.Deck)
+                if (c.Id == card.Id) n++;
+            return n;
+        }
 
         void CloseDetail()
         {
@@ -1190,7 +1301,8 @@ namespace BrawlTCG.UnityApp
             var close = Theme.Ghost(t, "×", W - 62, 18, 44, 44, CloseDetail, 30);
             close.GetComponentInChildren<Text>().font = Theme.Body;
 
-            CardView big = CardView.Create(t, card, true, 24, 24, 1.9f, card is LegendCard l0 && l0.IsStunned);
+            CardView big = CardView.Create(t, card, true, 24, 24, 1.9f, card is LegendCard l0 && l0.IsStunned && !l0.IsFrozen);
+            if (card is LegendCard li && ShowsImposter(li)) big.AddStatus("IMPOSTER", ImposterTag, Color.white);
             foreach (Graphic g in big.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
 
             // Info column
@@ -1202,7 +1314,12 @@ namespace BrawlTCG.UnityApp
             name.resizeTextMaxSize = 30;
             string type = card is WeaponCard wc ? $"{card.Type} · {wc.Weapon}" : $"{card.Type} · {card.Element}";
             Theme.Label(t, type.ToUpperInvariant(), 15, CardArt.Accent(card.Element), ix, 150, iw, 20, display: true);
-            Theme.Label(t, $"Cost {card.Cost}" + (card.Owner != null ? $"  ·  {card.Owner.Name}" : ""), 15, Theme.TextDim, ix, 172, iw, 20);
+            // Your own cards: how many copies are still in your deck (never shown for the opponent's cards: hidden info).
+            bool mine = card.Owner != null && card.Owner.Index == _viewer && IsLocallyControlled(card.Owner.Index);
+            string owner = card.Owner == null ? ""
+                : mine ? $"  ·  {CopiesInDeck(card)} left in your deck"
+                : $"  ·  {card.Owner.Name}";
+            Theme.Label(t, $"Cost {card.Cost}" + owner, 15, Theme.TextDim, ix, 172, iw, 20);
 
             // Made during the match (crafted, summoned, set by an effect): say by what.
             float top = 206;
@@ -1220,6 +1337,10 @@ namespace BrawlTCG.UnityApp
                 // chips leave no room there, it goes after the legend's own attacks instead.
                 bool throwHere = legend.OnPlayingField && top + 92 + WeaponThrowH <= 404;
                 if (throwHere) WeaponThrowButton(t, legend, ix, top + 92, iw);
+                // Burn a Weapon goes right under Weapon Throw when there is room; otherwise after the attacks, like the throw.
+                float burnY = top + 92 + WeaponThrowH + 6;
+                bool burnHere = throwHere && burnY + BurnWeaponH <= 412;
+                if (burnHere) BurnWeaponButton(t, legend, ix, burnY, iw);
 
                 float y = 418;
                 Theme.Label(t, "ATTACKS", 16, Theme.Gold, 24, y, 300, 22, display: true);
@@ -1239,13 +1360,18 @@ namespace BrawlTCG.UnityApp
                     AttackRow(t, legend, legend.WeaponThrowIndex, 24, y, W - 48);
                     y += 82;
                 }
+                if (legend.OnPlayingField && !burnHere)
+                {
+                    BurnWeaponButton(t, legend, 24, y, W - 48);
+                    y += BurnWeaponH + 12;
+                }
 
                 string effects = TriggerIcons.SplitCardText(legend).abilities;
                 if (!string.IsNullOrWhiteSpace(effects))
                 {
-                    // A stunned legend's abilities are turned off (Game skips its triggers): shown dimmed.
-                    bool off = legend.IsStunned && legend.OnPlayingField;
-                    Theme.Label(t, off ? "ABILITIES  ·  OFF WHILE STUNNED" : "ABILITIES", 16, off ? Theme.TextDim : Theme.Gold, 24, y + 4, 400, 22, display: true);
+                    // A frozen legend's abilities are turned off (Game skips its triggers): shown dimmed.
+                    bool off = legend.IsFrozen && legend.OnPlayingField;
+                    Theme.Label(t, off ? "ABILITIES  ·  OFF WHILE FROZEN" : "ABILITIES", 16, off ? Theme.TextDim : Theme.Gold, 24, y + 4, 400, 22, display: true);
                     int[] mentioned = CardReferences.For(card);
                     float textW = W - 48;
                     if (mentioned != null)
@@ -1313,7 +1439,7 @@ namespace BrawlTCG.UnityApp
             return y + 44;
         }
 
-        const string BuffHex = "#8CFFA0", DebuffHex = "#FF8C8C", StatusHex = "#F5C04A", FireHex = "#FFA060", SpentHex = "#B4B9D2", WantedHex = "#E8C48C";
+        const string BuffHex = "#8CFFA0", DebuffHex = "#FF8C8C", StatusHex = "#F5C04A", FireHex = "#FFA060", SpentHex = "#B4B9D2", WantedHex = "#E8C48C", ArmorHex = "#96BEEB", BloodHex = "#FF5A6E", IceHex = "#96D7FF";
 
         /// <summary>One EFFECTS row: its icon, the full text, and a shorter text for when rows go two to a line.</summary>
         readonly struct EffectRow
@@ -1330,6 +1456,37 @@ namespace BrawlTCG.UnityApp
         List<EffectRow> LegendEffects(LegendCard legend)
         {
             var rows = new List<EffectRow>();
+            if (ShowsImposter(legend))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.NoStrikes,
+                    Line(StatusHex, "Imposter", null, "can't attack, abilities off, any damage eliminates it"),
+                    Line(StatusHex, "Imposter", null, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Burn)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
+                    Line(FireHex, $"{Pretty(w.Weapon)} attacks set targets on fire", w.Name, null),
+                    Line(FireHex, "Fiery attacks", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Bleed)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
+                    Line(BloodHex, $"{Pretty(w.Weapon)} attacks make targets bleed", w.Name, null),
+                    Line(BloodHex, "Bleeding attacks", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Freeze)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
+                    Line(IceHex, $"{Pretty(w.Weapon)} attacks can freeze", w.Name, "switch FREEZE on: burns 1 more weapon (or throw this weapon)"),
+                    Line(IceHex, "Can freeze", w.Name, null)));
+            foreach (WeaponCard w in legend.StackedWeapons.Where(w => w.HasPerk(WeaponPerk.Stun)).Take(1))
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
+                    Line(StatusHex, $"{Pretty(w.Weapon)} attacks stun targets", w.Name, null),
+                    Line(StatusHex, "Stunning attacks", w.Name, null)));
+            if (legend.IsProtected)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Armor,
+                    Line(ArmorHex, "Immune", "Serene Night", $"can't lose health or be attacked, until {legend.Owner.Name}'s next turn"),
+                    Line(ArmorHex, "Immune", "Serene Night", null)));
+            if (legend.Armor > 0)
+            {
+                string hits = legend.Armor == 1 ? "the next hit" : $"the next {legend.Armor} hits";
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Armor,
+                    Line(ArmorHex, $"Armor {legend.Armor}", null, $"blocks {hits} from attacks and damage cards, whatever the damage"),
+                    Line(ArmorHex, $"Armor {legend.Armor}", null, null)));
+            }
             if (!legend.CanAttack)
             {
                 // Silent Galaxy (non-Cosmic legends) or Leaves From the Vine (everyone).
@@ -1339,14 +1496,22 @@ namespace BrawlTCG.UnityApp
                     Line(DebuffHex, "Can't deal damage", stage, leaves ? "no legend can deal damage" : "only Cosmic legends can deal damage"),
                     Line(DebuffHex, "Can't deal damage", stage, null)));
             }
+            if (legend.IsFrozen)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Frozen,
+                    Line(IceHex, "Frozen", legend.FrozenBy, "no attacks, no cards on it, abilities off; the next hit shatters it (losing health doesn't)"),
+                    Line(IceHex, "Frozen", legend.FrozenBy, null)));
             if (legend.IsStunned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
-                    Line(StatusHex, "Stunned", legend.StunnedBy, "skips its next attack, abilities off"),
+                    Line(StatusHex, "Stunned", legend.StunnedBy, "skips its next attack; abilities and cards still work"),
                     Line(StatusHex, "Stunned", legend.StunnedBy, null)));
             if (Game.IsWanted(legend))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Wanted,
                     Line(WantedHex, "Wanted", "Wanted", "the opponent can only attack Wanted legends"),
                     Line(WantedHex, "Wanted", "Wanted", null)));
+            if (legend.IsBleeding)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
+                    Line(BloodHex, "Bleeding", legend.BleedingBy, $"-{LegendCard.BleedDamage} HP every time it attacks"),
+                    Line(BloodHex, $"Bleeding  -{LegendCard.BleedDamage} HP per attack", legend.BleedingBy, null)));
             if (legend.IsBurned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
                     Line(FireHex, "Burned", legend.BurnedBy, "-1 HP at the start of each of its turns"),
@@ -1469,7 +1634,8 @@ namespace BrawlTCG.UnityApp
 
         void AttackRow(Transform t, LegendCard legend, int index, float x, float y, float w)
         {
-            Attack attack = legend.AttackAt(index);
+            bool freezeOn = FreezeOn(legend, index);
+            Attack attack = Game.AttackFor(legend, index, freezeOn);
             bool meets = attack.MeetsWeaponRequirements(legend);
             string reason = null;
             if (!meets) reason = "Needs " + RequirementText(attack);
@@ -1497,21 +1663,33 @@ namespace BrawlTCG.UnityApp
             if (attack.WeaponTwo != null)
                 ix = RequirementChip(rt, attack.WeaponTwo.Value, attack.WeaponTwoAmount, attack.WeaponTwoBurnAmount, ix, alpha);
 
+            // What the attack does to its target (fire, bleed, stun, freeze) as icons left of the damage; they narrow the text.
+            float textW = w - ix - 120;
+            float icons = StatusIcons(rt, legend, index, attack, freezeOn, w - 120, 74, alpha);
+            if (icons > 0) textW -= icons + 8;
+
             // Name + tags / reason
-            var name = Theme.Label(rt, attack.Name, 22, new Color(1, 1, 1, alpha), ix + 6, 8, w - ix - 120, 30, TextAnchor.MiddleLeft, display: true);
+            var name = Theme.Label(rt, attack.Name, 22, new Color(1, 1, 1, alpha), ix + 6, 8, textW, 30, TextAnchor.MiddleLeft, display: true);
             name.verticalOverflow = VerticalWrapMode.Truncate;
             var tags = new List<string>();
-            if (attack.EffectText != null) tags.Add(attack.EffectText);
+            string effectText = IsStatusText(attack.EffectText) ? null : attack.EffectText; // statuses are icons now
+            if (effectText != null) tags.Add(effectText);
+            if (legend.IsBleeding)
+                tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");
             if (attack.Kind != AttackKind.Strike) tags.Add(attack.Kind.ToString().ToUpperInvariant());
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL ENEMIES");
             if (attack.FriendlyFire) tags.Add("TARGETS YOUR LEGEND");
+            if (attack.AnySide) tags.Add("TARGETS ANY LEGEND");
             if (attack.OneHitKO) tags.Add("KNOCK-OUT");
             int burns = attack.WeaponOneBurnAmount + attack.WeaponTwoBurnAmount;
             if (burns > 0) tags.Add($"BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}");
-            string sub = reason ?? (tags.Count > 0 ? string.Join("  ·  ", tags) : "Ready");
+            // A reason it can't be used comes first, but the attack's own effect (GAINS 2 ARMOR...) stays visible after it.
+            string sub = reason != null
+                ? (effectText != null ? $"{reason}  ·  {effectText}" : reason)
+                : (tags.Count > 0 ? string.Join("  ·  ", tags) : "Ready");
             Color subColor = reason != null ? new Color32(255, 160, 160, 255) : usable ? ReadyGreen : Theme.TextDim;
-            var subText = Theme.Label(rt, sub, 14, subColor, ix + 6, 40, w - ix - 120, 24, TextAnchor.MiddleLeft, display: true);
+            var subText = Theme.Label(rt, sub, 14, subColor, ix + 6, 40, textW, 24, TextAnchor.MiddleLeft, display: true);
             subText.verticalOverflow = VerticalWrapMode.Truncate;
             subText.resizeTextForBestFit = true;
             subText.resizeTextMinSize = 9;
@@ -1521,6 +1699,7 @@ namespace BrawlTCG.UnityApp
             string damage;
             string damageSub = "DMG";
             if (attack.OneHitKO) { damage = "KO"; damageSub = ""; }
+            else if (attack.HealBonus != null) { damage = "+" + attack.HealAmount(legend); damageSub = "HEAL"; }
             else if (attack.Kind != AttackKind.Strike) { damage = "—"; damageSub = attack.Kind.ToString().ToUpperInvariant(); }
             else
             {
@@ -1548,7 +1727,8 @@ namespace BrawlTCG.UnityApp
         void WeaponThrowButton(Transform t, LegendCard legend, float x, float y, float w)
         {
             int index = legend.WeaponThrowIndex;
-            Attack attack = legend.AttackAt(index);
+            bool freezeOn = FreezeOn(legend, index);
+            Attack attack = Game.AttackFor(legend, index, freezeOn);
             string reason;
             if (!attack.MeetsWeaponRequirements(legend)) reason = "Needs a weapon to throw";
             else if (!CanControlAttacks(legend)) reason = legend.Owner == _game.ActivePlayer ? null : "Only on its owner's turn";
@@ -1569,10 +1749,18 @@ namespace BrawlTCG.UnityApp
             else row.raycastTarget = false;
             Transform rt = row.transform;
 
-            var name = Theme.Label(rt, "WEAPON THROW", 18, new Color(1, 1, 1, alpha), 14, 6, w - 80, 26, TextAnchor.MiddleLeft, display: true);
+            float textW = w - 80;
+            float icons = StatusIcons(rt, legend, index, attack, freezeOn, w - 80, WeaponThrowH, alpha);
+            if (icons > 0) textW -= icons + 8;
+            var name = Theme.Label(rt, "WEAPON THROW", 18, new Color(1, 1, 1, alpha), 14, 6, textW, 26, TextAnchor.MiddleLeft, display: true);
             name.raycastTarget = false;
             Color subColor = reason != null ? new Color32(255, 160, 160, 255) : usable ? ReadyGreen : Theme.TextDim;
-            var sub = Theme.Label(rt, reason ?? "ANY LEGEND  ·  BURNS 1 WEAPON", 12, subColor, 14, 32, w - 80, 20, TextAnchor.MiddleLeft, display: true);
+            int burns = attack.WeaponOneBurnAmount;
+            bool perkWeapon = legend.StackedWeapons.Any(wc => wc.Perk != WeaponPerk.None);
+            string what = perkWeapon
+                ? "ANY LEGEND  ·  THROWS 1 WEAPON  ·  ITS EFFECT HITS"
+                : $"ANY LEGEND  ·  BURNS {burns} WEAPON{(burns > 1 ? "S" : "")}";
+            var sub = Theme.Label(rt, reason ?? what, 12, subColor, 14, 32, textW, 20, TextAnchor.MiddleLeft, display: true);
             sub.verticalOverflow = VerticalWrapMode.Truncate;
             sub.resizeTextForBestFit = true;
             sub.resizeTextMinSize = 9;
@@ -1580,6 +1768,77 @@ namespace BrawlTCG.UnityApp
             sub.raycastTarget = false;
             Theme.Label(rt, "1", 28, new Color(Theme.Gold.r, Theme.Gold.g, Theme.Gold.b, alpha), w - 64, 2, 50, 36, TextAnchor.MiddleRight, display: true).raycastTarget = false;
             Theme.Label(rt, "DMG", 11, new Color(1, 1, 1, 0.6f * alpha), w - 74, 36, 60, 16, TextAnchor.MiddleRight, display: true).raycastTarget = false;
+        }
+
+        /// <summary>Size of the round status icons on an attack (and of the freeze switch), and the gap between them.</summary>
+        const float StatusIconSize = 42, StatusIconGap = 8;
+
+        /// <summary>An attack's own effect text that is a status, now shown as an icon instead (SETS TARGET ON FIRE...).</summary>
+        static bool IsStatusText(string text) =>
+            text != null && (text.Contains("FIRE") || text.Contains("FREEZE") || text.Contains("STUN") || text.Contains("BLEED"));
+
+        /// <summary>
+        /// What the attack does to the target it hits, as round icons ending at <paramref name="right"/>, centred in a row
+        /// <paramref name="rowH"/> high: fire, bleed, stun, freeze (the attack's own, or from the legend's 3-cost perk
+        /// weapons). Freeze weapons give a switch instead (see <see cref="FreezeToggle"/>), nearest the damage.
+        /// Returns the width used (0 = none).
+        /// </summary>
+        float StatusIcons(Transform row, LegendCard legend, int index, Attack attack, bool freezeOn, float right, float rowH, float alpha)
+        {
+            // Weapon Throw: the effect depends on the weapon thrown, chosen when it is thrown (see the burn picker).
+            if (attack == AttackCatalogue.WeaponThrow) return 0;
+            bool hits = attack.Kind == AttackKind.Strike && !attack.OneHitKO && attack.AttackModifier > -1000;
+            string own = attack.EffectText ?? "";
+            var icons = new List<TriggerIcons.EffectIcon>();
+            if (own.Contains("FIRE") || (hits && HasPerk(legend, WeaponPerk.Burn, attack))) icons.Add(TriggerIcons.EffectIcon.Burned);
+            if (own.Contains("BLEED") || (hits && HasPerk(legend, WeaponPerk.Bleed, attack))) icons.Add(TriggerIcons.EffectIcon.Bleeding);
+            if (attack == AttackCatalogue.Any_BlowAKiss || own.Contains("STUN") || (hits && HasPerk(legend, WeaponPerk.Stun, attack)))
+                icons.Add(TriggerIcons.EffectIcon.Stunned);
+            if (attack.Freezes) icons.Add(TriggerIcons.EffectIcon.Frozen);
+            bool freezeSwitch = Game.CanChooseFreeze(legend, legend.AttackAt(index));
+            if (icons.Count == 0 && !freezeSwitch) return 0;
+
+            // One holder for them all, so an attack that can't be used now dims its icons with the rest of the row.
+            var holder = UI.Place(UI.Rect("Statuses", row), 0, 0, right, rowH);
+            holder.gameObject.AddComponent<CanvasGroup>().alpha = alpha;
+            float x = right, y = (rowH - StatusIconSize) / 2;
+            if (freezeSwitch)
+            {
+                x -= StatusIconSize;
+                FreezeToggle(holder, legend, index, freezeOn, x, y, CanControlAttacks(legend));
+                x -= StatusIconGap;
+            }
+            for (int i = icons.Count - 1; i >= 0; i--)
+            {
+                x -= StatusIconSize;
+                TriggerIcons.MiniEffect(holder, icons[i], x, y, StatusIconSize);
+                x -= StatusIconGap;
+            }
+            return right - x - StatusIconGap;
+        }
+
+        /// <summary>
+        /// The freeze switch on an attack a freeze weapon fits, left of the damage: a snowflake with a 1-burn flame. Grey
+        /// when off (the attack doesn't freeze); ice blue with an orange flame when on (it freezes what it hits and burns
+        /// 1 more weapon). Clicking toggles it; its own button, so it doesn't start the attack. Only its owner, on their
+        /// turn, can click it (<paramref name="interactive"/>); others see it off.
+        /// </summary>
+        void FreezeToggle(Transform parent, LegendCard legend, int index, bool on, float x, float y, bool interactive)
+        {
+            RectTransform icon = TriggerIcons.FreezeSwitch(parent, on, x, y, StatusIconSize);
+            icon.name = on ? "Freeze On" : "Freeze Off";
+            if (!interactive) return;
+            var hit = UI.Panel(icon, new Color(1, 1, 1, 0), 0, 0, StatusIconSize, StatusIconSize, "Hit"); // clickable area
+            hit.raycastTarget = true;
+            var b = icon.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() =>
+            {
+                if (!_freezeOn.Remove((legend, index))) _freezeOn.Add((legend, index));
+                Sfx.Play("ui_click", 0.5f);
+                RefreshDetail();
+            });
+            icon.gameObject.AddComponent<HoverFx>().Init(hit, new Color(1, 1, 1, 0), new Color(1, 1, 1, 0), 1.08f);
         }
 
         static float RequirementChip(Transform parent, Weapon weapon, int amount, int burn, float x, float alpha)
@@ -1630,7 +1889,8 @@ namespace BrawlTCG.UnityApp
                 _app.Toast("It is not your turn!");
                 return;
             }
-            Attack attack = legend.AttackAt(attackIndex);
+            bool freeze = FreezeOn(legend, attackIndex);
+            Attack attack = Game.AttackFor(legend, attackIndex, freeze);
             string error = _game.CanUseAttack(legend, attack);
             if (error != null)
             {
@@ -1638,6 +1898,23 @@ namespace BrawlTCG.UnityApp
                 return;
             }
             AttackMode mode = _game.GetAttackMode(legend, attack);
+            if (mode == AttackMode.AnyLegend)
+            {
+                if (!_game.GetAllLegendsOnPlayingField().Any(l => !Game.IsWanted(l)))
+                {
+                    _app.Toast("Every legend is already Wanted.");
+                    return;
+                }
+                _targetAttacker = legend;
+                _targetAttackIndex = attackIndex;
+                _targetOwnSide = false;
+                _targetAnySide = true;
+                _targetFreeze = freeze;
+                CloseDetail();
+                Refresh();
+                StartTargetLine();
+                return;
+            }
             if (mode == AttackMode.OwnLegend || mode == AttackMode.EnemyLegend)
             {
                 Player side = mode == AttackMode.OwnLegend ? legend.Owner : _game.GetOpponent(legend.Owner);
@@ -1649,12 +1926,13 @@ namespace BrawlTCG.UnityApp
                 _targetAttacker = legend;
                 _targetAttackIndex = attackIndex;
                 _targetOwnSide = mode == AttackMode.OwnLegend;
+                _targetFreeze = freeze;
                 CloseDetail();
                 Refresh();
                 StartTargetLine();
                 return;
             }
-            SubmitAttack(legend, attackIndex, -1);
+            SubmitAttack(legend, attackIndex, -1, freeze);
         }
 
         // ───────────────────────────── Overlays ─────────────────────────────
@@ -1959,6 +2237,7 @@ namespace BrawlTCG.UnityApp
             Player loser = winner != null ? _game.GetOpponent(winner) : null;
             bool iWon = !_hotSeat && winner != null && winner.Index == _localIndex;
             StarterDecks.Starter unlocked = UnlockBotDeck(iWon); // saved now, even if the player quits during the animation
+            bool beatAll = unlocked != null && Collection.AllBotDecksUnlocked; // this win completed the collection
             // Let the final blow and the K.O. play out before the result appears.
             GameOverFx(winner, loser, 0.5f);
             string title = _hotSeat || InShowcase ? $"{winner?.Name.ToUpperInvariant()} WINS" : iWon ? "VICTORY" : "DEFEAT";
@@ -1984,7 +2263,8 @@ namespace BrawlTCG.UnityApp
                 // First the victory with one way on, then the reveal on its own screen, then the result again.
                 var dim = ShowOverlay(0.75f);
                 var box = Dialog(dim, title, message, "MATCH OVER");
-                Theme.Cta(box, "SEE YOUR NEW DECK", 190, 296, 420, 76, () => ShowDeckUnlocked(unlocked, ShowResult), 28);
+                Theme.Cta(box, "SEE YOUR NEW DECK", 190, 296, 420, 76,
+                    () => ShowDeckUnlocked(unlocked, beatAll ? () => ShowAllBotDecksBeaten(ShowResult) : (Action)ShowResult), 28);
             });
             Refresh();
         }
