@@ -1103,6 +1103,7 @@ namespace BrawlTCG.UnityApp
             {
                 if (_zoneOutlines.TryGetValue((zone, player), out Image line)) line.gameObject.SetActive(true);
             }
+            // Legends only light up when the card can really be played on them (Adrenaline: only those that attacked).
             switch (card.Type)
             {
                 case CardType.Essence: Show(BoardZone.EssenceField, me); break;
@@ -1110,7 +1111,7 @@ namespace BrawlTCG.UnityApp
                 case CardType.Legend: Show(BoardZone.PlayingField, me); break;
                 case CardType.Weapon:
                     foreach (CardView v in _legendViews)
-                        if (v.PlayerIndex == me && ((LegendCard)v.Card).HasWeapon(((WeaponCard)card).Weapon)) v.SetGlow(DropZoneGlow);
+                        if (v.PlayerIndex == me && _game.Validate(GameCommand.PlayWeapon(me, view.Index, v.Index)) == null) v.SetGlow(DropZoneGlow);
                     break;
                 case CardType.Battle:
                     var battle = (BattleCard)card;
@@ -1123,7 +1124,7 @@ namespace BrawlTCG.UnityApp
                     {
                         int side = battle.FriendlyFire ? me : enemy;
                         foreach (CardView v in _legendViews)
-                            if (v.PlayerIndex == side) v.SetGlow(DropZoneGlow);
+                            if (v.PlayerIndex == side && _game.Validate(GameCommand.PlayBattle(me, view.Index, v.Index)) == null) v.SetGlow(DropZoneGlow);
                     }
                     break;
             }
