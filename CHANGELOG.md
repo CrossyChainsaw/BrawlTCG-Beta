@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.17.0 Beta
+
+New looks for expensive cards, stages and Essence, a card that makes your legends immune, and a much stronger Star Speaker. **Can't play online with v1.16.x.**
+
+### New card
+
+- **Serene Night** (6 Essence, Nature battle card): your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards.
+
+### Card changes
+
+- **Star Speaker** costs 6 (was 4) and has 11 ATK, 16 HP (was 4 / 12). New attack: **Read the Stars** (needs 1 weapon of any kind, burns nothing: crafts a random Cosmic card that costs 2 or more).
+- **Deathcap** costs 7 (was 5) and gets **Orb Swing**. **Storm** needs 2 Orbs (was 3) and burns 1 (was 3), hits all enemy legends for ATK - 4 and **stuns them**.
+- **Snow Stalker** costs 6 (was 5) and has 20 HP (was 18).
+- **Kitsune Hattori** costs 5 (was 6) and has 12 ATK, 10 HP (was 15 / 13).
+- **Sozin's Comet** and **Full Eclipse** cost 5 (were 7).
+- **Space Time**: missing the extra draw costs health, like missing a normal draw.
+
+### Looks
+
+- **Full-art faces now start at 6 Essence** (were 8+), and many have their own look: embers for Fire, a galaxy for Cosmic legends, a forest with fireflies for Nature legends, a blizzard for Snow Stalker, and for battle cards a tarot card (Shadow), a spell circle (Magic), ice (Arctic), moonlight (Nature) and lightning (Wild).
+- **Essence** is the game's butterfly in a neon frame.
+- **Stages** are full art in a thin frame.
+- **Foil rim** on cards that cost 4 or 5.
+- **ATK and HP crests** on every legend, with its weapons between them.
+
+### Screens
+
+- **Dragging a card** only lights up the legends it can be played on.
+
 ## v1.16.0 Beta
 
 Two new legends, a new look for the cards, sharper art and freezing that costs a weapon. **Can't play online with v1.15.x.**
