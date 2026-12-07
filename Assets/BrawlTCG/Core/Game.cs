@@ -161,31 +161,18 @@ namespace BrawlTCG.Core
 
             if (p.Hand.Count < MaxCardsInHand && DrawCardStartTurn)
                 DrawCardFromDeck(p);
+            bool drew = p.Hand.Count > handBefore;
+            if (drew) p.NoDrawStreak = 0; // before the stage, so a missed Space Time draw still counts in the streak
 
             if (ActiveStage?.StartTurnEffect != null)
                 ActiveStage.StartTurnEffect.Invoke(p.PlayingField.ToList(), ActiveStage, this, ActiveStage);
 
-            // No card this turn (full hand or empty deck): each of the player's legends loses HP, or, with no legends,
-            // the player does: 1 the first turn in a row, then 1 more every turn after. A card from the stage
-            // (The Workshop's craft, Space Time's extra draw) counts as getting a card and resets the count.
+            // No card this turn (full hand or empty deck): lose HP. The Workshop's craft counts as getting a card.
+            // Space Time's extra draw handles its own miss (see DrawOrLoseHealth).
             if (p.Hand.Count <= handBefore)
-            {
-                p.NoDrawStreak++;
-                int damage = NoDrawDamage + p.NoDrawStreak - 1;
-                string reason = p.Deck.Count == 0 ? $"{p.Name} has no cards left to draw" : $"{p.Name}'s hand is full, so no card is drawn";
-                if (p.PlayingField.Count > 0)
-                {
-                    foreach (LegendCard legend in p.PlayingField.ToList())
-                        legend.LoseHealth(damage);
-                    Notify($"{reason}: their legends lose {damage} HP.");
-                }
-                else
-                {
-                    p.LoseHealth(damage);
-                    Notify($"{reason} and takes {damage} damage.");
-                }
-            }
-            else p.NoDrawStreak = 0;
+                MissDraw(p);
+            else if (!drew)
+                p.NoDrawStreak = 0;
 
             foreach (LegendCard legend in p.PlayingField.ToList())
                 legend.TakeBurnDamage();
@@ -194,6 +181,40 @@ namespace BrawlTCG.Core
             p.Essence = Math.Max(p.EssenceField.Count, p.DebugTurnEssence); // debug decks: 50 every turn
             p.BluffEssence = 0;
             CheckGameOver();
+        }
+
+        /// <summary>
+        /// A player misses a draw: each of their legends loses HP, or, with no legends, the player does: 1 for the first
+        /// miss in a row, then 1 more for every miss after.
+        /// </summary>
+        void MissDraw(Player p)
+        {
+            p.NoDrawStreak++;
+            int damage = NoDrawDamage + p.NoDrawStreak - 1;
+            string reason = p.Deck.Count == 0 ? $"{p.Name} has no cards left to draw" : $"{p.Name}'s hand is full, so no card is drawn";
+            if (p.PlayingField.Count > 0)
+            {
+                foreach (LegendCard legend in p.PlayingField.ToList())
+                    legend.LoseHealth(damage);
+                Notify($"{reason}: their legends lose {damage} HP.");
+            }
+            else
+            {
+                p.LoseHealth(damage);
+                Notify($"{reason} and takes {damage} damage.");
+            }
+        }
+
+        /// <summary>Space Time: a forced draw. With a full hand or an empty deck it costs HP, like the normal draw.</summary>
+        public void DrawOrLoseHealth(Player player)
+        {
+            if (player.Deck.Count == 0 || player.Hand.Count >= MaxCardsInHand)
+            {
+                MissDraw(player);
+                return;
+            }
+            DrawCardFromDeck(player);
+            player.NoDrawStreak = 0;
         }
 
         void EndTurn()

@@ -22,8 +22,8 @@ namespace BrawlTCG.Core
         /// <summary>The Essence the opponent sees (never below 0).</summary>
         public int ShownEssence => Math.Max(0, Essence - BluffEssence);
         /// <summary>
-        /// Turns in a row this player started without getting a card (empty deck or full hand). The no-draw damage
-        /// equals this count: 1, then 2, then 3... Back to 0 on a turn the player gets a card.
+        /// Draws in a row this player missed (empty deck or full hand), Space Time's extra draw included. The no-draw damage
+        /// equals this count: 1, then 2, then 3... Back to 0 when the player gets a card.
         /// </summary>
         public int NoDrawStreak { get; internal set; }
 
