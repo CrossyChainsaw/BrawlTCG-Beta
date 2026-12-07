@@ -78,7 +78,7 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         public static void PaintNoStrikes(RectTransform face, Card card)
         {
-            int slot = For(card).Count + (card is LegendCard l ? StatusBadges(l) + (Game.IsWanted(l) ? 1 : 0) : 0); // after burn, bleeding and wanted
+            int slot = For(card).Count + (card is LegendCard l ? StatusBadges(l) + (Game.IsWanted(l) ? 1 : 0) + (l.IsProtected ? 1 : 0) : 0); // after burn, bleeding, wanted and immune
             var holder = Badge(face, "NoStrikes", slot, NoStrikesColor);
             Glyph(holder, _sword ??= Glyph(SwordCut), new Color32(238, 232, 240, 255), Size * 0.12f);
             Glyph(holder, _slash ??= Glyph(Slash), NoStrikesColor, 1);
@@ -115,6 +115,13 @@ namespace BrawlTCG.UnityApp
             int slot = For(card).Count + (card is LegendCard l ? StatusBadges(l) : 0);
             var holder = Badge(face, "Wanted", slot, WantedColor);
             Glyph(holder, WantedW, WantedColor, Size * 0.13f);
+        }
+
+        /// <summary>Immune (Serene Night): a shield, in the badge row after the Wanted badge.</summary>
+        public static void PaintImmune(RectTransform face, LegendCard legend)
+        {
+            int slot = For(legend).Count + StatusBadges(legend) + (Game.IsWanted(legend) ? 1 : 0);
+            Glyph(Badge(face, "Immune", slot, ArmorColor), Shield, ArmorColor, Size * 0.16f);
         }
 
         // ───────────── Effects on a legend (detail panel): small inline icons ─────────────

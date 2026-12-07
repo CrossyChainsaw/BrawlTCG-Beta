@@ -229,6 +229,8 @@ namespace BrawlTCG.Core
 
             ActiveIndex = 1 - ActiveIndex;
             ActivePlayer.PlayedEssenceCardThisTurn = false;
+            foreach (LegendCard legend in ActivePlayer.PlayingField)
+                legend.IsProtected = false; // Serene Night lasts until its player's next turn
             StartTurn();
         }
 
@@ -278,6 +280,7 @@ namespace BrawlTCG.Core
                             return IsTargetableLegend(me, cmd.TargetIndex) ? null : "Choose one of your legends.";
                         case AttackMode.EnemyLegend:
                             if (!IsTargetableLegend(enemy, cmd.TargetIndex)) return "Choose an enemy legend.";
+                            if (enemy.PlayingField[cmd.TargetIndex].IsProtected) return ImmuneReason;
                             if (!WantedAllows(enemy.PlayingField[cmd.TargetIndex])) return "Attack a Wanted legend first.";
                             // A chosen freeze costs a weapon: not on a legend it can't freeze.
                             return cmd.Freeze && enemy.PlayingField[cmd.TargetIndex].IsFrozen ? "That legend is already frozen." : null;
@@ -285,6 +288,7 @@ namespace BrawlTCG.Core
                         {
                             LegendCard aimed = AnyLegendTarget(me, cmd.TargetIndex);
                             if (aimed == null) return "Choose a legend.";
+                            if (IsImmuneTo(me, aimed)) return ImmuneReason;
                             return IsWanted(aimed) ? "That legend is already Wanted." : null;
                         }
                         case AttackMode.Player when cmd.Freeze:
@@ -362,6 +366,7 @@ namespace BrawlTCG.Core
                     if (battle.FriendlyFire && side.PlayingField[cmd.TargetIndex].IsFrozen && battle.WhenPlayedEffect != EffectCatalogue.BetaCupcake)
                         return "This legend is frozen: nothing can be played on it.";
                     LegendCard aimed = side.PlayingField[cmd.TargetIndex];
+                    if (IsImmuneTo(me, aimed)) return ImmuneReason;
                     if (battle.WhenPlayedEffect == EffectCatalogue.BetaCupcake
                             && !(aimed.IsStunned || aimed.IsFrozen || aimed.IsBurned || aimed.IsBleeding))
                         return "This legend has no status effect to cure.";
@@ -612,6 +617,9 @@ namespace BrawlTCG.Core
                     ? "You cannot attack the player with this attack"
                     : "There is nothing to attack.";
             }
+            AttackMode mode = GetAttackMode(legend, attack);
+            if ((mode == AttackMode.EnemyLegend || mode == AttackMode.AllEnemies) && InactivePlayer.PlayingField.All(l => l.IsProtected))
+                return "Serene Night: the opposing legends are immune.";
             return null;
         }
 
@@ -690,8 +698,13 @@ namespace BrawlTCG.Core
         public bool WantedAllows(LegendCard target)
         {
             Player side = target.Owner;
-            return side == null || IsWanted(target) || !side.PlayingField.Any(IsWanted);
+            return side == null || IsWanted(target) || !side.PlayingField.Any(l => IsWanted(l) && !l.IsProtected); // immune ones can't be attacked
         }
+
+        const string ImmuneReason = "Serene Night: this legend is immune.";
+
+        /// <summary>Serene Night: whether <paramref name="player"/> can't target this legend (an opposing, protected one).</summary>
+        public static bool IsImmuneTo(Player player, LegendCard target) => target.IsProtected && target.Owner != player;
 
         public AttackMode GetAttackMode(LegendCard legend, Attack attack)
         {
@@ -732,7 +745,7 @@ namespace BrawlTCG.Core
                     attack.Execute(legend, AnyLegendTarget(me, targetIndex), this);
                     break;
                 case AttackMode.AllEnemies:
-                    foreach (LegendCard target in enemy.PlayingField.ToList())
+                    foreach (LegendCard target in enemy.PlayingField.Where(l => !l.IsProtected).ToList())
                         attack.Execute(legend, target, this);
                     break;
             }
@@ -1053,10 +1066,10 @@ namespace BrawlTCG.Core
         /// <summary>Gives a player (not necessarily the active one) a fresh copy of the card.</summary>
         public void GenerateCardFor(Player player, int cardId) => AddCardToHand(player, Crafted(CardCatalogue.Create(cardId)));
 
-        public void GenerateRandomCards(int n, Element? element = null, CardType? type = null, bool noChests = false)
+        public void GenerateRandomCards(int n, Element? element = null, CardType? type = null, bool noChests = false, int minCost = 0)
         {
             for (int i = 0; i < n; i++)
-                AddCardToHand(ActivePlayer, Crafted(CardCatalogue.CreateRandom(Rng, element, type, noChests)));
+                AddCardToHand(ActivePlayer, Crafted(CardCatalogue.CreateRandom(Rng, element, type, noChests, minCost)));
         }
 
         public void GenerateRandomWeaponCards(int n, Weapon? weapon = null)
@@ -1212,7 +1225,7 @@ namespace BrawlTCG.Core
                 sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} nd{p.NoDrawStreak} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsProtected ? "p" : "")}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

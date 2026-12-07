@@ -194,6 +194,7 @@ namespace BrawlTCG.UnityApp
         {
             if (_stageBackdrops == null) return;
             string art = StageVisuals ? _game.ActiveStage?.Art : null;
+            if (art == "SozinsComet" || art == "LeavesFromTheVine") art += "Board"; // the card's picture is cut to fit the card: the board has the whole one
             Texture2D tex = art != null ? Art.Get(art) : null;
             if (tex == null) art = null;
             if (art == _stageBackdropArt) return;
@@ -1078,6 +1079,7 @@ namespace BrawlTCG.UnityApp
         bool IsValidAttackTarget(Player side, LegendCard legend)
         {
             if (!Targeting) return false;
+            if (Game.IsImmuneTo(_targetAttacker.Owner, legend)) return false; // Serene Night
             if (_targetAnySide) return !Game.IsWanted(legend); // Set Bounty: any legend not Wanted yet
             Player wanted = _targetOwnSide ? _targetAttacker.Owner : _game.GetOpponent(_targetAttacker.Owner);
             return side == wanted && (_targetOwnSide || _game.WantedAllows(legend)); // Wanted legends must be attacked first
@@ -1474,6 +1476,10 @@ namespace BrawlTCG.UnityApp
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Stunned,
                     Line(StatusHex, $"{Pretty(w.Weapon)} attacks stun targets", w.Name, null),
                     Line(StatusHex, "Stunning attacks", w.Name, null)));
+            if (legend.IsProtected)
+                rows.Add(new EffectRow(TriggerIcons.EffectIcon.Armor,
+                    Line(ArmorHex, "Immune", "Serene Night", $"can't lose health or be attacked, until {legend.Owner.Name}'s next turn"),
+                    Line(ArmorHex, "Immune", "Serene Night", null)));
             if (legend.Armor > 0)
             {
                 string hits = legend.Armor == 1 ? "the next hit" : $"the next {legend.Armor} hits";

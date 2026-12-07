@@ -285,6 +285,12 @@ namespace BrawlTCG.Core
         /// </summary>
         public bool IsFrozen { get; internal set; }
         public string FrozenBy { get; private set; }
+        /// <summary>
+        /// Serene Night, until its owner's next turn: it can't lose health, be stunned, frozen, burned or made to bleed, and
+        /// the opponent can't target it with attacks (hexes too) or battle cards. Stat changes from stages still apply,
+        /// because they are undone when the stage leaves, and it can still eliminate itself.
+        /// </summary>
+        public bool IsProtected { get; internal set; }
         public bool IsBurned { get; internal set; }
         /// <summary>Bleeding: loses <see cref="BleedDamage"/> HP every time it uses an attack, until cured.</summary>
         public bool IsBleeding { get; internal set; }
@@ -389,6 +395,7 @@ namespace BrawlTCG.Core
             IsStunned = false;
             IsFrozen = false;
             FrozenBy = null;
+            IsProtected = false;
             IsBurned = false;
             IsBleeding = false;
             CanAttack = true;
@@ -452,18 +459,22 @@ namespace BrawlTCG.Core
 
         public void LoseHealth(int damage)
         {
-            if (damage <= 0) return;
+            if (damage <= 0 || IsProtected) return;
             if (IsImposter) { CurrentHP = 0; return; } // 1 HP in disguise: any damage reveals it
             CurrentHP = (int)Math.Max(int.MinValue / 2, (long)CurrentHP - damage);
         }
 
+        /// <summary>The legend eliminates itself (Forest Spirit): not damage, so protection doesn't stop it.</summary>
+        internal void Eliminate() => CurrentHP = Math.Min(CurrentHP, 0);
+
         /// <summary>
         /// A hit from an attack. Armor blocks it whole (any amount of damage) and loses 1; without armor it is normal damage.
-        /// Returns true when armor blocked it. A hit that deals no damage doesn't use up armor.
+        /// Returns true when armor (or Serene Night, which uses no armor) blocked it. A hit that deals no damage doesn't use up armor.
         /// </summary>
         public bool TakeHit(int damage)
         {
             if (damage <= 0) return false;
+            if (IsProtected) return true;
             if (Armor > 0)
             {
                 Armor--;
@@ -477,6 +488,7 @@ namespace BrawlTCG.Core
         /// <summary>Freezes the legend until a hit shatters it. A stun is replaced by the freeze.</summary>
         public void Freeze()
         {
+            if (IsProtected) return;
             IsFrozen = true;
             FrozenBy = EffectContext.Current;
             IsStunned = false;
@@ -523,6 +535,7 @@ namespace BrawlTCG.Core
         /// <summary>Sets HP to a value (Death's Hour), never above max HP.</summary>
         internal void SetHealth(int value)
         {
+            if (IsProtected && value < CurrentHP) return;
             if (IsImposter && value < CurrentHP) value = 0;
             CurrentHP = Math.Min(BaseHealth, value);
         }
@@ -560,6 +573,7 @@ namespace BrawlTCG.Core
 
         public void SetBurn(bool burn)
         {
+            if (burn && IsProtected) return;
             if (Element != Element.Fire)
             {
                 IsBurned = burn;
@@ -576,7 +590,7 @@ namespace BrawlTCG.Core
 
         public void TakeBurnDamage()
         {
-            if (!IsBurned) return;
+            if (!IsBurned || IsProtected) return;
             LoseHealth(BurnDamage);
             BurnTicks++;
         }
@@ -584,6 +598,7 @@ namespace BrawlTCG.Core
         /// <summary>Makes the legend bleed (any element can bleed).</summary>
         public void SetBleed(bool bleed)
         {
+            if (bleed && IsProtected) return;
             IsBleeding = bleed;
             BleedingBy = bleed ? EffectContext.Current : null;
         }
@@ -591,7 +606,7 @@ namespace BrawlTCG.Core
         /// <summary>After the legend uses an attack: a bleeding legend loses <see cref="BleedDamage"/> HP.</summary>
         internal void TakeBleedDamage()
         {
-            if (!IsBleeding) return;
+            if (!IsBleeding || IsProtected) return;
             LoseHealth(BleedDamage);
             BleedTicks++;
         }
@@ -611,7 +626,7 @@ namespace BrawlTCG.Core
 
         public void Stun()
         {
-            if (IsFrozen) return; // frozen already covers it
+            if (IsFrozen || IsProtected) return; // frozen already covers it
             IsStunned = true;
             StunnedBy = EffectContext.Current;
         }

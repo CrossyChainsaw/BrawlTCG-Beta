@@ -643,6 +643,18 @@ namespace BrawlTCG.Core
                 if (target is LegendCard legend) legend.CureStatuses();
             });
 
+        /// <summary>Serene Night: your legends in play heal to full HP and are immune (see <see cref="LegendCard.IsProtected"/>) until your next turn.</summary>
+        public static readonly Effect SereneNight = new Effect(
+            "Your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards",
+            (target, card, game, played) =>
+            {
+                foreach (LegendCard legend in card.Owner.PlayingField)
+                {
+                    legend.GainHealth(Math.Max(0, legend.BaseHealth - legend.CurrentHP));
+                    legend.IsProtected = true;
+                }
+            });
+
         /// <summary>Full Armor: the legend gets 2 armor (blocks its next 2 hits from attacks, whatever the damage).</summary>
         public static readonly Effect FullArmor = new Effect(
             "Gives a legend 2 armor",

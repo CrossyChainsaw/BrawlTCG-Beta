@@ -40,6 +40,7 @@ namespace BrawlTCG.UnityApp
             public readonly Dictionary<LegendCard, (int hp, int power, int armor, bool frozen)> Legends = new Dictionary<LegendCard, (int, int, int, bool)>(RefEq<LegendCard>.Instance);
             /// <summary>Each legend's <see cref="LegendCard.BurnTicks"/> and <see cref="LegendCard.BleedTicks"/> before the command.</summary>
             public readonly Dictionary<LegendCard, (int burn, int bleed)> Ticks = new Dictionary<LegendCard, (int, int)>(RefEq<LegendCard>.Instance);
+            public readonly HashSet<LegendCard> Protected = new HashSet<LegendCard>();
             public readonly int[] Hp = new int[2];
             public readonly int[] EssenceCards = new int[2];
             public LegendCard Attacker, Target;
@@ -87,6 +88,7 @@ namespace BrawlTCG.UnityApp
                 {
                     s.Legends[l] = (l.CurrentHP, l.Power, l.Armor, l.IsFrozen);
                     s.Ticks[l] = (l.BurnTicks, l.BleedTicks);
+                    if (l.IsProtected) s.Protected.Add(l);
                 }
             }
             if (cmd.PlayerIndex < 0 || cmd.PlayerIndex > 1) return s;
@@ -432,6 +434,13 @@ namespace BrawlTCG.UnityApp
                     Color ice = TriggerIcons.IceColor;
                     Fx.Glow(_fx, c, new Color(ice.r, ice.g, ice.b, 0.7f), 320, impact + 0.2f, 0.6f);
                     Fx.Float(_top, "FROZEN", c + new Vector2(0, 56), ice, 38, impact + 0.25f, 70);
+                }
+                if (l.IsProtected && !s.Protected.Contains(l)) // Serene Night
+                {
+                    Color steel = TriggerIcons.ArmorColor;
+                    Fx.Glow(_fx, c, new Color(steel.r, steel.g, steel.b, 0.6f), 340, impact + 0.3f, 0.6f);
+                    Fx.Float(_top, "IMMUNE", c + new Vector2(0, 56), steel, 38, impact + 0.3f, 70);
+                    Sound("buff", impact + 0.3f);
                 }
                 if (dArmor < 0)
                 {

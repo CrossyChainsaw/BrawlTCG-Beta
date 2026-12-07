@@ -44,6 +44,7 @@ namespace BrawlTCG.UnityApp
             [AttackCatalogue.Any_BurnForThreeCard] = Draw,
             [AttackCatalogue.Any_CraftFireCard] = Random,
             [AttackCatalogue.Any_CraftCosmicCard] = Random,
+            [AttackCatalogue.StarSpeaker_ReadTheStars] = Random,
             [AttackCatalogue.Any_CraftBattleCard] = RandomBattle,
             [AttackCatalogue.DarkMage_CraftScythe] = Random,
             [AttackCatalogue.Seven_CraftWeapons] = Random,
