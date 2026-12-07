@@ -235,9 +235,27 @@ namespace BrawlTCG.UnityApp
             shadow.sprite = Theme.Soft;
             shadow.raycastTarget = false;
 
-            bool coverArt = card is LegendCard || card is StageCard || card.Art == "Fallout" || card.Art == "YmirsBreath"; // these two have card-sized art
+            if (card is EssenceCard)
+            {
+                PaintEssence(face);
+                return;
+            }
+
+            bool coverArt = card is LegendCard || PictureArt.Contains(card.Art);
             bool obsidian = card.Cost >= ObsidianMinCost;
-            if (obsidian) PaintObsidian(face, card, accent, coverArt);
+            bool electric = obsidian && IsElectric(card, coverArt);
+            if (electric)
+            {
+                body = ElectricPill;
+                accent = ElectricAccent;
+            }
+            if (obsidian && IsCosmic(card))
+            {
+                body = CosmicPill;
+                accent = CosmicAccent;
+            }
+            if (card is StageCard) PaintStage(face, card, elem, rim);
+            else if (obsidian) PaintObsidian(face, card, accent, coverArt);
             else PaintStandard(face, card, elem, rim, body, accent, coverArt);
 
             Text name = PaintName(face, card);
@@ -247,6 +265,7 @@ namespace BrawlTCG.UnityApp
 
             if (card is LegendCard legend) PaintLegendFooter(face, legend, accent);
             else PaintTextBox(face, card, accent);
+            if (electric) PaintChargedFrame(face);
             TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
             if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
             else if (stunned) PaintStunnedOverlay(face);
@@ -256,14 +275,7 @@ namespace BrawlTCG.UnityApp
         static void PaintStandard(RectTransform face, Card card, Color elem, Color rim, Color body, Color accent, bool coverArt)
         {
             // Rim (receives pointer events), rim sheen, body, body glow
-            Theme.RoundedPanel(face, rim, 0, 0, FW, FH, 22, "Frame");
-            // Cards that cost 5 or more: a rainbow foil shine on the rim only.
-            if (card.Cost >= FoilMinCost)
-            {
-                var foil = UI.Panel(face, Color.white, 0, 0, FW, FH, "FoilRim");
-                foil.sprite = FoilRim;
-                foil.raycastTarget = false;
-            }
+            PaintRim(face, card, rim);
             // Body is a mask so the glow and sheen follow its rounded corners.
             var bodyPanel = Quiet(Theme.RoundedPanel(face, body, 7, 7, FW - 14, FH - 14, 17, "Body"));
             bodyPanel.gameObject.AddComponent<Mask>().showMaskGraphic = true;
@@ -275,6 +287,13 @@ namespace BrawlTCG.UnityApp
             sheen.raycastTarget = false;
             Quiet(Theme.RoundedPanel(face, new Color(accent.r, accent.g, accent.b, 0.5f), 7, 7, FW - 14, FH - 14, 17, "BodyLine", outline: true));
             PaintArtWindow(face, card, elem, accent, coverArt);
+        }
+
+        /// <summary>The card shape in the element's colour. Cards that cost 4 or more get a rainbow foil shine on it.</summary>
+        static void PaintRim(RectTransform face, Card card, Color rim)
+        {
+            Theme.RoundedPanel(face, rim, 0, 0, FW, FH, 22, "Frame");
+            if (card.Cost >= FoilMinCost) Quiet(UI.Panel(face, Color.white, 0, 0, FW, FH, "FoilRim")).sprite = FoilRim;
         }
 
         static void PaintArtWindow(RectTransform face, Card card, Color elem, Color accent, bool cover)
@@ -311,11 +330,12 @@ namespace BrawlTCG.UnityApp
             if (card is LegendCard legend && legend.IsBurned) TriggerIcons.PaintBurned(face, card);
             if (card is LegendCard bleeding && bleeding.IsBleeding) TriggerIcons.PaintBleeding(face, card);
             if (card is LegendCard wanted && Game.IsWanted(wanted)) TriggerIcons.PaintWanted(face, card); // #47
+            if (card is LegendCard immune && immune.IsProtected) TriggerIcons.PaintImmune(face, immune);
             if (card is LegendCard armored) TriggerIcons.PaintArmor(face, armored);
         }
 
         /// <summary>The cost of the cheapest cards with a foil rim.</summary>
-        public const int FoilMinCost = 5;
+        public const int FoilMinCost = 4;
 
         /// <summary>A see-through dark ribbon with gold edges behind the name, its right end notched. It starts under the cost gem, and is taller when the name takes two lines.</summary>
         static void PaintNameRibbon(RectTransform face, Text name, Color fill)
@@ -522,7 +542,6 @@ namespace BrawlTCG.UnityApp
                 .Select(line => line.Trim())
                 .Where(line => line.Length > 0 && !line.EndsWith("N/A") && line != "N/A"))
                 .Replace("When Played: ", "");
-            if (card is EssenceCard) text = "Each Essence card in play gives you 1 Essence at the start of your turn.";
             if (card is StageCard && string.IsNullOrWhiteSpace(text)) text = "A battlefield with no special effect.";
             var t = Theme.Label(box.transform, text, 18, Theme.Text, textX, 6, w - textX - 10, h - 12, TextAnchor.MiddleCenter);
             t.verticalOverflow = VerticalWrapMode.Truncate;

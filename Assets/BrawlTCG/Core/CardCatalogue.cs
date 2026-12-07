@@ -46,8 +46,8 @@ namespace BrawlTCG.Core
             new StageCard(105, "Space Time", 1, Element.Cosmic, "SpaceTime", startTurnEffect: EC.SpaceTime),
             new StageCard(106, "Atlantis", 3, Element.Arctic, "Atlantis", startTurnEffect: EC.Atlantis_StartTurn, whenPlayedEffect: EC.Atlantis_WhenPlayed, whileInPlayEffect: EC.Atlantis_WhileInPlay, whenDiscardedEffect: EC.Atlantis_WhenDiscarded),
             new StageCard(107, "Silent Galaxy", 5, Element.Cosmic, "SilentGalaxy", startTurnEffect: EC.SilentGalaxy_StartTurn, whenPlayedEffect: EC.SilentGalaxy_WhenPlayed, whileInPlayEffect: EC.SilentGalaxy_WhilePlay, whenDiscardedEffect: EC.SilentGalaxy_WhenDiscarded),
-            new StageCard(108, "Sozin's Comet", 7, Element.Fire, "SozinsComet", whenPlayedEffect: EC.SozinsComet_WhenPlayed, whileInPlayEffect: EC.SozinsComet_WhileInPlay, whenDiscardedEffect: EC.SozinsComet_WhenDiscarded),
-            new StageCard(109, "Full Eclipse", 7, Element.Arctic, "FullEclipse", whenPlayedEffect: EC.FullEclipse_WhenPlayed, whileInPlayEffect: EC.FullEclipse_WhileInPlay, whenDiscardedEffect: EC.FullEclipse_WhenDiscarded),
+            new StageCard(108, "Sozin's Comet", 5, Element.Fire, "SozinsComet", whenPlayedEffect: EC.SozinsComet_WhenPlayed, whileInPlayEffect: EC.SozinsComet_WhileInPlay, whenDiscardedEffect: EC.SozinsComet_WhenDiscarded),
+            new StageCard(109, "Full Eclipse", 5, Element.Arctic, "FullEclipse", whenPlayedEffect: EC.FullEclipse_WhenPlayed, whileInPlayEffect: EC.FullEclipse_WhileInPlay, whenDiscardedEffect: EC.FullEclipse_WhenDiscarded),
             new StageCard(EC.LeavesFromTheVineId, "Leaves From the Vine", 2, Element.Fire, "LeavesFromTheVine", startTurnEffect: EC.LeavesFromTheVine_StartTurn, whenPlayedEffect: EC.LeavesFromTheVine_WhenPlayed, whileInPlayEffect: EC.LeavesFromTheVine_WhilePlay, whenDiscardedEffect: EC.SilentGalaxy_WhenDiscarded),
             new StageCard(EC.BrawlfestId, "Brawlfest", 2, Element.Wild, "Brawlfest", whileInPlayEffect: EC.Brawlfest_WhileInPlay),
             new StageCard(EC.WesternAirTempleId, "Western Air Temple", 3, Element.Wild, "WesternAirTemple", whenPlayedEffect: EC.WesternAirTemple_WhenPlayed, whileInPlayEffect: EC.WesternAirTemple_WhileInPlay, whenDiscardedEffect: EC.WesternAirTemple_WhenDiscarded),
@@ -56,7 +56,7 @@ namespace BrawlTCG.Core
             // Nature legends                                              power hp
             Legend(1000, "Briar Rose", 3, Element.Nature, "BriarRose", 6, 9, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Any_BlowAKiss)),
             Legend(1001, "Forest Guardian", 2, Element.Nature, "ElvenhollowMagyar", 1, 13, Weapon.Hammer, Weapon.Greatsword, A(AC.Greatsword_Swing, AC.Greatsword_String)),
-            Legend(1002, "Deathcap", 5, Element.Nature, "DeathCap", 10, 5, Weapon.Spear, Weapon.Orb, A(AC.Spear_Stab, AC.DeathCap_Storm)),
+            Legend(1002, "Deathcap", 7, Element.Nature, "DeathCap", 10, 5, Weapon.Spear, Weapon.Orb, A(AC.Spear_Stab, AC.Orb_Swing, AC.DeathCap_Storm)),
             Legend(1003, "Rayman", 3, Element.Nature, "Rayman", 7, 7, Weapon.Gauntlets, Weapon.Axe, A(AC.Axe_Swing, AC.Gauntlets_Punch, AC.Gauntlets_PowerPunch)),
             Legend(1004, "Kor", 2, Element.Nature, "Kor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A()),
             Legend(1005, "Yumiko", 4, Element.Nature, "Yumiko", 3, 15, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Hammer_Gimp, AC.Yumiko_GrabOrbs)),
@@ -88,7 +88,7 @@ namespace BrawlTCG.Core
             Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower), whenPlayed: EC.CraftAbracadabra),
             Legend(4003, "Plague Knight", 4, Element.Magic, "PlagueKnight", 1, 14, Weapon.Gauntlets, Weapon.Katars, A(AC.PlagueKnight_GrabHealingPotion, AC.Any_CraftBattleCard)),
             Legend(4004, "Fait", 3, Element.Magic, "Fait", 6, 6, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.Any_BurnForThreeCard)),
-            Legend(EC.StarSpeakerId, "Star Speaker", 4, Element.Cosmic, "StarSpeaker", 4, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_CraftShootingStar)),
+            Legend(EC.StarSpeakerId, "Star Speaker", 6, Element.Cosmic, "StarSpeaker", 11, 16, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_ReadTheStars, AC.StarSpeaker_CraftShootingStar)),
             Legend(4005, "High Priestess", 5, Element.Magic, "HighPriestessMagic", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToCosmic)),
             // Shadow legends
             Legend(4002, "Dark Mage", 5, Element.Shadow, "DarkMage", 11, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.DarkMage_CraftScythe)),
@@ -98,7 +98,7 @@ namespace BrawlTCG.Core
             Legend(5003, "Ninja Spirit", 2, Element.Shadow, "Ninja_Spirit", 3, 1, Weapon.Sword, null, A(AC.NinjaSpirit_PhantomSlash)),
             Legend(5004, "Hellshot Hattori", 3, Element.Shadow, "Hellshot_Hattori", 8, 6, Weapon.Sword, Weapon.Blasters, A(AC.Sword_Slash, AC.Blaster_Shot, AC.Blaster_DoubleShot)),
             Legend(5005, "Dullahan Jiro", 3, Element.Shadow, "DullahanJiro", 5, 7, Weapon.Sword, Weapon.Scythe, A(AC.Sword_Slash, AC.Scythe_Slash, AC.Jiro_SpawnAndPlayNinjaSpirit)),
-            Legend(5006, "Kitsune Hattori", 6, Element.Shadow, "Kitsune", 15, 13, Weapon.Sword, Weapon.Spear, A(AC.Sword_Slash, AC.Spear_Stab)),
+            Legend(5006, "Kitsune Hattori", 5, Element.Shadow, "Kitsune", 12, 10, Weapon.Sword, Weapon.Spear, A(AC.Sword_Slash, AC.Spear_Stab)),
             Legend(5007, "Final Form Petra", 10, Element.Shadow, "FinalFormPetra", 18, 25, Weapon.Gauntlets, Weapon.Orb, A(AC.Gauntlets_Punch, AC.Orb_Swing), whenEliminated: EC.Fallout),
             Legend(5008, "Crow", 3, Element.Shadow, "Crow", 5, 1, Weapon.Katars, null, A(AC.Owl_WingAttack)),
             // Wild legends
@@ -113,7 +113,7 @@ namespace BrawlTCG.Core
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),
             Legend(7002, "Alpine Kaya", 4, Element.Arctic, "AlpineKaya", 2, 16, Weapon.Spear, Weapon.Bow, A(AC.Kaya_CraftSnowball, AC.Kaya_BuildASnowman)),
             Legend(7003, "Owl Spirit", 4, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
-            Legend(7004, "Snow Stalker", 5, Element.Arctic, "SnowStalker", 8, 18, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
+            Legend(7004, "Snow Stalker", 6, Element.Arctic, "SnowStalker", 8, 20, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
 
             // Weapons
             W2(13000, "Axe of Regrowth", Element.Nature, "Axe_of_Regrowth", Weapon.Axe),
@@ -232,6 +232,7 @@ namespace BrawlTCG.Core
             new BattleCard(EC.ShootingStarCardId, "Shooting Star", 4, "When Played: Choose a legend from your deck and put it in your hand, then shuffle your deck", Element.Cosmic, "ShootingStarCard", oneTimeUse: true, stackable: false, friendlyFire: true, whenPlayedEffect: EC.ShootingStar, picksFromDeck: true),
             new BattleCard(EC.ImposterId, "Imposter", 1, "When Played: Puts a decoy on your field, disguised as a random legend you could have paid for. Your opponent sees a normal legend and the full cost being paid. It can't attack, its abilities are off, and any damage reveals and eliminates it", Element.Shadow, "Imposter", true, false, false, EC.Imposter, targetRequired: false),
             new BattleCard(537, "Snow Globe", 3, "When Played: Freeze a legend", Element.Arctic, "SnowGlobe", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.SnowGlobe),
+            new BattleCard(544, "Serene Night", 6, "When Played: Your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards", Element.Nature, "SereneNight", true, false, true, EC.SereneNight, targetRequired: false),
             new BattleCard(EC.WantedId, "Wanted", 3, "Play on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
         };
 
@@ -270,11 +271,11 @@ namespace BrawlTCG.Core
         public static bool IsChest(int id) => ChestIds.Contains(id);
 
         /// <param name="noChests">Leaves chests out of the pool, so a chest can never craft another chest.</param>
-        public static Card CreateRandom(Random rng, Element? element = null, CardType? type = null, bool noChests = false)
+        public static Card CreateRandom(Random rng, Element? element = null, CardType? type = null, bool noChests = false, int minCost = 0)
         {
             List<Card> pool = Prototypes
                 .Where(c => (element == null || c.Element == element) && (type == null || c.Type == type)
-                            && !(noChests && IsChest(c.Id)))
+                            && !(noChests && IsChest(c.Id)) && c.Cost >= minCost)
                 .ToList();
             if (pool.Count == 0)
                 throw new InvalidOperationException($"No cards for element '{element?.ToString() ?? "Any"}' and type '{type?.ToString() ?? "Any"}'.");

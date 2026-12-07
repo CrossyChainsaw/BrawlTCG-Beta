@@ -356,6 +356,7 @@ namespace BrawlTCG.Core
             v += l.Armor * 2.5; // each point soaks a whole hit
             v += Potential(game, l) * 1.1;
             v += l.StackedWeapons.Count() * 0.4;
+            if (l.IsProtected) v += 1; // Serene Night: worth a card with two or more legends out
             if (l.IsBurned) v -= 1.5;
             if (l.IsBleeding) v -= 2; // every attack costs it 2 HP
             if (l.IsStunned && l.Owner != game.ActivePlayer) v -= 1.5;

@@ -96,7 +96,7 @@ namespace BrawlTCG.Core
                 legend.ModifyStat(stat, amount);
         }
 
-        static void SelfDestruct(LegendCard attacker) => attacker.LoseHealth(Math.Max(1, attacker.CurrentHP));
+        static void SelfDestruct(LegendCard attacker) => attacker.Eliminate();
 
         static readonly AttackAction Default = (attacker, target, attack, game) => DefaultAttack(attacker, target, attack);
 
@@ -163,6 +163,10 @@ namespace BrawlTCG.Core
         public static readonly Attack SpectralGuardian_ArmorUp = new Attack("Armor Up", Status, Weapon.Any, 1,
             (a, t, atk, g) => a.GainArmor(2), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Boost, effectText: "GAINS 2 ARMOR");
+        // Star Speaker: like Craft Cosmic Card, but never the cheap ones.
+        public static readonly Attack StarSpeaker_ReadTheStars = new Attack("Read the Stars", Status, Weapon.Any, 1,
+            (a, t, atk, g) => g.GenerateRandomCards(1, Element.Cosmic, minCost: 2), instaEffect: true,
+            kind: AttackKind.Craft, effectText: "CRAFTS A COSMIC CARD THAT COSTS 2+");
         public static readonly Attack StarSpeaker_CraftShootingStar = new Attack("Craft Shooting Star", Status, Weapon.Scythe, 1,
             (a, t, atk, g) => g.GenerateCard(EffectCatalogue.ShootingStarCardId), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Craft);
@@ -192,8 +196,12 @@ namespace BrawlTCG.Core
         public static readonly Attack Enchantress_EnchantHealth = new Attack("Enchant HP by 4", Status, Weapon.Any, 1,
             (a, t, atk, g) => ModifyStat(t, Stat.Health, 4), weaponOneBurnAmount: 1, friendlyFire: true,
             kind: AttackKind.Boost);
-        public static readonly Attack DeathCap_Storm = new Attack("Storm", 0, Weapon.Orb, 3, Default,
-            weaponOneBurnAmount: 3, multiHit: true);
+        public static readonly Attack DeathCap_Storm = new Attack("Storm", -4, Weapon.Orb, 2,
+            (a, t, atk, g) =>
+            {
+                // Like the stun weapons: armor blocks the stun along with the hit.
+                if (!DefaultAttack(a, t, atk)) EffectCatalogue.StunLegendCard(t);
+            }, weaponOneBurnAmount: 1, multiHit: true, effectText: "STUNS TARGETS");
         public static readonly Attack Heatblast_Incinerate = new Attack("Incinerate", 2, Weapon.Blasters, 1,
             (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), weaponOneBurnAmount: 1,
             effectText: "SETS TARGET ON FIRE (-1 HP EACH TURN)");
