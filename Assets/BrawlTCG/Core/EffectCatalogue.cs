@@ -58,8 +58,11 @@ namespace BrawlTCG.Core
             $"Both players draw {SpaceTimeExtraDrawnCards} additional card",
             (target, card, game, played) =>
             {
-                game.DrawCards(game.ActivePlayer, SpaceTimeExtraDrawnCards, startTurn: true);
-                game.DrawCards(game.InactivePlayer, SpaceTimeExtraDrawnCards, startTurn: true);
+                for (int i = 0; i < SpaceTimeExtraDrawnCards; i++)
+                {
+                    game.DrawOrLoseHealth(game.ActivePlayer);
+                    game.DrawOrLoseHealth(game.InactivePlayer);
+                }
             });
 
         /// <summary>Flavour only: essence is recalculated from the number of Essence cards each turn.</summary>
