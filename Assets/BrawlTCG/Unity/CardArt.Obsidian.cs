@@ -7,7 +7,7 @@ namespace BrawlTCG.UnityApp
 {
     /// <summary>
     /// The Obsidian face, for cards that cost <see cref="ObsidianMinCost"/> or more: the art fills the card under cut
-    /// black stone whose facets catch the element's colours, a gleam sweeps across, and legends have corner stat crests.
+    /// black stone whose facets catch the element's colours, and a gleam sweeps across.
     /// </summary>
     public static partial class CardArt
     {
@@ -98,10 +98,10 @@ namespace BrawlTCG.UnityApp
             PaintStatusBadges(face, card);
         }
 
-        /// <summary>Weapons and attacks in the middle, ATK and HP on crests in the bottom corners.</summary>
-        static void PaintObsidianFooter(RectTransform face, LegendCard legend, Color accent, bool detailed)
+        /// <summary>Every legend, Obsidian or not: weapons in the middle, ATK and HP on crests in the bottom corners.</summary>
+        static void PaintLegendFooter(RectTransform face, LegendCard legend, Color accent)
         {
-            WeaponChipsAndAttacks(face, legend, accent, detailed, 38, 290, 50, 292, new Rect(86, 342, FW - 172, 36));
+            WeaponChips(face, legend, accent);
 
             Transform atk = Crest(face, 14, accent, new Color32(226, 112, 28, 255), 1);
             Texture2D sword = Art.Weapon(Weapon.Sword);

@@ -80,7 +80,7 @@ namespace BrawlTCG.UnityApp
             var face = UI.Place(UI.Rect("Face", rt), 0, 0, FW, FH);
             face.localScale = new Vector3(W / FW, H / FH, 1);
             view._face = face;
-            if (view.FaceUp) CardArt.PaintFront(face, card, detailed: scale >= 1.3f, stunned: stunned);
+            if (view.FaceUp) CardArt.PaintFront(face, card, stunned: stunned);
             else CardArt.PaintBack(face, stunned);
             return view;
         }
@@ -223,7 +223,7 @@ namespace BrawlTCG.UnityApp
 
         public static Color Accent(Element e) => Color.Lerp(CardStyle.FrameColor(e), Color.white, 0.35f);
 
-        public static void PaintFront(RectTransform face, Card card, bool detailed = true, bool stunned = false)
+        public static void PaintFront(RectTransform face, Card card, bool stunned = false)
         {
             Color elem = CardStyle.FrameColor(card.Element);
             Color rim = Color.Lerp(elem, Color.white, 0.18f);
@@ -245,8 +245,7 @@ namespace BrawlTCG.UnityApp
             PaintCost(face, card.Cost);
             PaintTypePill(face, card, body, accent);
 
-            if (card is LegendCard legend && obsidian) PaintObsidianFooter(face, legend, accent, detailed);
-            else if (card is LegendCard standard) PaintLegendFooter(face, standard, accent, detailed);
+            if (card is LegendCard legend) PaintLegendFooter(face, legend, accent);
             else PaintTextBox(face, card, accent);
             TriggerIcons.Paint(face, card); // ability badges: when played / while in play / start of turn
             if (card is LegendCard frozen && frozen.IsFrozen && frozen.OnPlayingField) PaintFrozenOverlay(face);
@@ -475,79 +474,17 @@ namespace BrawlTCG.UnityApp
         static Color HpNumberColor(LegendCard l, Color normal) =>
             l.CurrentHP < l.BaseHealth ? Damaged : l.BaseHealth > l.PrintedHealth ? Buff : normal;
 
-        /// <summary>Legend footer: weapon icons, attack names (large cards) and the ATK / HP stat bar.</summary>
-        static void PaintLegendFooter(RectTransform face, LegendCard legend, Color accent, bool detailed)
+        /// <summary>The legend's weapons, between the stat crests.</summary>
+        static void WeaponChips(RectTransform face, LegendCard legend, Color accent)
         {
-            WeaponChipsAndAttacks(face, legend, accent, detailed, 38, 286, 50, 292, new Rect(24, 326, FW - 48, 20));
-            PaintStatBar(face, legend, accent);
-        }
-
-        static void WeaponChipsAndAttacks(RectTransform face, LegendCard legend, Color accent, bool detailed,
-            float chipDetailed, float chipYDetailed, float chipCompact, float chipYCompact, Rect attackBox)
-        {
-            float chip = detailed ? chipDetailed : chipCompact;
-            float chipY = detailed ? chipYDetailed : chipYCompact;
+            const float chip = 44, y = FH - 14 - (CrestSize + chip) / 2; // level with the crests
             if (legend.SecondaryWeapon is Weapon second)
             {
-                WeaponChip(face, legend.PrimaryWeapon, FW / 2 - chip - 6, chipY, chip, accent);
-                WeaponChip(face, second, FW / 2 + 6, chipY, chip, accent);
+                WeaponChip(face, legend.PrimaryWeapon, FW / 2 - chip - 6, y, chip, accent);
+                WeaponChip(face, second, FW / 2 + 6, y, chip, accent);
             }
             else
-                WeaponChip(face, legend.PrimaryWeapon, FW / 2 - chip / 2, chipY, chip, accent); // single weapon: centred
-
-            // Attack names (only when the card is shown large enough to read them)
-            if (!detailed) return;
-            string attacks = legend.Attacks.Count == 0 ? "No attacks" : string.Join("  ·  ", legend.Attacks.Select(a => a.Name));
-            var atkText = Theme.Label(face, attacks, 15, Theme.TextDim, attackBox.x, attackBox.y, attackBox.width, attackBox.height, TextAnchor.MiddleCenter);
-            atkText.verticalOverflow = VerticalWrapMode.Truncate;
-            atkText.resizeTextForBestFit = true;
-            atkText.resizeTextMinSize = 9;
-            atkText.resizeTextMaxSize = 15;
-        }
-
-        /// <summary>ATK on the left, HP on the right; the red half drains as the legend takes damage.</summary>
-        static void PaintStatBar(RectTransform face, LegendCard legend, Color accent)
-        {
-            const float bx = 16, by = FH - 54, bw = FW - 32, bh = 40, half = (FW - 32) / 2;
-            var bar = Theme.RoundedPanel(face, new Color(0, 0, 0, 0.55f), bx, by, bw, bh, 14, "StatBar");
-            bar.raycastTarget = false;
-            var clip = Theme.RoundedPanel(bar.transform, Color.white, 0, 0, bw, bh, 14, "Clip");
-            clip.raycastTarget = false;
-            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-            // ATK half: warm gradient
-            var atkFill = UI.Panel(clip.transform, new Color32(226, 112, 28, 255), 0, 0, half, bh, "AtkFill");
-            atkFill.sprite = Theme.Gradient(true, 0.75f, 0.15f);
-            atkFill.raycastTarget = false;
-
-            // HP half: red fill that drains with damage
-            float ratio = legend.BaseHealth > 0 ? Mathf.Clamp01((float)legend.CurrentHP / legend.BaseHealth) : 0;
-            var hpTrack = UI.Panel(clip.transform, new Color(0.5f, 0.05f, 0.1f, 0.35f), half, 0, half, bh, "HpTrack");
-            hpTrack.raycastTarget = false;
-            var hpFill = UI.Panel(clip.transform, new Color32(214, 40, 62, 255), half, 0, half * ratio, bh, "HpFill");
-            hpFill.sprite = Theme.Gradient(true, 0.85f, 0.55f);
-            hpFill.raycastTarget = false;
-            var gloss = UI.Panel(clip.transform, Color.white, 0, 0, bw, bh / 2, "Gloss");
-            gloss.sprite = Theme.Gradient(false, 0f, 0.22f);
-            gloss.raycastTarget = false;
-            Quiet(UI.Panel(bar.transform, new Color(1, 1, 1, 0.35f), half - 1, 6, 2, bh - 12, "Divider"));
-            Quiet(Theme.RoundedPanel(bar.transform, new Color(accent.r, accent.g, accent.b, 0.8f), 0, 0, bw, bh, 14, "Line", outline: true));
-
-            // ATK content
-            Texture2D sword = Art.Weapon(Weapon.Sword);
-            if (sword != null) UI.Picture(bar.transform, sword, 12, 7, 26, 26, cover: false).color = Color.white;
-            var atk = Theme.Label(bar.transform, legend.Power.ToString(), 32, AtkNumberColor(legend, Color.white), 44, 0, 52, bh, TextAnchor.MiddleLeft, display: true);
-            Theme.AddOutline(atk, 1.5f, 0.6f);
-            Theme.Label(bar.transform, "ATK", 14, new Color(1, 1, 1, 0.75f), half - 46, 0, 40, bh, TextAnchor.MiddleRight, display: true);
-
-            // HP content
-            var heart = UI.Panel(bar.transform, Color.white, half + 12, 8, 26, 24, "Heart");
-            heart.sprite = Theme.Heart;
-            heart.raycastTarget = false;
-            bool hurt = legend.CurrentHP < legend.BaseHealth;
-            var hp = Theme.Label(bar.transform, legend.CurrentHP.ToString(), 32, HpNumberColor(legend, Color.white), half + 44, 0, 52, bh, TextAnchor.MiddleLeft, display: true);
-            Theme.AddOutline(hp, 1.5f, 0.6f);
-            Theme.Label(bar.transform, hurt ? "/" + legend.BaseHealth : "HP", hurt ? 18 : 14, new Color(1, 1, 1, 0.8f), bw - 56, 0, 46, bh, TextAnchor.MiddleRight, display: true);
+                WeaponChip(face, legend.PrimaryWeapon, FW / 2 - chip / 2, y, chip, accent); // single weapon: centred
         }
 
         static void WeaponChip(RectTransform face, Weapon weapon, float x, float y, float size, Color accent)
