@@ -249,6 +249,11 @@ namespace BrawlTCG.UnityApp
                 body = ElectricPill;
                 accent = ElectricAccent;
             }
+            if (obsidian && IsSmoke(card))
+            {
+                body = SmokeNight;
+                accent = SmokeAccent;
+            }
             if (obsidian && IsCosmic(card))
             {
                 body = CosmicPill;
@@ -260,7 +265,8 @@ namespace BrawlTCG.UnityApp
 
             Text name = PaintName(face, card);
             PaintNameRibbon(face, name, new Color(0, 0, 0, 0.5f)); // see-through, so it is a darker shade of the element colour below
-            PaintCost(face, card.Cost);
+            bool smoke = obsidian && IsSmoke(card);
+            PaintCost(face, card.Cost, smoke ? SmokeAccent : Theme.Gold, smoke ? SmokeGem : GemFill);
             PaintTypePill(face, card, body, accent);
 
             if (card is LegendCard legend) PaintLegendFooter(face, legend, accent);
@@ -444,11 +450,11 @@ namespace BrawlTCG.UnityApp
             return name;
         }
 
-        static void PaintCost(RectTransform face, int cost)
+        static void PaintCost(RectTransform face, int cost, Color line, Color gem)
         {
-            var ring = Theme.RoundedPanel(face, Theme.Gold, 12, 12, 64, 64, 32, "CostGem");
+            var ring = Theme.RoundedPanel(face, line, 12, 12, 64, 64, 32, "CostGem");
             ring.raycastTarget = false;
-            var fill = Theme.RoundedPanel(ring.transform, GemFill, 5, 5, 54, 54, 27, "Fill");
+            var fill = Theme.RoundedPanel(ring.transform, gem, 5, 5, 54, 54, 27, "Fill");
             fill.raycastTarget = false;
             fill.gameObject.AddComponent<Mask>().showMaskGraphic = true; // keep the shine inside the circle
             var shine = UI.Panel(fill.transform, Color.white, 0, 0, 54, 27, "Shine");

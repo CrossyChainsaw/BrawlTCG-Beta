@@ -54,6 +54,9 @@ namespace BrawlTCG.Core
                     List<Card> stacked = legend.StackedCards;
                     legend.ReplaceStackedCards(new List<Card>(stacked.Count));
                     foreach (Card s in stacked) legend.StackedCards.Add(MapCard(s));
+                    List<(LegendCard target, int turn)> stalked = legend.Stalked;
+                    legend.Stalked = new List<(LegendCard target, int turn)>();
+                    foreach ((LegendCard target, int turn) in stalked) legend.Stalked.Add(((LegendCard)MapCard(target), turn));
                     if (legend.ImposterSource != null) legend.ImposterSource = (BattleCard)MapCard(legend.ImposterSource);
                 }
                 return fresh;

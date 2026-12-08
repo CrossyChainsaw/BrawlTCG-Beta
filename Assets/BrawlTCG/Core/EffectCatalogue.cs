@@ -412,10 +412,20 @@ namespace BrawlTCG.Core
             "Choose a legend from your deck and put it in your hand, then shuffle your deck",
             (target, card, game, played) =>
             {
-                if (target is LegendCard legend) game.TakeLegendFromDeck(card.Owner, legend);
+                if (target is LegendCard legend) game.TakeFromDeck(card.Owner, legend);
             });
 
         public const int StarSpeakerId = 4006;
+
+        /// <summary>Headmaster: pick any card from your deck (chosen as it is played, see LegendCard.PicksFromDeck).</summary>
+        public const int HeadmasterId = 4007;
+
+        public static readonly Effect Headmaster_WhenPlayed = new Effect(
+            "Choose a card from your deck and put it in your hand, then shuffle your deck",
+            (target, card, game, played) =>
+            {
+                if (target is Card chosen) game.TakeFromDeck(card.Owner, chosen);
+            });
 
         /// <summary>Mastermind: when played, sets Matrix (its own lock doesn't stop that); while in play the stage is
         /// locked (the lock itself is <see cref="Game.StageLocked"/>; the while-in-play effect only gives the card its text).</summary>
@@ -438,6 +448,35 @@ namespace BrawlTCG.Core
 
         public static readonly Effect BountyHunter_WhileInPlay = new Effect(
             "When this legend kills a Wanted legend, craft an Essence card and a random battle card",
+            (target, card, game, played) => { });
+
+        // ───────────── Bats ─────────────
+        const int BatsGain = 2;
+        /// <summary>Bats: a legend's start-turn effect only runs on its owner's turns.</summary>
+        public static readonly Effect Bats_StartTurn = new Effect(
+            $"On your turn, this legend gets +{BatsGain}/+{BatsGain}",
+            (target, card, game, played) =>
+            {
+                if (!(card is LegendCard legend)) return;
+                legend.ModifyStat(Stat.Power, BatsGain);
+                legend.ModifyStat(Stat.Health, BatsGain);
+            });
+
+        // ───────────── Stalker ─────────────
+        /// <summary>
+        /// Stalker: its player sees the opponent's hand when it is played (only shown on screen, see MatchScreen.Peek),
+        /// and it gains ATK for attacking the same legend two turns in a row (see Game.Stalk). The effects only give the
+        /// card its text.
+        /// </summary>
+        public const int StalkerId = 5009;
+        public const int StalkerGain = 4;
+
+        public static readonly Effect Stalker_WhenPlayed = new Effect(
+            "Look at your opponent's hand",
+            (target, card, game, played) => { });
+
+        public static readonly Effect Stalker_WhileInPlay = new Effect(
+            $"When this legend attacks the same legend as last turn, it first gets +{StalkerGain} attack",
             (target, card, game, played) => { });
 
         // ───────────── Fired-Up Lin Fei ─────────────
@@ -503,6 +542,23 @@ namespace BrawlTCG.Core
                 // after this runs, so AttacksPerTurn doesn't count it yet.)
                 if (target is LegendCard legend)
                     legend.AttackedThisTurn = legend.AttacksThisTurn >= legend.AttacksPerTurn + 1;
+            });
+
+        /// <summary>The Test Lab: stacks on a legend and gives it the while-in-play effect of a random legend, one it doesn't have yet.</summary>
+        public static readonly Effect TestLab = new Effect(
+            "The legend gets a random While In Play effect",
+            (target, card, game, played) =>
+            {
+                if (!(target is LegendCard legend) || !(card is BattleCard lab)) return;
+                lab.GrantedEffect = null; // played before and taken back (Abracadabra): a new roll
+                List<Effect> pool = CardCatalogue.All.OfType<LegendCard>()
+                    .Select(l => l.WhileInPlayEffect).Where(e => e != null && !legend.HasAbility(e)).Distinct().ToList();
+                if (pool.Count == 0) return;
+                lab.GrantedEffect = pool[game.Rng.Next(pool.Count)];
+                // Like Psycho Power: the card is stacked after this runs, so AttacksPerTurn doesn't count it yet.
+                if (lab.GrantedEffect == LinFei_WhileInPlay)
+                    legend.AttackedThisTurn = legend.AttacksThisTurn >= legend.AttacksPerTurn + 1;
+                game.Notify($"{legend.Name} gets: {lab.GrantedEffect.Description}");
             });
 
         /// <summary>
@@ -655,12 +711,12 @@ namespace BrawlTCG.Core
                 }
             });
 
-        /// <summary>Full Armor: the legend gets 2 armor (blocks its next 2 hits from attacks, whatever the damage).</summary>
+        /// <summary>Full Armor: the legend gets 3 armor (blocks its next 3 hits from attacks, whatever the damage).</summary>
         public static readonly Effect FullArmor = new Effect(
-            "Gives a legend 2 armor",
+            "Gives a legend 3 armor",
             (target, card, game, played) =>
             {
-                if (target is LegendCard legend) legend.GainArmor(2);
+                if (target is LegendCard legend) legend.GainArmor(3);
             });
 
         public static readonly Effect The_Finger = new Effect(

@@ -278,8 +278,11 @@ namespace BrawlTCG.UnityApp
             var rng = new Random();
             while (true)
             {
-                var picks = legends.OrderBy(_ => rng.Next()).Take(3).ToList();
-                FillShowcase(picks[0], picks[1], picks[2]);
+                // Full-art legends only ever show in the middle: one among the three picks is featured, the sides are cheaper.
+                var picks = legends.OrderBy(_ => rng.Next()).ToList();
+                LegendCard featured = picks.Take(3).FirstOrDefault(l => l.Cost >= CardArt.ObsidianMinCost) ?? picks[0];
+                var sides = picks.Where(l => l != featured && l.Cost < CardArt.ObsidianMinCost).Take(2).ToList();
+                FillShowcase(featured, sides[0], sides[1]);
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.6f)
                 {
                     _showcaseGroup.alpha = Theme.EaseOut(t);

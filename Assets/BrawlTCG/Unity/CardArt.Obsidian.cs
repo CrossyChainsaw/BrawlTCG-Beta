@@ -67,12 +67,23 @@ namespace BrawlTCG.UnityApp
 
         static bool IsCosmic(Card card) => card.Element == Element.Cosmic && card is LegendCard;
 
+        // Magic legends: pink and violet smoke curls in from the edges, with sparks in it.
+        static readonly Color SmokeNight = new Color32(12, 2, 28, 255), SmokeAccent = new Color32(255, 184, 244, 255), SmokeGem = new Color32(122, 31, 176, 255);
+        static readonly Color[] SmokeSparks = { Color.white, new Color32(255, 227, 255, 255), new Color32(255, 190, 245, 255) };
+        static Sprite _smokeRim;
+        static Texture2D _smoke;
+
+        /// <summary>Wisps of smoke that repeat seamlessly in both directions.</summary>
+        internal static Texture2D Smoke => _smoke != null ? _smoke : _smoke = MakeSmoke();
+
+        static bool IsSmoke(Card card) => card.Element == Element.Magic && card is LegendCard;
+
         static Sprite _emberRim, _emberGlow, _tarot, _tarotRing, _tarotDisc;
 
         /// <summary>Battle card art that fills the card like a legend's, instead of sitting on it as an icon.</summary>
         static readonly HashSet<string> PictureArt = new HashSet<string>
         {
-            "Fallout", "YmirsBreath", "SuperSaiyan", "WitchParty", "Avatar_CollectorsPack", "Tombstone", "AOooooo", "DeathsHour", "SereneNight",
+            "Fallout", "FullArmor", "YmirsBreath", "SuperSaiyan", "WitchParty", "Avatar_CollectorsPack", "Tombstone", "AOooooo", "DeathsHour", "SereneNight",
         };
 
         /// <summary>Square avatar icons on a full card: how much of each edge is the icon's own frame, to crop off.</summary>
@@ -93,7 +104,8 @@ namespace BrawlTCG.UnityApp
             ObsidianRims.Clear();
             ObsidianFacets.Clear();
             Blurred.Clear();
-            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = null;
+            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = _smokeRim = null;
+            _smoke = null;
             Rainbows[0] = Rainbows[1] = null;
             FadedArt.Clear();
             Ashes.Clear();
@@ -120,7 +132,8 @@ namespace BrawlTCG.UnityApp
             bool moon = card.Element == Element.Nature && card is BattleCard && cover;
             bool electric = IsElectric(card, cover);
             bool cosmic = IsCosmic(card);
-            Color dark = cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
+            bool smoke = IsSmoke(card);
+            Color dark = smoke ? SmokeNight : cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
             Theme.RoundedPanel(face, dark, 0, 0, FW, FH, 22, "Frame"); // receives pointer events
             var rim = Quiet(UI.Panel(face, Color.white, 0, 0, FW, FH, "ObsidianRim"));
             if (!ObsidianRims.TryGetValue(card.Element, out Sprite rimSprite))
@@ -131,6 +144,7 @@ namespace BrawlTCG.UnityApp
                 : spell ? _spellRim ??= MakeSpellRim()
                 : frozen ? _frozenRim ??= MakeVerticalRim(new Color32(8, 26, 42, 255), new Color32(18, 64, 94, 255), 0.55f, new Color32(143, 228, 255, 255))
                 : moon ? _moonRim ??= MakeMoonRim()
+                : smoke ? _smokeRim ??= MakeSlantedRim(new Vector2(0.342f, 0.94f), (0, new Color32(255, 111, 216, 255)), (0.4f, new Color32(106, 31, 208, 255)), (0.7f, new Color32(42, 6, 96, 255)), (1, new Color32(212, 77, 255, 255)))
                 : cosmic ? _cosmicRim ??= MakeVerticalRim(new Color32(26, 20, 88, 255), new Color32(63, 48, 180, 255), 0.55f, new Color32(169, 156, 255, 255))
                 : electric ? _electricRim ??= MakeVerticalRim(new Color32(58, 24, 6, 255), new Color32(106, 44, 10, 255), 0.5f, new Color32(58, 24, 6, 255))
                 : rimSprite;
@@ -149,6 +163,13 @@ namespace BrawlTCG.UnityApp
             if (cosmic)
             {
                 PaintCosmic(b, card, art);
+                PaintGleam(b);
+                PaintStatusBadges(face, card);
+                return;
+            }
+            if (smoke)
+            {
+                PaintSmoke(b, card);
                 PaintGleam(b);
                 PaintStatusBadges(face, card);
                 return;
@@ -301,6 +322,63 @@ namespace BrawlTCG.UnityApp
             stars.raycastTarget = false;
             stars.Twinkle = true;
             PaintShades(b, CosmicNight, 0.55f, 0.55f);
+        }
+
+        /// <summary>The art in drifting smoke, with sparks.</summary>
+        static void PaintSmoke(Transform b, Card card)
+        {
+            CoverArt(b, card, BH);
+            var holder = UI.Place(UI.Rect("Smoke", b), 0, 0, BW, BH); // on its own canvas, like the gleam
+            holder.gameObject.AddComponent<Canvas>();
+            holder.gameObject.AddComponent<CardSmoke>().raycastTarget = false;
+            PaintShades(b, SmokeNight, 0.7f, 0.92f);
+            var twinkle = UI.Place(UI.Rect("Sparks", b), 0, 0, BW, BH);
+            twinkle.gameObject.AddComponent<Canvas>();
+            var sparks = twinkle.gameObject.AddComponent<CardStars>();
+            sparks.raycastTarget = false;
+            sparks.Twinkle = true;
+            sparks.Colors = SmokeSparks;
+            sparks.Count = 13;
+        }
+
+        static Texture2D MakeSmoke()
+        {
+            const int size = 256;
+            var rng = new System.Random(7);
+            float[][] grids = new float[12][];
+            for (int k = 0; k < grids.Length; k++)
+            {
+                grids[k] = new float[64 * 64];
+                for (int i = 0; i < grids[k].Length; i++) grids[k][i] = (float)rng.NextDouble();
+            }
+            // Value noise in cells that wrap around, so the picture repeats without a seam.
+            float Cell(float[] grid, int cells, float u, float v)
+            {
+                u = Mathf.Repeat(u, 1) * cells;
+                v = Mathf.Repeat(v, 1) * cells;
+                int x = (int)u % cells, y = (int)v % cells, x2 = (x + 1) % cells, y2 = (y + 1) % cells;
+                float fx = Mathf.SmoothStep(0, 1, u - Mathf.Floor(u)), fy = Mathf.SmoothStep(0, 1, v - Mathf.Floor(v));
+                return Mathf.Lerp(Mathf.Lerp(grid[y * 64 + x], grid[y * 64 + x2], fx), Mathf.Lerp(grid[y2 * 64 + x], grid[y2 * 64 + x2], fx), fy);
+            }
+            float Cloud(int first, float u, float v)
+            {
+                float sum = 0, weight = 0.53f;
+                for (int k = 0; k < 4; k++, weight /= 2) sum += weight * Cell(grids[first + k], 4 << k, u, v);
+                return sum;
+            }
+            var px = new Color32[size * size];
+            for (int j = 0; j < size; j++)
+            for (int i = 0; i < size; i++)
+            {
+                float u = (i + 0.5f) / size, v = (j + 0.5f) / size;
+                float curlX = Cloud(0, u, v) - 0.5f, curlY = Cloud(4, u, v) - 0.5f; // bends the clouds into curls
+                float n = Cloud(8, u + 0.35f * curlX, v + 0.35f * curlY);
+                px[j * size + i] = new Color(1, 1, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.395f, 0.7f, n)));
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            tex.SetPixels32(px);
+            tex.Apply();
+            return tex;
         }
 
         /// <summary>Moves the pivot to the middle, so it turns and grows around that.</summary>
@@ -1461,6 +1539,48 @@ namespace BrawlTCG.UnityApp
         static void Fade(Graphic g, float alpha) => g.canvasRenderer.SetAlpha(alpha); // without remaking its mesh
     }
 
+    /// <summary>Smoke drifting over the edges of a Magic legend, thin in the middle: two layers in one mesh.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class CardSmoke : MaskableGraphic
+    {
+        const int Columns = 12, Rows = 16;
+
+        public override Texture mainTexture => CardArt.Smoke;
+
+        void Update() => SetVerticesDirty();
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            float time = Time.unscaledTime; // shared clock, like the gleam
+            Layer(vh, new Vector2(0.9f, 1.2f), new Vector2(time / 47, -time / 31), new Color(0.5f, 0.16f, 0.95f, 0.9f));
+            Layer(vh, new Vector2(0.75f, 1f), new Vector2(0.4f - time / 37, 0.2f - time / 23), new Color(0.95f, 0.45f, 1, 0.8f));
+        }
+
+        void Layer(VertexHelper vh, Vector2 tiles, Vector2 offset, Color tint)
+        {
+            Rect r = rectTransform.rect;
+            offset = new Vector2(Mathf.Repeat(offset.x, 1), Mathf.Repeat(offset.y, 1));
+            int first = vh.currentVertCount;
+            for (int j = 0; j <= Rows; j++)
+            for (int i = 0; i <= Columns; i++)
+            {
+                float x = (float)i / Columns, y = (float)j / Rows; // y up
+                float away = new Vector2((x - 0.48f) / 0.47f, (y - 0.63f) / 0.42f).magnitude;
+                Color col = tint;
+                col.a *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 1.1f, away)); // clear over the legend
+                vh.AddVert(new Vector3(r.xMin + x * r.width, r.yMin + y * r.height), col, new Vector2(x * tiles.x + offset.x, y * tiles.y + offset.y));
+            }
+            for (int j = 0; j < Rows; j++)
+            for (int i = 0; i < Columns; i++)
+            {
+                int n = first + j * (Columns + 1) + i, up = n + Columns + 1;
+                vh.AddTriangle(n, up, up + 1);
+                vh.AddTriangle(n, up + 1, n + 1);
+            }
+        }
+    }
+
     /// <summary>Stars on a cosmic card, all in one mesh: drifting outward with a shooting star now and then, or twinkling around the edges.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class CardStars : MaskableGraphic
@@ -1469,6 +1589,8 @@ namespace BrawlTCG.UnityApp
         static readonly Color[] Tints = { Color.white, new Color32(207, 214, 255, 255), new Color32(255, 233, 176, 255) };
 
         public bool Twinkle;
+        public Color[] Colors = Tints;
+        public int Count = Twinkling;
 
         public override Texture mainTexture => Theme.Soft.texture;
 
@@ -1483,12 +1605,12 @@ namespace BrawlTCG.UnityApp
             float time = Time.unscaledTime;
             if (Twinkle)
             {
-                for (int i = 0; i < Twinkling; )
+                for (int i = 0; i < Count; )
                 {
                     float x = Range(6, r.width - 6), y = Range(60, r.height - 6);
                     if (new Vector2((x - r.width / 2) / 100, (y - 150) / 115).sqrMagnitude < 1) continue; // not over the legend
                     float size = Range(7, 13), lit = 0.5f + 0.5f * Mathf.Sin(time * Range(1.7f, 3.2f) + Range(0, 6.28f));
-                    Color col = Tints[rng.Next(Tints.Length)];
+                    Color col = Colors[rng.Next(Colors.Length)];
                     col.a = lit;
                     var centre = new Vector2(r.xMin + x, r.yMax - y);
                     size *= 0.3f + 0.7f * lit;

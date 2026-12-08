@@ -10,8 +10,8 @@ namespace BrawlTCG.Core
     {
         static LegendCard Legend(int id, string name, int cost, Element element, string art, int power, int health,
             Weapon primary, Weapon? secondary, Attack[] attacks, Effect whenPlayed = null, Effect whileInPlay = null,
-            Effect whenEliminated = null, int armor = 0)
-            => new LegendCard(id, name, cost, element, art, power, health, primary, secondary, attacks,
+            Effect whenEliminated = null, int armor = 0, Effect startTurn = null)
+            => new LegendCard(id, name, cost, element, art, power, health, primary, secondary, attacks, startTurnEffect: startTurn,
                 whenPlayedEffect: whenPlayed, whileInPlayEffect: whileInPlay, whenDiscardedEffect: whenEliminated, armor: armor);
 
         static Attack[] A(params Attack[] attacks) => attacks;
@@ -83,6 +83,7 @@ namespace BrawlTCG.Core
             Legend(3007, "High Priestess", 5, Element.Cosmic, "HighPriestess", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToMagic)),
             Legend(3008, "Spectral Guardian", 4, Element.Cosmic, "SpectralGuardian", 1, 28, Weapon.Greatsword, Weapon.Hammer, A(AC.Greatsword_String, AC.SpectralGuardian_ArmorUp)),
             Legend(3006, "Witch Scarlet", 2, Element.Cosmic, "WitchScarlet", 1, 6, Weapon.Hammer, Weapon.RocketLance, A(AC.Hammer_Swing, AC.Lance_Poke, AC.Any_GenerateAndPlayMatrix)),
+            Legend(3009, "Thea", 7, Element.Cosmic, "Thea", 10, 8, Weapon.BattleBoots, Weapon.RocketLance, A(AC.Thea_SuperSpeed, AC.Thea_KickAndRetreat, AC.Thea_LanceThrow, AC.Thea_Silence)),
             // Magic legends
             Legend(4000, "Arcadia", 3, Element.Magic, "FaerieQueen", 6, 8, Weapon.Spear, Weapon.Greatsword, A(AC.Spear_Stab, AC.Greatsword_Swing, AC.Greatsword_String, AC.Arcadia_PinkRoses)),
             Legend(4001, "Enchantress", 4, Element.Magic, "Enchantress", 0, 15, Weapon.Scythe, Weapon.Orb, A(AC.Enchantress_EnchantHealth, AC.Enchantress_EnchantPower, AC.Enchantress_CurseHealth, AC.Enchantress_CursePower), whenPlayed: EC.CraftAbracadabra),
@@ -90,6 +91,7 @@ namespace BrawlTCG.Core
             Legend(4004, "Fait", 3, Element.Magic, "Fait", 6, 6, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.Any_BurnForThreeCard)),
             Legend(EC.StarSpeakerId, "Star Speaker", 6, Element.Cosmic, "StarSpeaker", 11, 16, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_ReadTheStars, AC.StarSpeaker_CraftShootingStar)),
             Legend(4005, "High Priestess", 5, Element.Magic, "HighPriestessMagic", 8, 18, Weapon.Spear, Weapon.Katars, A(AC.Spear_Stab, AC.Spear_CosmicSlam, AC.Katar_Slash, AC.Priestess_ShiftToCosmic)),
+            Legend(EC.HeadmasterId, "Headmaster", 7, Element.Magic, "Headmaster", 12, 18, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.Orb_Swing, AC.StarSpeaker_ReadTheStars, AC.StarSpeaker_CraftShootingStar), whenPlayed: EC.Headmaster_WhenPlayed),
             // Shadow legends
             Legend(4002, "Dark Mage", 5, Element.Shadow, "DarkMage", 11, 12, Weapon.Scythe, Weapon.Orb, A(AC.Scythe_Slash, AC.DarkMage_CraftScythe)),
             Legend(5000, "Caspian", 2, Element.Shadow, "MasterThief", 4, 4, Weapon.Gauntlets, Weapon.Katars, A(AC.Any_BurnForThreeCard, AC.MasterThief_GrabBomb)),
@@ -101,6 +103,8 @@ namespace BrawlTCG.Core
             Legend(5006, "Kitsune Hattori", 5, Element.Shadow, "Kitsune", 12, 10, Weapon.Sword, Weapon.Spear, A(AC.Sword_Slash, AC.Spear_Stab)),
             Legend(5007, "Final Form Petra", 10, Element.Shadow, "FinalFormPetra", 18, 25, Weapon.Gauntlets, Weapon.Orb, A(AC.Gauntlets_Punch, AC.Orb_Swing), whenEliminated: EC.Fallout),
             Legend(5008, "Crow", 3, Element.Shadow, "Crow", 5, 1, Weapon.Katars, null, A(AC.Owl_WingAttack)),
+            Legend(EC.StalkerId, "Stalker", 6, Element.Shadow, "Stalker", 2, 16, Weapon.RocketLance, Weapon.Katars, A(AC.Stalker_Stab, AC.Stalker_Assassinate), whenPlayed: EC.Stalker_WhenPlayed, whileInPlay: EC.Stalker_WhileInPlay),
+            Legend(5010, "Bats", 0, Element.Shadow, "Bats", 2, 2, Weapon.Katars, null, A(AC.Owl_WingAttack), startTurn: EC.Bats_StartTurn),
             // Wild legends
             Legend(6000, "The Minotaur", 5, Element.Wild, "Teros", 10, 15, Weapon.Axe, Weapon.Hammer, A(AC.Axe_Swing, AC.Hammer_Swing)),
             Legend(6001, "Fox Spirit", 2, Element.Wild, "Fox_Spirit", 1, 6, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Yumiko_GrabOrbs)),
@@ -224,7 +228,7 @@ namespace BrawlTCG.Core
             new BattleCard(532, "Art Class", 3, "When Played: Craft 2 random legends that cost 2 or less", Element.Magic, "ArtClass", true, false, false, EC.ArtClass, targetRequired: false),
             new BattleCard(533, "Afterlife", 3, "When Played: Return a legend of your choice from your discard pile to your hand", Element.Shadow, "Afterlife", true, false, false, EC.Afterlife, picksFromDiscard: true),
             new BattleCard(534, "Beta Cupcake", 1, "When Played: Cures a legend of every status effect (stun, freeze, burn and bleeding)", Element.Magic, "BetaCupcake", true, false, true, EC.BetaCupcake),
-            new BattleCard(536, "Full Armor", 5, "When Played: Gives a legend 2 armor. Each armor blocks one hit from an attack, whatever the damage", Element.Fire, "FullArmor", true, false, true, EC.FullArmor),
+            new BattleCard(536, "Full Armor", 7, "When Played: Gives a legend 3 armor. Each armor blocks one hit from an attack, whatever the damage", Element.Fire, "FullArmor", true, false, true, EC.FullArmor),
             new BattleCard(EC.BloodShardId, "Blood Shard", 2, "Play this on your legend. Every time a legend dies, this legend gets +2/+2", Element.Shadow, "BloodShard", oneTimeUse: false, stackable: true, friendlyFire: true),
             new BattleCard(EC.PsychoPowerId, "Psycho Power", 5, "Play this on your legend. It gets an additional attack every turn", Element.Magic, "PsychoPower", oneTimeUse: false, stackable: true, friendlyFire: true, whenPlayedEffect: EC.PsychoPower),
             new BattleCard(EC.FireballsId, "Fireballs", 5, "When Played: Deal 5 damage to every opposing legend", Element.Fire, "Fireballs", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.Fireballs, targetRequired: false),
@@ -233,6 +237,7 @@ namespace BrawlTCG.Core
             new BattleCard(EC.ImposterId, "Imposter", 1, "When Played: Puts a decoy on your field, disguised as a random legend you could have paid for. Your opponent sees a normal legend and the full cost being paid. It can't attack, its abilities are off, and any damage reveals and eliminates it", Element.Shadow, "Imposter", true, false, false, EC.Imposter, targetRequired: false),
             new BattleCard(537, "Snow Globe", 3, "When Played: Freeze a legend", Element.Arctic, "SnowGlobe", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.SnowGlobe),
             new BattleCard(544, "Serene Night", 6, "When Played: Your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards", Element.Nature, "SereneNight", true, false, true, EC.SereneNight, targetRequired: false),
+            new BattleCard(545, "The Test Lab", 3, "Play this on your legend. It gets a random While In Play effect", Element.Cosmic, "TestLab", oneTimeUse: false, stackable: true, friendlyFire: true, whenPlayedEffect: EC.TestLab),
             new BattleCard(EC.WantedId, "Wanted", 3, "Play on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
         };
 
