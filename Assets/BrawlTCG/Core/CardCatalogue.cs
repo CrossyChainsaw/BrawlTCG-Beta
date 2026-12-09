@@ -110,7 +110,7 @@ namespace BrawlTCG.Core
             Legend(6001, "Fox Spirit", 2, Element.Wild, "Fox_Spirit", 1, 6, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Yumiko_GrabOrbs)),
             Legend(6002, "Dander", 1, Element.Wild, "Dander", 5, 2, Weapon.Katars, null, A(AC.Katar_Slash)),
             Legend(6003, "The Rock", 5, Element.Wild, "TheRock", 4, 20, Weapon.Hammer, Weapon.Katars, A(AC.Hammer_Swing, AC.Katar_Slash)),
-            Legend(EC.BountyHunterId, "Bounty Hunter", 5, Element.Wild, "BountyHunter", 12, 9, Weapon.Blasters, Weapon.Orb,
+            Legend(EC.BountyHunterId, "Bounty Hunter", 6, Element.Wild, "BountyHunter", 12, 12, Weapon.Blasters, Weapon.Orb,
                 A(AC.Blaster_Shot, AC.Blaster_DoubleShot, AC.BountyHunter_SetBounty), whileInPlay: EC.BountyHunter_WhileInPlay),
             // Arctic legends
             Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Kor_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
@@ -213,7 +213,7 @@ namespace BrawlTCG.Core
             new BattleCard(517, "Dark Duo", 4, "When Played: Craft 2 random Shadow legends", Element.Shadow, "DarkDuo", true, false, true, EC.DarkDuo, targetRequired: false),
             new BattleCard(518, "Witch Party", 6, "When Played: Craft Fait, Witch Scarlet, Amethyst Scythe and Galaxy Lance", Element.Magic, "WitchParty", true, false, true, EC.WitchParty, targetRequired: false),
             new BattleCard(519, "Promotion I", 3, "When Played: Player Max health goes up by 15", Element.Magic, "Avatar_CollectorsPackI", true, false, false, EC.PromotionI, targetRequired: false),
-            new BattleCard(520, "Promotion II", 6, "When Played: Player Max health goes up by 25", Element.Magic, "Avatar_CollectorsPack", true, false, false, EC.PromotionII, targetRequired: false),
+            new BattleCard(520, "Promotion II", 6, "When Played: Player Max health goes up by 30", Element.Magic, "Avatar_CollectorsPack", true, false, false, EC.PromotionII, targetRequired: false),
             new BattleCard(521, "Adrenaline", 2, "When Played: Legend can attack again", Element.Nature, "Adrenaline", true, false, true, EC.Adrenaline),
             new BattleCard(522, "Death's Hour", 7, "When Played: Every legend's HP becomes 1", Element.Shadow, "DeathsHour", true, false, false, EC.DeathsHour, targetRequired: false),
             new BattleCard(523, "Cursed Kunai", 3, "When Played: Craft a random Katars legend and a random Katars weapon", Element.Shadow, "CursedKunai", true, false, false, EC.CursedKunai, targetRequired: false),
