@@ -39,6 +39,7 @@ namespace BrawlTCG.UnityApp
             [AttackCatalogue.Kaya_BuildASnowman] = new[] { 7000 },
             [AttackCatalogue.Stalker_SummonOwlSpirit] = new[] { 7003 },
             [AttackCatalogue.AstroCommander_Silence] = new[] { EffectCatalogue.SilentGalaxyId },
+            [AttackCatalogue.Thea_Silence] = new[] { EffectCatalogue.SilentGalaxyId },
             [AttackCatalogue.StarSpeaker_CraftShootingStar] = new[] { EffectCatalogue.ShootingStarCardId },
             [AttackCatalogue.BountyHunter_SetBounty] = new[] { EffectCatalogue.WantedId },
             [AttackCatalogue.Any_BurnForThreeCard] = Draw,

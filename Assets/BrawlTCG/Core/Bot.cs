@@ -64,6 +64,9 @@ namespace BrawlTCG.Core
             _rng = new Random(seed);
         }
 
+        /// <summary>Small: enough to play Shooting Star with Essence to spare, not instead of a better card.</summary>
+        const double PickLegendBonus = 0.5;
+
         /// <summary>The bot's next command, or null when it has nothing to do right now (not its turn / already chose).</summary>
         public GameCommand Decide(Game game)
         {
@@ -84,7 +87,9 @@ namespace BrawlTCG.Core
             {
                 Game copy = game.CloneForSearch(_rng.Next());
                 if (copy.TryApply(cmd) != null) continue;
-                scored.Add((cmd, Evaluate(copy, PlayerIndex), copy));
+                // Shooting Star swaps itself for a legend, which Evaluate (any card in hand is worth the same) sees no gain in.
+                bool picksLegend = cmd.Type == CommandType.PlayBattle && game.ActivePlayer.Hand[cmd.HandIndex] is BattleCard b && b.PicksFromDeck;
+                scored.Add((cmd, Evaluate(copy, PlayerIndex) + (picksLegend ? PickLegendBonus : 0), copy));
             }
             if (scored.Count == 0) return EndTurnOrDiscard(game, moves);
 
@@ -204,6 +209,15 @@ namespace BrawlTCG.Core
                     case StageCard _:
                         if (game.ActiveStage?.Id != card.Id || game.ActiveStageOwner != me) moves.Add(GameCommand.PlayStage(p, h));
                         break;
+                    case LegendCard picker when picker.PicksFromDeck && me.Deck.Count > 0:
+                    {
+                        // Headmaster: the most expensive card it can pay for next turn (or the cheapest one, if none).
+                        int next = me.EssenceField.Count + 1;
+                        Card pick = me.Deck.Where(c => c.Cost <= next).OrderByDescending(c => c.Cost).ThenBy(c => c.Id).FirstOrDefault()
+                            ?? me.Deck.OrderBy(c => c.Cost).ThenBy(c => c.Id).First();
+                        moves.Add(GameCommand.PlayLegend(p, h, pick.Id));
+                        break;
+                    }
                     case LegendCard _:
                         moves.Add(GameCommand.PlayLegend(p, h));
                         break;
@@ -223,11 +237,8 @@ namespace BrawlTCG.Core
                     case BattleCard battle when battle.PicksFromDeck:
                     {
                         // Shooting Star: the most expensive legend in the deck.
-                        int pick = -1;
-                        for (int d = 0; d < me.Deck.Count; d++)
-                            if (me.Deck[d] is LegendCard && (pick < 0 || me.Deck[d].Cost > me.Deck[pick].Cost))
-                                pick = d;
-                        if (pick >= 0) moves.Add(GameCommand.PlayBattle(p, h, pick));
+                        Card pick = me.Deck.Where(c => c is LegendCard).OrderByDescending(c => c.Cost).ThenBy(c => c.Id).FirstOrDefault();
+                        if (pick != null) moves.Add(GameCommand.PlayBattle(p, h, pick.Id));
                         break;
                     }
                     case BattleCard battle:
@@ -362,6 +373,7 @@ namespace BrawlTCG.Core
             if (l.IsStunned && l.Owner != game.ActivePlayer) v -= 1.5;
             if (l.IsFrozen) v -= 3; // stuck until something hits it
             if (l.WhileInPlayEffect != null) v += 2;
+            v += l.GrantedEffects.Count() * 2;
             v += l.Attacks.Count(a => a.Kind == AttackKind.Craft || a.Kind == AttackKind.Draw || a.Kind == AttackKind.Summon) * 0.6;
             return v;
         }

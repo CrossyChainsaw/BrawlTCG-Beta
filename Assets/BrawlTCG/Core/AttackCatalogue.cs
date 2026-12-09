@@ -211,6 +211,22 @@ namespace BrawlTCG.Core
         public static readonly Attack AstroCommander_Silence = new Attack("Silence", Status, Weapon.Any, 3,
             (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.SilentGalaxyId), weaponOneBurnAmount: 3, instaEffect: true,
             kind: AttackKind.Set);
+        public static readonly Attack Stalker_Stab = new Attack("Stab", 0, Weapon.Katars, 1,
+            (a, t, atk, g) =>
+            {
+                // Like the bleed weapons: armor blocks the bleed along with the hit.
+                if (!DefaultAttack(a, t, atk) && t is LegendCard legend) legend.SetBleed(true);
+            }, effectText: "MAKES TARGET BLEED");
+        public static readonly Attack Stalker_Assassinate = new Attack("Assassinate", 0, Weapon.Katars, 2,
+            (a, t, atk, g) => OneHitKO(t), weaponOneBurnAmount: 1, oneHitKO: true);
+        // Thea. Lance Throw costs and adds the same as Icicle Throw; the retreat itself is in Game.PerformAttack.
+        public static readonly Attack Thea_LanceThrow = new Attack("Lance Throw", 5, Weapon.RocketLance, 1, Default, weaponOneBurnAmount: 1);
+        public static readonly Attack Thea_KickAndRetreat = new Attack("Kick and Retreat", 0, Weapon.BattleBoots, 1, Default,
+            effectText: "RETURNS TO HAND, ATTACHED CARDS TO DECK").MarkRetreats();
+        public static readonly Attack Thea_SuperSpeed = new Attack("Super Speed", 0, Weapon.BattleBoots, 0, Default);
+        public static readonly Attack Thea_Silence = new Attack("Silence", Status, Weapon.Any, 2,
+            (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.SilentGalaxyId), weaponOneBurnAmount: 2, instaEffect: true,
+            kind: AttackKind.Set);
         public static readonly Attack DarkMage_CraftScythe = new Attack("Craft Scythe", Status, Weapon.Orb, 1,
             (a, t, atk, g) => g.GenerateRandomWeaponCards(1, Weapon.Scythe), weaponOneBurnAmount: 1, instaEffect: true,
             kind: AttackKind.Craft);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BrawlTCG.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -49,7 +50,7 @@ namespace BrawlTCG.UnityApp
             var list = new List<Trigger>();
             if (!(card is LegendCard) && !(card is StageCard)) return list;
             if (HasText(card.WhenPlayedEffect)) list.Add(Trigger.WhenPlayed);
-            if (HasText(card.WhileInPlayEffect)) list.Add(Trigger.WhileInPlay);
+            if (HasText(card.WhileInPlayEffect) || (card is LegendCard l && l.GrantedEffects.Any())) list.Add(Trigger.WhileInPlay);
             if (HasText(card.StartTurnEffect)) list.Add(Trigger.StartOfTurn);
             if (card is LegendCard && HasText(card.WhenDiscardedEffect)) list.Add(Trigger.WhenEliminated);
             return list;

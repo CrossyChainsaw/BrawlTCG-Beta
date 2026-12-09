@@ -10,7 +10,9 @@ namespace BrawlTCG.UnityApp
     public static class UI
     {
         static Font _font;
-        public static Font Font => _font ??= Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        /// <summary>The body font, for everything that isn't in the display font: Chakra Petch, or the built-in font if it is missing.</summary>
+        public static Font Font => _font != null ? _font : _font = Resources.Load<Font>("BrawlTCG/Fonts/Body/ChakraPetch-Medium") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         // No domain reload on Play: start each run without the previous run's references.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -66,7 +66,10 @@ namespace BrawlTCG.Core
         public static GameCommand EndTurn(int player) => new GameCommand(CommandType.EndTurn, player);
         public static GameCommand PlayEssence(int player, int hand) => new GameCommand(CommandType.PlayEssence, player, hand);
         public static GameCommand PlayStage(int player, int hand) => new GameCommand(CommandType.PlayStage, player, hand);
-        public static GameCommand PlayLegend(int player, int hand) => new GameCommand(CommandType.PlayLegend, player, hand);
+        /// <param name="deckCardId">Headmaster: the id of the card to take from the deck (not its place: copies of the match
+        /// for the bot have their decks shuffled). -1 for other legends.</param>
+        public static GameCommand PlayLegend(int player, int hand, int deckCardId = -1) =>
+            new GameCommand(CommandType.PlayLegend, player, hand, targetIndex: deckCardId);
         public static GameCommand PlayWeapon(int player, int hand, int legend) => new GameCommand(CommandType.PlayWeapon, player, hand, legendIndex: legend);
         public static GameCommand PlayBattle(int player, int hand, int target) => new GameCommand(CommandType.PlayBattle, player, hand, targetIndex: target);
         public static GameCommand Attack(int player, int legend, int attack, int target, int burnMask = 0, bool freeze = false) =>

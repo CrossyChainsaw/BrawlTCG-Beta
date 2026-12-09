@@ -94,6 +94,16 @@ namespace BrawlTCG.Core
             return this;
         }
 
+        /// <summary>After the attack its legend goes back to its owner's hand (Kick and Retreat). See <see cref="Game.RetreatLegend"/>.</summary>
+        public bool Retreats { get; private set; }
+
+        /// <summary>Marks a printed attack that its legend retreats after.</summary>
+        internal Attack MarkRetreats()
+        {
+            Retreats = true;
+            return this;
+        }
+
         /// <summary>
         /// This attack with the freeze chosen: 1 more weapon burned, from the requirement <paramref name="slotTwo"/> names
         /// (the one the freeze weapon fits).
@@ -104,6 +114,7 @@ namespace BrawlTCG.Core
                 WeaponOneBurnAmount + (slotTwo ? 0 : 1), WeaponTwo, WeaponTwoAmount, WeaponTwoBurnAmount + (slotTwo ? 1 : 0),
                 FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus, AnySide);
             copy.Freezes = Freezes;
+            copy.Retreats = Retreats;
             copy.FreezeChosen = true;
             return copy;
         }
