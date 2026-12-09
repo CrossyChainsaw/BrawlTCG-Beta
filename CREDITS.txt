@@ -30,3 +30,4 @@ Atlantean Ada = https://www.deviantart.com/brawlhallans/gallery/59414273/ada
 Atlantis = https://gamebanana.com/mods/148360
 Stalker = by Sami (2020), signed on the artwork
 Headmaster = by @EllumiLucid (Instagram and X), signed on the artwork
+Chakra Petch font (body text) = Copyright 2018 The Chakra Petch Project Authors, SIL Open Font License 1.1, https://github.com/m4rc1e/Chakra-Petch (license in Assets/Resources/BrawlTCG/Fonts/Body/ChakraPetch-OFL.txt)

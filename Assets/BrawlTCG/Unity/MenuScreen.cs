@@ -88,6 +88,7 @@ namespace BrawlTCG.UnityApp
         // Bot panel
         GameObject _botPanel;
         GameObject _settingsPanel;
+        RectTransform _creditsLayer;
         InputField _giftField;
         Text _giftResult;
         ThemedSelector _botMyDeck, _botLevel, _botDeck;
@@ -121,6 +122,7 @@ namespace BrawlTCG.UnityApp
             BuildFooter();
             _deckPickerLayer = UI.Stretch(UI.Rect("DeckPickerLayer", transform)); // ALL DECKS grid of the deck pickers
             _pickerLayer = UI.Stretch(UI.Rect("AvatarPickerLayer", transform));
+            _creditsLayer = UI.Stretch(UI.Rect("CreditsLayer", transform)); // Extra > Credits, over the whole menu
             ShowPanel(Panel.None);
         }
 
@@ -196,7 +198,7 @@ namespace BrawlTCG.UnityApp
                 ("VS BOT", "No one around? Battle the computer", () => TogglePanel(Panel.Bot)),
                 ("LOCAL MATCH", "Two players, one screen", () => TogglePanel(Panel.Local)),
                 ("DECK BUILDER", "Build and tune your decks", () => { if (!_busy) _app.ShowDeckBuilder(); }),
-                ("SETTINGS", "Gift codes and more", () => TogglePanel(Panel.Settings)),
+                ("EXTRA", "Gift codes and credits", () => TogglePanel(Panel.Settings)),
                 ("QUIT", "See you next brawl", Quit),
             };
             float y = 310;
@@ -590,7 +592,7 @@ namespace BrawlTCG.UnityApp
 
         void BuildSettingsPanel()
         {
-            RectTransform t = PanelShell("SettingsPanel", "SETTINGS", "Got a gift word? Enter it here.", 400, out _settingsPanel);
+            RectTransform t = PanelShell("ExtraPanel", "EXTRA", "Got a gift word? Enter it here.", 560, out _settingsPanel);
             _giftField = Theme.Field(t, "Gift", "Enter a word", "", 48, 156, 470, 40);
             _giftField.onEndEdit.AddListener(_ =>
             {
@@ -599,6 +601,11 @@ namespace BrawlTCG.UnityApp
             });
             Theme.Cta(t, "REDEEM", 538, 180, 204, 52, RedeemGift, 24);
             _giftResult = Theme.Label(t, "", 18, Theme.TextDim, 50, 256, 694, 60);
+
+            UI.Panel(t, new Color(1, 1, 1, 0.1f), 48, 330, 694, 1, "Rule").raycastTarget = false;
+            Theme.Label(t, "CREDITS", 14, Theme.TextDim, 50, 356, 694, 20, display: true);
+            Theme.Label(t, "Every card, and who made its art.", 18, Theme.TextDim, 50, 382, 694, 26);
+            Theme.Cta(t, "SEE CREDITS", 48, 430, 694, 66, () => CreditsScreen.Open(_creditsLayer), 26);
         }
 
         void RedeemGift()
@@ -824,7 +831,7 @@ namespace BrawlTCG.UnityApp
         void BuildFooter()
         {
             Theme.Label(transform, $"v{Application.version} BETA  ·  UNITY EDITION", 16, Theme.TextDim, 96, 1018, 600, 22, display: true);
-            Theme.Label(transform, "Fan-made project. Not affiliated with Blue Mammoth Games. Art credits in CREDITS.txt.", 14, Theme.TextFaint, 96, 1042, 900, 20);
+            Theme.Label(transform, "Fan-made project. Not affiliated with Blue Mammoth Games. Art credits in EXTRA.", 14, Theme.TextFaint, 96, 1042, 900, 20);
             Theme.Ghost(transform, "DECKS FOLDER", 1660, 1016, 220, 44, OpenDecksFolder, 17);
         }
 

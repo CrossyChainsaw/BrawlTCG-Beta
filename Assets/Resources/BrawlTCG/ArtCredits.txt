@@ -1,0 +1,191 @@
+# Card art credits shown in Extra > Credits. One card art per line: ArtKey | who made it | link (optional) | fan or official.
+# ArtKey is the card's art name in CardCatalogue.cs. Keep CREDITS.txt in step.
+RealQueen | u/medicencharlie on Reddit | https://www.reddit.com/r/Brawlhalla/comments/tuupjj/finally_i_finished_this_arcadia_fanart/ | fan
+BriarRose | @rukiadaichi on X | https://x.com/rukiadaichi/status/1524090169975984128 | fan
+IronLady | @AsterOortkuiper on X | https://x.com/AsterOortkuiper/status/1438883331597209602 | fan
+Enchantress | sawuinhaff on Newgrounds | https://www.newgrounds.com/art/view/sawuinhaff/the-enchantress | fan
+DarkMage | u/RomaniDR on Reddit | https://www.reddit.com/r/Brawlhalla/comments/fs3o6j/i_love_dark_arts_fait_so_i_made_a_drawing_to_be/ | fan
+ElvenhollowMagyar | Diego "Zustos" Santiago on ArtStation | https://www.artstation.com/artwork/AlbNaX | fan
+DeathCap | @TezcaPancakes on X | https://x.com/TezcaPancakes/status/1600656555568820226 | fan
+Heatblast | Cartoon Network | https://www.reddit.com/r/Ben10/comments/nh891l/favourite_heatblast_design/ | official
+MasterThief | u/OhLookItsTekona on Reddit | https://www.reddit.com/r/Brawlhalla/comments/skrv8g/i_drew_caspian/ | fan
+PlagueKnight | Kwisty on Newgrounds | https://www.newgrounds.com/art/view/kwisty/shovel-knight-plague-knight-speedpaint-below | fan
+Teros | Benhakal on ArtStation | https://benhakal.artstation.com/projects/2qgL3Y | fan
+Rayman | u/MrMartian69420 on Reddit | https://www.reddit.com/r/Rayman/comments/17pkd78/despite_not_having_prior_experience_with_the/ | fan
+Raymesis | bombstaticz on DeviantArt | https://www.deviantart.com/bombstaticz/art/Raymesis-560819936 | fan
+Kor | u/OhLookItsTekona on Reddit | https://www.reddit.com/r/Brawlhalla/comments/kxexvf/i_drew_k_o_r/ | fan
+Spyrox_WuShang | ArtDeepMind on DeviantArt | https://www.deviantart.com/artdeepmind/art/Wu-Shang-Brawlhalla-906279554 | fan
+Fox_Spirit | FunkyPepe on Newgrounds | https://www.newgrounds.com/art/view/funkypepe/fox-spirit-yumiko-splash-art-version | fan
+MoltenKor | u/medicencharlie on Reddit | https://www.reddit.com/r/Brawlhalla/comments/l6xq0o/tried_to_do_a_molten_kor_fanart_the_fire_in_the/ | fan
+Jhala | u/limebel_art on Reddit | https://www.reddit.com/r/Brawlhalla/comments/6ixass/i_did_a_fanart_of_jhala/ | fan
+AuroraBrynn | OhLookItsTekona on DeviantArt | https://www.deviantart.com/ohlookitstekona/art/Aurora-Brynn-877655300 | fan
+AstralCoreAda | u/JayAndN1ght on Reddit | https://www.reddit.com/r/Brawlhalla/comments/se4lzv/astral_core_ada_fan_art/ | fan
+AlpineKaya | u/Ok-Remote-8774 on Reddit | https://www.reddit.com/r/Brawlhalla/comments/sx1qh0/alpine_kaya_builds_a_snowman/ | fan
+Hellshot_Hattori | u/itsNinjaKidd on Reddit + Blue Mammoth Games | https://www.reddit.com/r/Brawlhalla/comments/gkd7r2/hattori_meme/ | fan
+DullahanJiro | NaviaFusquinha on DeviantArt | https://www.deviantart.com/naviafusquinha/art/BRAWLHALLA-that-nEW-JIRO-SKIN-THOO-788519121 | fan
+Hothead_Jiro | Cryonnaise on GameBanana | https://gamebanana.com/mods/244636 | fan
+Demon_Bride | @staletoastt on X | https://x.com/Brawlhalla/status/1335775335556788224 | fan
+Kitsune | u/nTnwwww on Reddit | https://www.reddit.com/r/Brawlhalla/comments/vjgef0/kitsune_hattori_took_a_while_to_complete_at_least/ | fan
+Atlantean_Ada | averakuda on DeviantArt | https://www.deviantart.com/averakuda/art/Atlantean-Ada-661064907 | fan
+Atlantis | MegaClinto on GameBanana | https://gamebanana.com/mods/148360 | fan
+Stalker | u/x0madara0x on Reddit | https://www.reddit.com/r/Brawlhalla/comments/k1f63d/oc_stalker_waiting_for_her_release/ | fan
+Headmaster | u/EllumiLucid on Reddit | https://www.reddit.com/r/Brawlhalla/comments/pv5bfa/headmaster_fait/ | fan
+Essence | Blue Mammoth Games |  | official
+Mustafar | Blue Mammoth Games |  | official
+Fangwild | Blue Mammoth Games |  | official
+Matrix | Blue Mammoth Games |  | official
+SilentGalaxy | Blue Mammoth Games |  | official
+SpaceTime | Blue Mammoth Games |  | official
+Evil_Hideout | Blue Mammoth Games |  | official
+TheWorkshop | Blue Mammoth Games |  | official
+Brawlfest | Blue Mammoth Games |  | official
+FullEclipse | Nickelodeon |  | official
+LeavesFromTheVine | Nickelodeon |  | official
+SozinsComet | Salvatorre Yazzie on ArtStation | https://www.artstation.com/salvatorreyazzie | fan
+Forest_Spirit | Blue Mammoth Games |  | official
+Avatar_Makos_Reef | Blue Mammoth Games |  | official
+WesternAirTemple | Blue Mammoth Games |  | official
+Ulgrim | Blue Mammoth Games |  | official
+Seven | Blue Mammoth Games |  | official
+FiredUpLinFei | Blue Mammoth Games |  | official
+Orion | Blue Mammoth Games |  | official
+Artemis | Blue Mammoth Games |  | official
+Loki | Blue Mammoth Games |  | official
+Crow | Blue Mammoth Games |  | official
+Bats | Blue Mammoth Games |  | official
+FinalFormPetra | Blue Mammoth Games |  | official
+Ninja_Spirit | Blue Mammoth Games |  | official
+Dander | Blue Mammoth Games |  | official
+TheRock | Blue Mammoth Games |  | official
+OwlSpirit | Blue Mammoth Games |  | official
+XullsFury | Blue Mammoth Games |  | official
+CardChest | Blue Mammoth Games |  | official
+Orb | Blue Mammoth Games |  | official
+SuperSaiyan | Blue Mammoth Games |  | official
+Avatar_Fire | Blue Mammoth Games |  | official
+Avatar_Heart | Blue Mammoth Games |  | official
+Avatar_Water | Blue Mammoth Games |  | official
+Avatar_Krabby_Patty | Blue Mammoth Games |  | official
+Dragon_Chest | Blue Mammoth Games |  | official
+Wild_Chest | Blue Mammoth Games |  | official
+Cosmic_Chest | Blue Mammoth Games |  | official
+Bubble | Blue Mammoth Games |  | official
+Sunken_Chest | Blue Mammoth Games |  | official
+Shadow_Chest | Blue Mammoth Games |  | official
+DeathsHour | Blue Mammoth Games |  | official
+Adrenaline | Blue Mammoth Games |  | official
+Avatar_CollectorsPack | Blue Mammoth Games |  | official
+Avatar_CollectorsPackI | Blue Mammoth Games |  | official
+CursedKunai | Blue Mammoth Games |  | official
+YmirsBreath | Blue Mammoth Games |  | official
+AOooooo | Blue Mammoth Games |  | official
+Fallout | Blue Mammoth Games |  | official
+Tombstone | Blue Mammoth Games |  | official
+shaw | ShawBH on Twitch | https://www.twitch.tv/shawbh | fan
+Avatar_Superfan_Brynn | Blue Mammoth Games |  | official
+ArtClass | Blue Mammoth Games |  | official
+Afterlife | Blue Mammoth Games |  | official
+BetaCupcake | Blue Mammoth Games |  | official
+BloodShard | Blue Mammoth Games |  | official
+PsychoPower | Blue Mammoth Games |  | official
+FullArmor | Nickelodeon |  | official
+Fireballs | Blue Mammoth Games |  | official
+SnowGlobe | Blue Mammoth Games |  | official
+Imposter | Blue Mammoth Games |  | official
+ShootingStarCard | Blue Mammoth Games |  | official
+Abracadabra | Blue Mammoth Games |  | official
+SereneNight | Blue Mammoth Games |  | official
+TestLab | Blue Mammoth Games |  | official
+Wanted | Blue Mammoth Games |  | official
+BoilingPoint | Blue Mammoth Games |  | official
+DarkheartAxe | Blue Mammoth Games |  | official
+SnowShovel | Blue Mammoth Games |  | official
+ShipWheel | Blue Mammoth Games |  | official
+KoaWoodAxe | Blue Mammoth Games |  | official
+DwarvenForgedAxe | Blue Mammoth Games |  | official
+MoltenBoots | Blue Mammoth Games |  | official
+Revolvers | Blue Mammoth Games |  | official
+Aqua_Blasters | Blue Mammoth Games |  | official
+Splish_Splash | Blue Mammoth Games |  | official
+HardlightBlasters | Blue Mammoth Games |  | official
+Sakura_Strike | Blue Mammoth Games |  | official
+TheNorthWind | Blue Mammoth Games |  | official
+MoltenCannon | Blue Mammoth Games |  | official
+Sleight_of_Hand | Blue Mammoth Games |  | official
+MordexGaunts | Blue Mammoth Games |  | official
+HotLava | Blue Mammoth Games |  | official
+InfiniteAndAbsolute | Blue Mammoth Games |  | official
+SpineChillingFists | Blue Mammoth Games |  | official
+LawOfTheLand | Blue Mammoth Games |  | official
+Primrose_Mallet | Blue Mammoth Games |  | official
+Chikara | Blue Mammoth Games |  | official
+IceCrusher | Blue Mammoth Games |  | official
+HardlightHammer | Blue Mammoth Games |  | official
+Smasher | Blue Mammoth Games |  | official
+Nightmare_Claws | Blue Mammoth Games |  | official
+Winter_Daggers | Blue Mammoth Games |  | official
+KatarsOfTheRaven | Blue Mammoth Games |  | official
+GalaxyLance | Blue Mammoth Games |  | official
+MagmaBolt | Blue Mammoth Games |  | official
+SacredRelic | Blue Mammoth Games |  | official
+ScryingGlass | Blue Mammoth Games |  | official
+SearingBlade | Blue Mammoth Games |  | official
+ShootingStar | Blue Mammoth Games |  | official
+StarryScythe | Blue Mammoth Games |  | official
+Candlelit_Scythe | Blue Mammoth Games |  | official
+Constellation_Carver | Blue Mammoth Games |  | official
+NecromanticAuraBlack | Blue Mammoth Games |  | official
+PiercingRegret | Blue Mammoth Games |  | official
+SweetMagi | Blue Mammoth Games |  | official
+HandSaw | Blue Mammoth Games |  | official
+HolyCovenant | Blue Mammoth Games |  | official
+ShadowSpear | Blue Mammoth Games |  | official
+ShadowEdge | Blue Mammoth Games |  | official
+MahouShoujo | Blue Mammoth Games |  | official
+Ancestors_Flame | Blue Mammoth Games |  | official
+SpectralGuardian | u/OhLookItsTekona on Reddit | https://www.reddit.com/user/OhLookItsTekona/ | fan
+SnowStalker | u/medicencharlie on Reddit | https://www.reddit.com/r/Brawlhalla/comments/ptmfhr/just_finished_this_a_few_hours_ago_and_u_know_im/ | fan
+WitchParty | u/Ok-Remote-8774 on Reddit | https://www.reddit.com/r/Brawlhalla/comments/s6lu05/scarlet_and_fait/ | fan
+finger | Blue Mammoth Games (Cody Travis) |  | fan
+sandstorm | Blue Mammoth Games (Sandstorm) |  | fan
+Snowball | Blue Mammoth Games |  | official
+Vial_of_Crows | Blue Mammoth Games |  | official
+GlaciersGrace | Blue Mammoth Games |  | official
+ThermalRunaway | Blue Mammoth Games |  | official
+FrozenEdge | Blue Mammoth Games |  | official
+BouncyBomb | Blue Mammoth Games |  | official
+ShatteringStar | Blue Mammoth Games |  | official
+MagmaSpear | Blue Mammoth Games |  | official
+TheFirehawk | Blue Mammoth Games |  | official
+EldritchCore | Blue Mammoth Games |  | official
+MenaceMaul | Blue Mammoth Games |  | official
+SparkOfMadness | Blue Mammoth Games |  | official
+CoreCollapse | Blue Mammoth Games |  | official
+RemnantOfFate | Blue Mammoth Games |  | official
+CircuitBreaker | Blue Mammoth Games |  | official
+VinetouchedGreatsword | Blue Mammoth Games |  | official
+EmpressFavor | Blue Mammoth Games |  | official
+AniElectrode | Blue Mammoth Games |  | official
+Flashfire | Blue Mammoth Games |  | official
+AxeOf1000Battles | Blue Mammoth Games |  | official
+TwinklingJustice | Blue Mammoth Games |  | official
+BlazingFire | Blue Mammoth Games |  | official
+GoofyGoober | Blue Mammoth Games |  | official
+Chopsicle | Blue Mammoth Games |  | official
+Permafrost | Blue Mammoth Games |  | official
+BifrostEdge | Blue Mammoth Games |  | official
+Axe_of_Regrowth | Blue Mammoth Games |  | official
+BuzzAxe | Blue Mammoth Games |  | official
+StarSpeaker | u/The_Helenao on Reddit | https://www.reddit.com/r/Brawlhalla/comments/1g3s2e2/fait_fan_art/ | fan
+HighPriestessMagic | @CringyWoomy | https://www.reddit.com/r/Brawlhalla/comments/p17hlh/queen_nai_skin_looks_really_perfect_so_i_have_to/ | fan
+HighPriestess | @CringyWoomy | https://www.reddit.com/r/Brawlhalla/comments/p17hlh/queen_nai_skin_looks_really_perfect_so_i_have_to/ | fan
+SnowmanKor | [Artist Unknown] |  | fan
+DarkDuo | [Artist Unknown] |  | fan
+BountyHunter | u/Noxeth on Reddit | https://www.reddit.com/r/Brawlhalla/comments/1vxwule/reno_fan_art/ | fan
+Thea | u/Cindy_cringy on Reddit | https://www.reddit.com/r/Brawlhalla/comments/1mtposi/spent_5_hour_just_to_draw_thea_stayin_still_and/ | fan
+FaerieQueen | u/medicencharlie on Reddit | https://www.reddit.com/r/Brawlhalla/comments/tuupjj/finally_i_finished_this_arcadia_fanart/ | fan
+Fait | @CalamariPop on X | https://x.com/CalamariPop/status/1087794277718151170?utm_source=Pinterest&utm_medium=organic | fan
+Yumiko | zustos on DeviantArt | https://www.deviantart.com/zustos/art/Yumiko-from-Brawlhalla-881435348 | fan
+FuryShang | u/BenHakal on Reddit | https://www.reddit.com/r/Brawlhalla/comments/fvby9r/wu_shang_fanart_2/ | fan
+WitchScarlet | u/NekoTwins on Reddit | https://www.reddit.com/r/Brawlhalla/comments/17kk5x5/happy_halloween_heres_bewitching_scarlet/ | fan
+Breaker_Shang | averakuda on DeviantArt | https://www.deviantart.com/averakuda/art/Wu-Shang-the-Breaker-Purple-637186222 | fan

@@ -51,8 +51,8 @@ namespace BrawlTCG.UnityApp
         static readonly Dictionary<string, (Sprite art, Sprite lines)> Electric = new Dictionary<string, (Sprite, Sprite)>();
         static Sprite _electricRim;
 
-        /// <summary>Art that is too yellow for the electric face and is turned orange.</summary>
-        static readonly HashSet<string> TooYellow = new HashSet<string> { "SuperSaiyan" };
+        /// <summary>Art whose own colour is what makes it recognisable: the electric face only warms it a little, instead of turning it orange.</summary>
+        static readonly HashSet<string> KeepColour = new HashSet<string> { "SuperSaiyan" };
 
         static bool IsElectric(Card card, bool cover) => card.Element == Element.Wild && card is BattleCard && cover;
 
@@ -66,6 +66,26 @@ namespace BrawlTCG.UnityApp
         static readonly Dictionary<string, float> CosmicBrightness = new Dictionary<string, float> { ["StarSpeaker"] = 1.4f };
 
         static bool IsCosmic(Card card) => card.Element == Element.Cosmic && card is LegendCard;
+
+        // Cosmic B, the other cosmic face: the art clear to the edges, tiny stars in the rim, and slow shooting stars one at a time.
+        static readonly HashSet<string> CosmicBArt = new HashSet<string> { "Thea" };
+
+        /// <summary>Cosmic A legends framed by Cosmic B's starry rim and thin line instead of the plain violet rim.</summary>
+        static readonly HashSet<string> StarRimArt = new HashSet<string> { "StarSpeaker" };
+        static readonly Color CosmicBNight = new Color32(8, 11, 30, 255), CosmicBLine = new Color(0.56f, 0.61f, 0.94f, 0.6f);
+        internal static readonly Color CosmicBPill = new Color32(17, 22, 74, 255), CosmicBAccent = new Color32(195, 204, 255, 255);
+        static Sprite _starRim;
+
+        static bool IsCosmicB(Card card) => IsCosmic(card) && CosmicBArt.Contains(card.Art);
+
+        // Shadow B, for the legends listed: the Shadow Obsidian rim around clear art that falls into deep shadow at the edges,
+        // with violet sparks rising slowly up the sides. Shadow A, for the rest, is the plain Obsidian face.
+        static readonly HashSet<string> ShadowBArt = new HashSet<string> { "Stalker" };
+        static readonly Color ShadowNight = new Color32(10, 8, 16, 255);
+        internal static readonly Color ShadowPill = new Color32(23, 13, 38, 255), ShadowAccent = new Color32(215, 198, 255, 255), ShadowGem = new Color32(58, 27, 110, 255);
+        static Sprite _shadowVignette;
+
+        static bool IsShadowB(Card card) => card.Element == Element.Shadow && card is LegendCard && ShadowBArt.Contains(card.Art);
 
         // Magic legends: pink and violet smoke curls in from the edges, with sparks in it.
         static readonly Color SmokeNight = new Color32(12, 2, 28, 255), SmokeAccent = new Color32(255, 184, 244, 255), SmokeGem = new Color32(122, 31, 176, 255);
@@ -104,7 +124,7 @@ namespace BrawlTCG.UnityApp
             ObsidianRims.Clear();
             ObsidianFacets.Clear();
             Blurred.Clear();
-            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = _smokeRim = null;
+            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = _smokeRim = _starRim = _shadowVignette = null;
             _smoke = null;
             Rainbows[0] = Rainbows[1] = null;
             FadedArt.Clear();
@@ -131,9 +151,11 @@ namespace BrawlTCG.UnityApp
             bool frozen = card.Element == Element.Arctic && card is BattleCard && cover;
             bool moon = card.Element == Element.Nature && card is BattleCard && cover;
             bool electric = IsElectric(card, cover);
-            bool cosmic = IsCosmic(card);
+            bool cosmicB = IsCosmicB(card);
+            bool shadow = IsShadowB(card);
+            bool cosmic = IsCosmic(card) && !cosmicB;
             bool smoke = IsSmoke(card);
-            Color dark = smoke ? SmokeNight : cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
+            Color dark = smoke ? SmokeNight : shadow ? ShadowNight : cosmicB ? CosmicBNight : cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
             Theme.RoundedPanel(face, dark, 0, 0, FW, FH, 22, "Frame"); // receives pointer events
             var rim = Quiet(UI.Panel(face, Color.white, 0, 0, FW, FH, "ObsidianRim"));
             if (!ObsidianRims.TryGetValue(card.Element, out Sprite rimSprite))
@@ -145,6 +167,8 @@ namespace BrawlTCG.UnityApp
                 : frozen ? _frozenRim ??= MakeVerticalRim(new Color32(8, 26, 42, 255), new Color32(18, 64, 94, 255), 0.55f, new Color32(143, 228, 255, 255))
                 : moon ? _moonRim ??= MakeMoonRim()
                 : smoke ? _smokeRim ??= MakeSlantedRim(new Vector2(0.342f, 0.94f), (0, new Color32(255, 111, 216, 255)), (0.4f, new Color32(106, 31, 208, 255)), (0.7f, new Color32(42, 6, 96, 255)), (1, new Color32(212, 77, 255, 255)))
+                : cosmicB ? _starRim ??= MakeStarRim()
+                : cosmic && StarRimArt.Contains(card.Art) ? _starRim ??= MakeStarRim()
                 : cosmic ? _cosmicRim ??= MakeVerticalRim(new Color32(26, 20, 88, 255), new Color32(63, 48, 180, 255), 0.55f, new Color32(169, 156, 255, 255))
                 : electric ? _electricRim ??= MakeVerticalRim(new Color32(58, 24, 6, 255), new Color32(106, 44, 10, 255), 0.5f, new Color32(58, 24, 6, 255))
                 : rimSprite;
@@ -160,8 +184,34 @@ namespace BrawlTCG.UnityApp
                 PaintStatusBadges(face, card);
                 return;
             }
+            if (shadow)
+            {
+                CoverArt(b, card, BH);
+                Quiet(UI.Panel(b, Color.white, 0, 0, BW, BH, "Vignette")).sprite = _shadowVignette ??= MakeShadowVignette();
+                var holder = UI.Place(UI.Rect("Motes", b), 0, 0, BW, BH); // on its own canvas, like the gleam
+                holder.gameObject.AddComponent<Canvas>();
+                holder.gameObject.AddComponent<CardMotes>().raycastTarget = false;
+                PaintShades(b, ShadowNight, 0.69f, 0.88f);
+                PaintGleam(b);
+                PaintStatusBadges(face, card);
+                return;
+            }
+            if (cosmicB)
+            {
+                Quiet(Theme.RoundedPanel(face, CosmicBLine, Pad - 1, Pad - 1, BW + 2, BH + 2, 15, "StarLine", outline: true));
+                CoverArt(b, card, BH);
+                var holder = UI.Place(UI.Rect("ShootingStars", b), 0, 0, BW, BH); // on its own canvas, like the gleam
+                holder.gameObject.AddComponent<Canvas>();
+                holder.gameObject.AddComponent<CardShootingStars>().raycastTarget = false;
+                PaintShades(b, CosmicBNight, 0.65f, 0.85f);
+                PaintGleam(b);
+                PaintStatusBadges(face, card);
+                return;
+            }
             if (cosmic)
             {
+                if (StarRimArt.Contains(card.Art))
+                    Quiet(Theme.RoundedPanel(face, CosmicBLine, Pad - 1, Pad - 1, BW + 2, BH + 2, 15, "StarLine", outline: true));
                 PaintCosmic(b, card, art);
                 PaintGleam(b);
                 PaintStatusBadges(face, card);
@@ -652,6 +702,70 @@ namespace BrawlTCG.UnityApp
             return ToSprite(px, tw, th);
         }
 
+        /// <summary>Cosmic B's rim: dark blue, lighter at the bottom, with tiny stars in it.</summary>
+        static Sprite MakeStarRim()
+        {
+            const int scale = 2, tw = (int)FW * scale, th = (int)FH * scale;
+            Color top = new Color32(11, 16, 51, 255), bottom = new Color32(34, 42, 120, 255);
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                float x = (i + 0.5f) / scale, y = FH - (j + 0.5f) / scale;
+                Color col = Color.Lerp(top, bottom, y / FH);
+                col.a = Mathf.Clamp01(0.5f - RoundedRectDistance(x, y, 0, 0, FW, FH, 22) * scale);
+                px[j * tw + i] = col;
+            }
+            var rng = new System.Random(11);
+            float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            for (int s = 0; s < 150; s++)
+            {
+                // A spot in the band outside the body, on a side picked by its length.
+                float along = Range(0, 2 * (FW + FH)), depth = Range(1, Pad - 1), x, y;
+                if (along < FW) { x = along; y = depth; }
+                else if (along < 2 * FW) { x = along - FW; y = FH - depth; }
+                else if (along < 2 * FW + FH) { x = depth; y = along - 2 * FW; }
+                else { x = FW - depth; y = along - 2 * FW - FH; }
+                if (RoundedRectDistance(x, y, 0, 0, FW, FH, 22) > -1.5f) continue; // off the rounded corners
+                float radius = Range(0.4f, 1.2f) * scale, bright = Range(0.4f, 1);
+                int ci = (int)(x * scale), cj = (int)((FH - y) * scale);
+                for (int dj = -3; dj <= 3; dj++)
+                for (int di = -3; di <= 3; di++)
+                {
+                    int pi = ci + di, pj = cj + dj;
+                    if (pi < 0 || pj < 0 || pi >= tw || pj >= th) continue;
+                    float cover = Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(di * di + dj * dj)) * bright;
+                    Color32 old = px[pj * tw + pi];
+                    Color mixed = Color.Lerp(old, Color.white, cover);
+                    mixed.a = old.a / 255f;
+                    px[pj * tw + pi] = mixed;
+                }
+            }
+            return ToSprite(px, tw, th);
+        }
+
+        /// <summary>The Shadow face's vignette: clear around the legend, near black at the edges.</summary>
+        static Sprite MakeShadowVignette()
+        {
+            const int tw = (int)BW, th = (int)BH;
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                // An ellipse 62% of the width and 52% of the height across, centred 40% down.
+                float dx = ((i + 0.5f) / tw - 0.5f) / 0.62f, dy = (1 - (j + 0.5f) / th - 0.4f) / 0.52f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                // One smooth curve, with no corners in it: a corner shows as a ring.
+                float a = 0.98f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, 0.9f, d));
+                a += (Dither(i, j) - 0.5f) / 255; // breaks up the steps between shades
+                px[j * tw + i] = new Color32(5, 2, 12, (byte)Mathf.Clamp(Mathf.RoundToInt(a * 255), 0, 255));
+            }
+            return ToSprite(px, tw, th);
+        }
+
+        /// <summary>A fixed scatter between 0 and 1 for each pixel.</summary>
+        static float Dither(int i, int j) => Mathf.Repeat(Mathf.Sin(i * 12.9898f + j * 78.233f) * 43758.547f, 1);
+
         /// <summary>Dark blue towards the edges, clear around the art's subject.</summary>
         static Sprite MakeIceVignette()
         {
@@ -769,18 +883,14 @@ namespace BrawlTCG.UnityApp
                 lines[k] = col;
             }
 
-            // The art: orange if it was yellow, and darker and redder towards the edges.
-            bool yellow = TooYellow.Contains(key);
-            Color near = new Color32(255, 232, 205, 255), far = new Color32(122, 44, 10, 255);
+            // The art: darker and redder towards the edges, or only a little warmer where it keeps its own colour.
+            bool keep = KeepColour.Contains(key);
+            Color near = keep ? new Color32(255, 240, 215, 255) : new Color32(255, 232, 205, 255);
+            Color far = keep ? new Color32(140, 80, 20, 255) : new Color32(122, 44, 10, 255);
             for (int j = 0; j < th; j++)
             for (int i = 0; i < tw; i++)
             {
                 Color p = px[j * tw + i];
-                if (yellow)
-                {
-                    Color.RGBToHSV(p, out float hue, out float sat, out float val);
-                    p = Color.HSVToRGB(Mathf.Repeat(hue - 20f / 360, 1), sat, val);
-                }
                 float dx = ((i + 0.5f) / tw - 0.5f) / 0.85f, dy = (1 - (j + 0.5f) / th - 0.38f) / 0.7f;
                 p *= Color.Lerp(near, far, (Mathf.Sqrt(dx * dx + dy * dy) - 0.3f) / 0.7f);
                 p.a = 1;
@@ -1647,6 +1757,129 @@ namespace BrawlTCG.UnityApp
             vh.AddVert(c - a + b, color, new Vector2(0, 1));
             vh.AddVert(c + a + b, color, new Vector2(1, 1));
             vh.AddVert(c + a - b, color, new Vector2(1, 0));
+            vh.AddTriangle(n, n + 1, n + 2);
+            vh.AddTriangle(n, n + 2, n + 3);
+        }
+    }
+
+    /// <summary>
+    /// Cosmic B's shooting stars: five slow ones, one at a time, each from its own side of the card. Each takes 11 seconds
+    /// to cross, and the next starts 12 seconds after the last, so the whole round takes a minute.
+    /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class CardShootingStars : MaskableGraphic
+    {
+        const float Slot = 12, Cross = 11, Travel = 430;
+        static readonly Color Tail = new Color32(160, 190, 255, 255);
+
+        // Where each starts (from the top left of the body) and which way it goes (degrees, clockwise from right), tail length and width.
+        static readonly (float x, float y, float angle, float length, float width)[] Stars =
+        {
+            (292, 60, 148, 60, 2.6f), // from the top right, down to the left
+            (-12, 300, -28, 56, 2.4f), // from the bottom left, up to the right
+            (170, -12, 104, 54, 2.3f), // from the top, almost straight down
+            (294, 240, 196, 48, 2.0f), // from the right, to the left
+            (-12, 30, 32, 52, 2.2f), // from the top left, down to the right
+        };
+
+        public override Texture mainTexture => Theme.Soft.texture;
+
+        void Update() => SetVerticesDirty();
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            float time = Mathf.Repeat(Time.unscaledTime, Slot * Stars.Length); // shared clock, like the gleam
+            int i = (int)(time / Slot);
+            float t = (time - i * Slot) / Cross;
+            if (t >= 1) return;
+            var s = Stars[i];
+            float alpha = 0.9f * (t < 0.15f ? t / 0.15f : t > 0.7f ? (1 - t) / 0.3f : 1);
+            float rad = s.angle * Mathf.Deg2Rad;
+            var way = new Vector2(Mathf.Cos(rad), -Mathf.Sin(rad)); // y up
+            var side = new Vector2(-way.y, way.x);
+            Vector2 head = new Vector2(r.xMin + s.x, r.yMax - s.y) + way * (Mathf.Lerp(-(s.length + 20), Travel, t) + s.length);
+            Vector2 end = head - way * s.length;
+
+            // The tail: clear at its end, blue, then white at the head; soft across its width.
+            Color clear = Tail, blue = Tail, white = Color.white;
+            clear.a = 0;
+            blue.a = 0.8f * alpha;
+            white.a = alpha;
+            Vector2 mid = Vector2.Lerp(end, head, 0.65f);
+            float half = s.width * 1.5f; // the soft texture fades at its edges, so draw it wider
+            int n = vh.currentVertCount;
+            foreach ((Vector2 at, Color col) in new[] { (end, clear), (mid, blue), (head, white) })
+            {
+                vh.AddVert(at - side * half, col, new Vector2(0.5f, 0));
+                vh.AddVert(at + side * half, col, new Vector2(0.5f, 1));
+            }
+            for (int k = 0; k < 2; k++)
+            {
+                int a = n + 2 * k;
+                vh.AddTriangle(a, a + 1, a + 3);
+                vh.AddTriangle(a, a + 3, a + 2);
+            }
+
+            // The head: a blue glow round a white dot.
+            Color glow = new Color(Tail.r, Tail.g, Tail.b, 0.9f * alpha);
+            Quad(vh, head, new Vector2(s.width * 5, 0), new Vector2(0, s.width * 5), glow);
+            Quad(vh, head, new Vector2(s.width * 1.6f, 0), new Vector2(0, s.width * 1.6f), white);
+        }
+
+        static void Quad(VertexHelper vh, Vector2 c, Vector2 a, Vector2 b, Color color)
+        {
+            int n = vh.currentVertCount;
+            vh.AddVert(c - a - b, color, new Vector2(0, 0));
+            vh.AddVert(c - a + b, color, new Vector2(0, 1));
+            vh.AddVert(c + a + b, color, new Vector2(1, 1));
+            vh.AddVert(c + a - b, color, new Vector2(1, 0));
+            vh.AddTriangle(n, n + 1, n + 2);
+            vh.AddTriangle(n, n + 2, n + 3);
+        }
+    }
+
+    /// <summary>Violet sparks rising slowly up the sides of a Shadow legend, all in one mesh.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class CardMotes : MaskableGraphic
+    {
+        const int Count = 14;
+        static readonly Color Core = new Color32(201, 162, 255, 255), Glow = new Color(0.59f, 0.35f, 1, 0.7f);
+
+        public override Texture mainTexture => Theme.Soft.texture;
+
+        void Update() => SetVerticesDirty();
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            var rng = new System.Random(4); // the same sparks every frame, moved along by the shared clock
+            float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            float time = Time.unscaledTime;
+            for (int i = 0; i < Count; i++)
+            {
+                float x = rng.Next(2) == 0 ? Range(4, 60) : Range(222, 278); // near the sides, off the legend
+                float every = Range(8.75f, 15f), t = Mathf.Repeat(time / every + Range(0, 1), 1);
+                float y = Range(200, 380) - 200 * t, size = Range(2, 4);
+                float alpha = t < 0.2f ? t / 0.2f : t > 0.7f ? (1 - t) / 0.3f : 1;
+                var centre = new Vector2(r.xMin + x, r.yMax - y);
+                Color glow = Glow, core = Core;
+                glow.a *= alpha;
+                core.a = alpha;
+                Quad(vh, centre, size + 8, glow);
+                Quad(vh, centre, size * 0.9f, core);
+            }
+        }
+
+        static void Quad(VertexHelper vh, Vector2 c, float half, Color color)
+        {
+            int n = vh.currentVertCount;
+            vh.AddVert(c + new Vector2(-half, -half), color, new Vector2(0, 0));
+            vh.AddVert(c + new Vector2(-half, half), color, new Vector2(0, 1));
+            vh.AddVert(c + new Vector2(half, half), color, new Vector2(1, 1));
+            vh.AddVert(c + new Vector2(half, -half), color, new Vector2(1, 0));
             vh.AddTriangle(n, n + 1, n + 2);
             vh.AddTriangle(n, n + 2, n + 3);
         }
