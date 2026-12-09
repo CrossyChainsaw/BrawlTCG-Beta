@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.18.0 Beta
+
+Five new cards, an Extreme bot with three decks built to beat you, and a credits page for every card's art. **Can't play online with v1.17.x.**
+
+### New cards
+
+- **Thea** (7 Essence, Cosmic legend): 10 ATK, 8 HP, Battle Boots / Rocket Lance. **Super Speed**, **Kick and Retreat** (hits, then goes back to your hand; its cards go back to your deck), **Lance Throw** and **Silence** (sets the stage to Silent Galaxy).
+- **Stalker** (6 Essence, Shadow legend): 2 ATK, 16 HP, Rocket Lance / Katars. When played, **look at your opponent's hand**. Attacking the same legend as last turn gives it +4 ATK first. **Stab** makes the target bleed; **Assassinate** knocks it out in one hit.
+- **Headmaster** (7 Essence, Magic legend): 12 ATK, 18 HP, Scythe / Orb. When played, **pick any card from your deck** and put it in your hand.
+- **Bats** (0 Essence, Shadow legend): 2 ATK, 2 HP, Katars. Gets **+2 / +2 at the start of each of your turns**.
+- **The Test Lab** (3 Essence, Cosmic battle card): play it on your legend to give it **a random While In Play effect**.
+
+### Extreme bot
+
+- **Extreme** is a new VS BOT difficulty with three decks of its own to unlock: **Midnight Blitz** (hits first and hard, often wins by its sixth turn), **Endless Vigil** (50 cards and Leaves From the Vine: nobody deals damage until your deck runs out) and **Chaos Workshop** (The Workshop and chests craft random cards every turn).
+- The Extreme bot plans like Hard and **keeps a full hand under Leaves From the Vine**, so it never runs out of cards first.
+- If you own every Easy, Normal and Hard deck, you can still pick the bot's deck at those levels.
+
+### Card changes
+
+- **Full Armor** costs 7 (was 5) and gives 3 armor (was 2).
+- **Shooting Star** keeps its pick, and bots play it more.
+
+### Looks
+
+- **Thea** gets a starry rim with slow shooting stars, **Stalker** art that fades into deep shadow with violet sparks, and **Star Speaker** Thea's starry rim. Magic legends that cost 6+ get spell smoke. **Super Saiyan** keeps its yellow.
+- **Forest Spirit** has sharp new art, rendered from the original vector art.
+- New body font: **Chakra Petch**.
+
+### Screens
+
+- **Settings is now EXTRA**, with a **Credits** page: every card's art and who made it, split into fan art, official art and Blue Mammoth Games, with links to the originals.
+- The middle of the home screen only shows legends that cost 6+.
+
 ## v1.17.0 Beta
 
 New looks for expensive cards, stages and Essence, a card that makes your legends immune, and a much stronger Star Speaker. **Can't play online with v1.16.x.**
