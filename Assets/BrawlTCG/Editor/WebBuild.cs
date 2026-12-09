@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -24,6 +25,7 @@ namespace BrawlTCG.EditorTools
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.defaultWebScreenWidth = 1280;
             PlayerSettings.defaultWebScreenHeight = 720;
+            SetCodeOptimization("BuildTimes"); // "Shorter Build Time": skips link-time optimization, much faster builds
 
             if (Directory.Exists(Output)) Directory.Delete(Output, true);
             var options = new BuildPlayerOptions
@@ -36,6 +38,19 @@ namespace BrawlTCG.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(options);
             Debug.Log($"Web build {report.summary.result}: {report.summary.totalSize / (1024 * 1024)} MB, {report.summary.totalErrors} errors");
             if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        /// <summary>
+        /// WebGL's Code Optimization (Build Profiles > Web). Its type lives in the WebGL module's editor assembly, so it is
+        /// set by name: the project still compiles where that module isn't installed.
+        /// </summary>
+        static void SetCodeOptimization(string value)
+        {
+            Type settings = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions");
+            var property = settings?.GetProperty("codeOptimization", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (property == null) { Debug.LogWarning("Web build: Code Optimization setting not found, left as it is."); return; }
+            property.SetValue(null, Enum.Parse(property.PropertyType, value));
+            Debug.Log($"Web build: Code Optimization = {value}");
         }
     }
 }

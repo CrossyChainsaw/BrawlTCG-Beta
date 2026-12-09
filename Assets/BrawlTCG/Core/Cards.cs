@@ -102,6 +102,9 @@ namespace BrawlTCG.Core
                 description += $"{(c is LegendCard ? "When Eliminated" : "When Discarded")}: {c.WhenDiscardedEffect.Description}\n";
             if (c.WhileInPlayEffect != null)
                 description += $"While In Play: {c.WhileInPlayEffect.Description}\n";
+            if (c is LegendCard legend)
+                foreach (Effect granted in legend.GrantedEffects)
+                    description += $"While In Play: {granted.Description}\n";
             return description;
         }
 
@@ -196,8 +199,8 @@ namespace BrawlTCG.Core
         /// </summary>
         public bool PicksFromDiscard { get; }
         /// <summary>
-        /// Played by picking a legend from your own deck (Shooting Star): the command's target index is the deck index,
-        /// and the effect gets that legend. Implies no target on the field.
+        /// Played by picking a legend from your own deck (Shooting Star): the command's target index is the card's id
+        /// (not its place: copies of the match for the bot have their decks shuffled), and the effect gets that legend. Implies no target on the field.
         /// </summary>
         public bool PicksFromDeck { get; }
         /// <summary>Picks a legend from a pile (discard or deck) instead of targeting the field.</summary>
@@ -228,6 +231,11 @@ namespace BrawlTCG.Core
             PicksFromDiscard = picksFromDiscard;
             PicksFromDeck = picksFromDeck;
         }
+
+        /// <summary>The Test Lab: the while-in-play effect this card gives the legend it is on (rolled when played). Null for other cards.</summary>
+        public Effect GrantedEffect { get; internal set; }
+
+        protected override void ResetRuntimeState() => GrantedEffect = null;
     }
 
     public sealed class LegendCard : Card
@@ -299,8 +307,18 @@ namespace BrawlTCG.Core
         public bool AttackedThisTurn { get; internal set; }
         /// <summary>Attacks used this turn.</summary>
         public int AttacksThisTurn { get; internal set; }
-        /// <summary>1, plus 1 for Fired-Up Lin Fei and 1 for every Psycho Power on the legend.</summary>
-        public int AttacksPerTurn => 1 + (Id == EffectCatalogue.LinFeiId ? 1 : 0) + StackedCards.Count(c => c.Id == EffectCatalogue.PsychoPowerId);
+        /// <summary>1, plus 1 for Fired-Up Lin Fei's ability and 1 for every Psycho Power on the legend.</summary>
+        public int AttacksPerTurn => 1 + (HasAbility(EffectCatalogue.LinFei_WhileInPlay) ? 1 : 0) + StackedCards.Count(c => c.Id == EffectCatalogue.PsychoPowerId);
+
+        /// <summary>Played by choosing a card from your own deck (Headmaster): see <see cref="GameCommand.PlayLegend"/>.</summary>
+        public bool PicksFromDeck => Id == EffectCatalogue.HeadmasterId;
+
+        /// <summary>While-in-play effects from cards on the legend (The Test Lab), on top of its printed one.</summary>
+        public IEnumerable<Effect> GrantedEffects =>
+            StackedCards.OfType<BattleCard>().Where(b => b.GrantedEffect != null).Select(b => b.GrantedEffect);
+
+        /// <summary>Whether the legend has this while-in-play effect, printed or granted.</summary>
+        public bool HasAbility(Effect effect) => WhileInPlayEffect == effect || GrantedEffects.Contains(effect);
 
         internal void UseAttack()
         {
@@ -321,6 +339,8 @@ namespace BrawlTCG.Core
             AttackedThisTurn = false;
         }
         public bool OnPlayingField { get; internal set; }
+        /// <summary>Stalker: the legends it attacked (the cards themselves, not copies) and on which turn, this turn and last turn only.</summary>
+        internal List<(LegendCard target, int turn)> Stalked { get; set; } = new List<(LegendCard target, int turn)>();
         /// <summary>Western Air Temple swapped this legend's HP and attack; it swaps back when the stage leaves.</summary>
         public bool SwappedByTemple { get; internal set; }
 
@@ -402,6 +422,7 @@ namespace BrawlTCG.Core
             AttackedThisTurn = false;
             AttacksThisTurn = 0;
             OnPlayingField = false;
+            Stalked = new List<(LegendCard target, int turn)>();
             SwappedByTemple = false;
             ReefSavedMaxHP = null;
             _reefEnteredMaxHP = 0;

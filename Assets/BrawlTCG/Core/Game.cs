@@ -164,6 +164,11 @@ namespace BrawlTCG.Core
             bool drew = p.Hand.Count > handBefore;
             if (drew) p.NoDrawStreak = 0; // before the stage, so a missed Space Time draw still counts in the streak
 
+            // Legends before the stage, so Bats have grown by the time Mustafar burns them. Frozen or a decoy: abilities off.
+            foreach (LegendCard legend in p.PlayingField.ToList())
+                if (legend.StartTurnEffect != null && !legend.IsFrozen && !legend.IsImposter)
+                    legend.StartTurnEffect.Invoke(null, legend, this, legend);
+
             if (ActiveStage?.StartTurnEffect != null)
                 ActiveStage.StartTurnEffect.Invoke(p.PlayingField.ToList(), ActiveStage, this, ActiveStage);
 
@@ -325,9 +330,11 @@ namespace BrawlTCG.Core
                     return me.Essence >= card.Cost ? null : "Not enough Essence";
 
                 case CommandType.PlayLegend:
-                    if (!(card is LegendCard)) return "That is not a Legend card.";
+                    if (!(card is LegendCard played)) return "That is not a Legend card.";
                     if (me.Essence < card.Cost) return "Not enough Essence";
                     if (me.PlayingField.Count >= MaxLegendsOnField) return $"Already {MaxLegendsOnField} Legends";
+                    // Headmaster: a card from the deck comes with it (none when the deck is empty).
+                    if (played.PicksFromDeck && me.Deck.Count > 0 && me.Deck.All(c => c.Id != cmd.TargetIndex)) return DeckCardPrompt;
                     return null;
 
                 case CommandType.PlayWeapon:
@@ -355,7 +362,7 @@ namespace BrawlTCG.Core
                     if (battle.PicksFromDeck)
                     {
                         if (!me.Deck.Any(c => c is LegendCard)) return "No legend in your deck";
-                        return InRange(cmd.TargetIndex, me.Deck.Count) && me.Deck[cmd.TargetIndex] is LegendCard
+                        return me.Deck.Any(c => c is LegendCard && c.Id == cmd.TargetIndex)
                             ? null : "Pick a legend from your deck.";
                     }
                     if (!battle.TargetRequired) return null;
@@ -437,7 +444,8 @@ namespace BrawlTCG.Core
                     PlayStageCard(me, (StageCard)card);
                     break;
                 case CommandType.PlayLegend:
-                    PlayLegendCard(me, (LegendCard)card);
+                    PlayLegendCard(me, (LegendCard)card,
+                        ((LegendCard)card).PicksFromDeck ? me.Deck.FirstOrDefault(c => c.Id == cmd.TargetIndex) : null);
                     break;
                 case CommandType.PlayWeapon:
                     PlayWeaponCard(me, me.PlayingField[cmd.LegendIndex], (WeaponCard)card);
@@ -449,7 +457,7 @@ namespace BrawlTCG.Core
                     if (battle.PicksFromDiscard)
                         target = (LegendCard)me.DiscardPile[cmd.TargetIndex];
                     else if (battle.PicksFromDeck)
-                        target = (LegendCard)me.Deck[cmd.TargetIndex];
+                        target = (LegendCard)me.Deck.First(c => c.Id == cmd.TargetIndex);
                     else if (battle.TargetRequired)
                         target = (battle.FriendlyFire ? me : enemy).PlayingField[cmd.TargetIndex];
                     PlayBattleCard(me, battle, target);
@@ -503,7 +511,10 @@ namespace BrawlTCG.Core
             PostPlayEffects(player, stage);
         }
 
-        void PlayLegendCard(Player player, LegendCard legend)
+        public const string DeckCardPrompt = "Pick a card from your deck.";
+
+        /// <param name="chosen">Headmaster: the card picked from the deck.</param>
+        void PlayLegendCard(Player player, LegendCard legend, Card chosen = null)
         {
             player.PlayingField.Add(legend);
             legend.OnPlayingField = true;
@@ -513,7 +524,7 @@ namespace BrawlTCG.Core
             ActiveStage?.WhileInPlayEffect?.Invoke(legend, ActiveStage, this, ActiveStage);
             // Its own when-played effect. If that changes the stage, the new stage's when-played effect already
             // covered this legend (it is on the field), so the stage is not applied a second time.
-            legend.WhenPlayedEffect?.Invoke(null, legend, this, legend);
+            legend.WhenPlayedEffect?.Invoke(chosen, legend, this, legend);
 
             PostPlayEffects(player, legend);
         }
@@ -578,8 +589,10 @@ namespace BrawlTCG.Core
             ResolveDeaths();
             foreach (LegendCard legend in GetAllLegendsOnPlayingField())
             {
-                if (legend.WhileInPlayEffect != null && legend.OnPlayingField && !legend.IsFrozen && !legend.IsImposter) // frozen: abilities off
-                    legend.WhileInPlayEffect.Invoke(null, legend, this, playedCard);
+                if (!legend.OnPlayingField || legend.IsFrozen || legend.IsImposter) continue; // frozen: abilities off
+                legend.WhileInPlayEffect?.Invoke(null, legend, this, playedCard);
+                foreach (Effect granted in legend.GrantedEffects.ToList())
+                    granted.Invoke(null, legend, this, playedCard);
             }
             ResolveDeaths();
             CheckGameOver();
@@ -764,6 +777,8 @@ namespace BrawlTCG.Core
                 if (defaultMask != 0) chosenBurns = MaskedStack(legend, defaultMask);
                 ThrownWeapons = chosenBurns ?? new List<WeaponCard>();
             }
+            if (legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && GetAttackMode(legend, attack) == AttackMode.EnemyLegend)
+                Stalk(legend, enemy.PlayingField[targetIndex]);
             try
             {
                 ExecuteAttack(legend, attack, targetIndex, me, enemy);
@@ -774,7 +789,7 @@ namespace BrawlTCG.Core
             }
             // Bounty Hunter: an Essence card and a random battle card for every Wanted enemy legend this attack killed
             // (a revealed decoy doesn't count). Deaths aren't resolved yet, so the legends still hold their Wanted card.
-            if (legend.Id == EffectCatalogue.BountyHunterId && !legend.IsImposter)
+            if (legend.HasAbility(EffectCatalogue.BountyHunter_WhileInPlay) && !legend.IsImposter)
             {
                 int kills = enemy.PlayingField.Count(l => l.CurrentHP <= 0 && l.OnPlayingField && !l.IsImposter && IsWanted(l));
                 if (kills > 0)
@@ -812,9 +827,28 @@ namespace BrawlTCG.Core
                 legend.TakeBleedDamage();
                 Notify($"{legend.Name} is bleeding and loses {LegendCard.BleedDamage} HP.");
             }
+            // Before deaths are resolved, so it gets away from what its kick sets off (Fallout). Bleeding out comes first.
+            if (attack.Retreats && legend.CurrentHP > 0) RetreatLegend(legend);
 
             ResolveDeaths();
             CheckGameOver();
+        }
+
+        /// <summary>
+        /// Stalker attacks <paramref name="target"/>: if it attacked that very legend on its player's last turn too, it
+        /// gets +4 ATK for good, before the hit.
+        /// </summary>
+        void Stalk(LegendCard stalker, LegendCard target)
+        {
+            int lastTurn = TurnNumber - 2; // turns count both players'
+            stalker.Stalked.RemoveAll(s => s.turn < lastTurn);
+            if (stalker.Stalked.Any(s => s.target == target && s.turn == lastTurn))
+            {
+                EffectContext.Push(stalker.Name);
+                try { stalker.ModifyStat(Stat.Power, EffectCatalogue.StalkerGain); }
+                finally { EffectContext.Pop(); }
+            }
+            stalker.Stalked.Add((target, TurnNumber));
         }
 
         /// <summary>
@@ -1004,6 +1038,34 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>
+        /// Kick and Retreat: the legend goes back to its owner's hand, fresh, and every card that was on it is shuffled
+        /// into its owner's deck.
+        /// </summary>
+        public void RetreatLegend(LegendCard legend)
+        {
+            Player owner = legend.Owner;
+            List<Card> attached = legend.StackedCards.ToList();
+            legend.StackedCards.Clear(); // they go to the deck, not to the hand
+            ReturnLegendToHand(legend);
+            if (attached.Count == 0) return;
+            foreach (Card card in attached)
+            {
+                card.Owner = owner;
+                owner.Deck.Add(card);
+            }
+            ShuffleDeck(owner);
+        }
+
+        void ShuffleDeck(Player player)
+        {
+            for (int i = player.Deck.Count - 1; i > 0; i--)
+            {
+                int j = Rng.Next(i + 1);
+                (player.Deck[i], player.Deck[j]) = (player.Deck[j], player.Deck[i]);
+            }
+        }
+
+        /// <summary>
         /// Mastermind: while one is on the field (either side) with its abilities on (not frozen, not an Imposter
         /// decoy), no one can play or set a stage.
         /// </summary>
@@ -1011,20 +1073,16 @@ namespace BrawlTCG.Core
 
         /// <summary>Locked by a Mastermind other than <paramref name="except"/> (whose own "when played" Matrix still goes through).</summary>
         bool StageLockedBesides(LegendCard except) =>
-            _players.Any(p => p.PlayingField.Any(l => l != except && l.Id == EffectCatalogue.MastermindId && !l.IsFrozen && !l.IsImposter));
+            _players.Any(p => p.PlayingField.Any(l => l != except && l.HasAbility(EffectCatalogue.StageLock_WhileInPlay) && !l.IsFrozen && !l.IsImposter));
 
-        public const string StageLockedReason = "Mastermind: the stage can't be changed";
+        public const string StageLockedReason = "The stage is locked: it can't be changed";
 
-        /// <summary>Shooting Star: the legend leaves the player's deck for their hand, then the deck is shuffled.</summary>
-        public void TakeLegendFromDeck(Player player, LegendCard legend)
+        /// <summary>Shooting Star, Headmaster: the card leaves the player's deck for their hand, then the deck is shuffled.</summary>
+        public void TakeFromDeck(Player player, Card card)
         {
-            if (!player.Deck.Remove(legend)) return;
-            AddCardToHand(player, legend);
-            for (int i = player.Deck.Count - 1; i > 0; i--)
-            {
-                int j = Rng.Next(i + 1);
-                (player.Deck[i], player.Deck[j]) = (player.Deck[j], player.Deck[i]);
-            }
+            if (!player.Deck.Remove(card)) return;
+            AddCardToHand(player, card);
+            ShuffleDeck(player);
         }
 
         /// <summary>Afterlife: takes the legend out of its owner's discard pile and puts it in their hand, fresh.</summary>

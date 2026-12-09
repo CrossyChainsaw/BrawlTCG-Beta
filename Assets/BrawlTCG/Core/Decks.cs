@@ -136,18 +136,20 @@ namespace BrawlTCG.Core
             public float WinRate;
             /// <summary>One line on how the deck wins.</summary>
             public string Description;
+            /// <summary>Set for decks that belong to one difficulty whatever their rank (the Extreme decks).</summary>
+            public Bot.Level? FixedLevel;
 
             /// <summary>Strength in stars from the win rate: 4 for 70%+, 3 for 60-70%, 2 for 50-60%, 1 below 50%.</summary>
             public int Stars => WinRate >= 70 ? 4 : WinRate >= 60 ? 3 : WinRate >= 50 ? 2 : 1;
 
             /// <summary>A starter-pool deck: handed out as a starter, never played by the bot and never unlocked.</summary>
-            public bool IsStarterPool => Rank >= StarterPoolFirstRank;
+            public bool IsStarterPool => FixedLevel == null && Rank >= StarterPoolFirstRank;
 
             /// <summary>
             /// The bot difficulty that plays this deck, and that you beat to unlock it: ranks 1-8 Hard, 9-16 Normal,
             /// 17-24 Easy. Starter-pool decks report Easy but are in no bot's pool.
             /// </summary>
-            public Bot.Level UnlockLevel => Rank <= DecksPerBot ? Bot.Level.Hard : Rank <= 2 * DecksPerBot ? Bot.Level.Normal : Bot.Level.Easy;
+            public Bot.Level UnlockLevel => FixedLevel ?? (Rank <= DecksPerBot ? Bot.Level.Hard : Rank <= 2 * DecksPerBot ? Bot.Level.Normal : Bot.Level.Easy);
         }
 
         /// <summary>Starter decks are picked from these ranks of <see cref="Premade"/>.</summary>
@@ -200,6 +202,15 @@ namespace BrawlTCG.Core
         /// </summary>
         public static readonly IReadOnlyList<Starter> Premade = new[]
         {
+            // Extreme: three decks built with every card up to v1.17, one per way to win. Win rates are against the 8
+            // Hard decks with the Hard bot on both sides (96 games each, both seats; docs/EXTREME_DECKS.md).
+            Extreme(75.0f, "Midnight Blitz", Element.Shadow, "Evil Hideout, Bats and Dander: hit first, hit hard, win by turn 11.",
+                (0, 11), (104, 2), (5010, 4), (6002, 4), (5008, 2), (5004, 4), (5006, 2), (20000, 4), (25000, 3), (521, 2), (505, 2)),
+            Extreme(75.0f, "Endless Vigil", Element.Nature, "50 cards, walls and Leaves From the Vine: nobody deals damage until your deck runs out.",
+                (0, 15), (111, 4), (107, 4), (105, 1), (1004, 4), (1001, 3), (3008, 4), (6003, 2), (7000, 1), (510, 2), (507, 2), (544, 2), (537, 2), (524, 2), (528, 2)),
+            Extreme(71.9f, "Chaos Workshop", Element.Magic, "The Workshop crafts a random card every turn and chests craft more; Bats and Crows keep up the pressure.",
+                (0, 13), (103, 3), (506, 4), (513, 2), (516, 3), (517, 3), (523, 3), (5010, 4), (6002, 4), (5008, 2), (20000, 3)),
+
             // #1, 83.5%
             Make(1, 83.5f, "Silent Commander", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Astro Commander and Aurora Brynn hit.",
                 (0, 14), (107, 4), (512, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
@@ -297,6 +308,13 @@ namespace BrawlTCG.Core
             Make(32, 12.9f, "Petra's Ascension", Element.Shadow, "Walls and Promotions stall until Final Form Petra lands; Afterlife brings her back.",
                 (0, 16), (501, 2), (519, 2), (520, 1), (533, 2), (538, 1), (1004, 2), (4002, 1), (5000, 2), (5001, 2), (5007, 2), (6003, 2), (13004, 1), (17000, 2), (22000, 1), (23005, 1)),
         };
+
+        static Starter Extreme(float winRate, string name, Element element, string description, params (int id, int count)[] entries)
+        {
+            Starter s = Make(0, winRate, name, element, description, entries);
+            s.FixedLevel = Bot.Level.Extreme;
+            return s;
+        }
 
         static Starter Make(int rank, float winRate, string name, Element element, string description, params (int id, int count)[] entries)
         {

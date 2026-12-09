@@ -105,6 +105,14 @@ namespace BrawlTCG.UnityApp
         public static bool AllBotDecksUnlocked =>
             ((Bot.Level[])Enum.GetValues(typeof(Bot.Level))).All(level => Progress(level).locked == 0);
 
+        /// <summary>
+        /// Whether the player picks the bot's deck at this difficulty: once every Easy, Normal and Hard deck is unlocked
+        /// (as before Extreme came), and at Extreme only once its own decks are unlocked too.
+        /// </summary>
+        public static bool CanChooseBotDeck(Bot.Level level) =>
+            new[] { Bot.Level.Easy, Bot.Level.Normal, Bot.Level.Hard }.All(l => Progress(l).locked == 0)
+            && (level != Bot.Level.Extreme || Progress(Bot.Level.Extreme).locked == 0);
+
         // ───────────── Changes ─────────────
 
         /// <summary>Unlocks a bot deck. Returns true only the first time (false for starters, owned and unknown decks).</summary>

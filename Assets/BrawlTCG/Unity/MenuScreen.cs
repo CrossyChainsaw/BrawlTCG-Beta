@@ -88,10 +88,11 @@ namespace BrawlTCG.UnityApp
         // Bot panel
         GameObject _botPanel;
         GameObject _settingsPanel;
+        RectTransform _creditsLayer;
         InputField _giftField;
         Text _giftResult;
         ThemedSelector _botMyDeck, _botLevel, _botDeck;
-        Text _botMyInfo, _botPool;
+        Text _botMyInfo, _botPool, _botLevelInfo;
         GameObject _botMystery, _botChooser;
         NavItem _navOnline, _navBot, _navLocal, _navSettings;
 
@@ -121,6 +122,7 @@ namespace BrawlTCG.UnityApp
             BuildFooter();
             _deckPickerLayer = UI.Stretch(UI.Rect("DeckPickerLayer", transform)); // ALL DECKS grid of the deck pickers
             _pickerLayer = UI.Stretch(UI.Rect("AvatarPickerLayer", transform));
+            _creditsLayer = UI.Stretch(UI.Rect("CreditsLayer", transform)); // Extra > Credits, over the whole menu
             ShowPanel(Panel.None);
         }
 
@@ -200,7 +202,7 @@ namespace BrawlTCG.UnityApp
                 ("VS BOT", "No one around? Battle the computer", () => TogglePanel(Panel.Bot)),
                 ("LOCAL MATCH", "Two players, one screen", () => TogglePanel(Panel.Local)),
                 ("DECK BUILDER", "Build and tune your decks", () => { if (!_busy) _app.ShowDeckBuilder(); }),
-                ("SETTINGS", "Gift codes and more", () => TogglePanel(Panel.Settings)),
+                ("EXTRA", "Gift codes and credits", () => TogglePanel(Panel.Settings)),
 #if !UNITY_WEBGL
                 ("QUIT", "See you next brawl", Quit),
 #endif
@@ -287,8 +289,11 @@ namespace BrawlTCG.UnityApp
             var rng = new Random();
             while (true)
             {
-                var picks = legends.OrderBy(_ => rng.Next()).Take(3).ToList();
-                FillShowcase(picks[0], picks[1], picks[2]);
+                // Full-art legends only ever show in the middle: one among the three picks is featured, the sides are cheaper.
+                var picks = legends.OrderBy(_ => rng.Next()).ToList();
+                LegendCard featured = picks.Take(3).FirstOrDefault(l => l.Cost >= CardArt.ObsidianMinCost) ?? picks[0];
+                var sides = picks.Where(l => l != featured && l.Cost < CardArt.ObsidianMinCost).Take(2).ToList();
+                FillShowcase(featured, sides[0], sides[1]);
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.6f)
                 {
                     _showcaseGroup.alpha = Theme.EaseOut(t);
@@ -603,7 +608,7 @@ namespace BrawlTCG.UnityApp
 
         void BuildSettingsPanel()
         {
-            RectTransform t = PanelShell("SettingsPanel", "SETTINGS", "Got a gift word? Enter it here.", 400, out _settingsPanel);
+            RectTransform t = PanelShell("ExtraPanel", "EXTRA", "Got a gift word? Enter it here.", 560, out _settingsPanel);
             _giftField = Theme.Field(t, "Gift", "Enter a word", "", 48, 156, 470, 40);
             _giftField.onEndEdit.AddListener(_ =>
             {
@@ -612,6 +617,11 @@ namespace BrawlTCG.UnityApp
             });
             Theme.Cta(t, "REDEEM", 538, 180, 204, 52, RedeemGift, 24);
             _giftResult = Theme.Label(t, "", 18, Theme.TextDim, 50, 256, 694, 60);
+
+            UI.Panel(t, new Color(1, 1, 1, 0.1f), 48, 330, 694, 1, "Rule").raycastTarget = false;
+            Theme.Label(t, "CREDITS", 14, Theme.TextDim, 50, 356, 694, 20, display: true);
+            Theme.Label(t, "Every card, and who made its art.", 18, Theme.TextDim, 50, 382, 694, 26);
+            Theme.Cta(t, "SEE CREDITS", 48, 430, 694, 66, () => CreditsScreen.Open(_creditsLayer), 26);
         }
 
         void RedeemGift()
@@ -656,10 +666,10 @@ namespace BrawlTCG.UnityApp
                 DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name),
                     extraOptions: new[] { BotDeckRandom, BotDeckAnyRandom }), 14);
 
-            var levels = new List<string> { "Easy", "Normal", "Hard" };
+            var levels = new List<string> { "Easy", "Normal", "Hard", "Extreme" };
             _botLevel = new ThemedSelector(t, "Difficulty", 48, 396, 694, levels, PlayerPrefs.GetString(PrefBotLevel, "Normal"));
             _botLevel.Changed += _ => RefreshBotPool(); // each difficulty has its own decks to unlock
-            Theme.Label(t, "Easy plays its best move. Normal also thinks a move ahead. Hard also plans for your reply.", 16, Theme.TextDim, 50, 478, 694, 24);
+            _botLevelInfo = Theme.Label(t, "", 16, Theme.TextDim, 50, 478, 694, 24);
 
             Theme.Cta(t, "START MATCH", 48, 526, 694, 78, StartBotMatch, 30);
             Theme.Label(t, "A coin flip decides who takes the first turn.", 16, Theme.TextFaint, 50, 624, 694, 30);
@@ -669,7 +679,8 @@ namespace BrawlTCG.UnityApp
         /// <summary>The mystery-deck line of the VS BOT panel: how many of this difficulty's decks are still to unlock.</summary>
         void RefreshBotPool()
         {
-            bool choose = Collection.AllBotDecksUnlocked;
+            _botLevelInfo.text = LevelInfo(SelectedLevel);
+            bool choose = Collection.CanChooseBotDeck(SelectedLevel);
             _botMystery.SetActive(!choose);
             _botChooser.SetActive(choose);
             if (choose) _botDeck.SetOptions(BotDeckOptions(), _botDeck.Value ?? PlayerPrefs.GetString(PrefBotDeck, BotDeckRandom));
@@ -701,7 +712,8 @@ namespace BrawlTCG.UnityApp
 
             // The bot's deck: chosen by the player once every bot deck is unlocked, else a surprise (null).
             string botDeck = null;
-            if (Collection.AllBotDecksUnlocked && _botDeck.Value == BotDeckAnyRandom)
+            bool choose = Collection.CanChooseBotDeck(SelectedLevel);
+            if (choose && _botDeck.Value == BotDeckAnyRandom)
             {
                 if (LegalPlayableDecks().Count == 0)
                 {
@@ -710,7 +722,7 @@ namespace BrawlTCG.UnityApp
                 }
                 botDeck = BotDeckAnyRandom; // picked in LaunchBotMatch, so PLAY AGAIN draws a new one
             }
-            else if (Collection.AllBotDecksUnlocked && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
+            else if (choose && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
             {
                 botDeck = _botDeck.Value;
                 string invalid = DeckRules.ValidateForOfflinePlay(DeckLibrary.Load(botDeck), botDeck);
@@ -730,6 +742,15 @@ namespace BrawlTCG.UnityApp
         }
 
         Bot.Level SelectedLevel => (Bot.Level)Enum.Parse(typeof(Bot.Level), _botLevel.Value ?? "Normal");
+
+        /// <summary>The line under the difficulty selector.</summary>
+        static string LevelInfo(Bot.Level level) => level switch
+        {
+            Bot.Level.Easy => "Easy plays its best move each time.",
+            Bot.Level.Normal => "Normal also thinks a move ahead.",
+            Bot.Level.Hard => "Hard also plans for your reply.",
+            _ => "Extreme plans like Hard, never runs out of cards first, and has three decks built to beat you.",
+        };
 
         /// <summary>
         /// Starts a match against the bot with a deck the player doesn't own yet (from the difficulty's pool). Static so
@@ -842,7 +863,7 @@ namespace BrawlTCG.UnityApp
             const string edition = "UNITY EDITION";
 #endif
             Theme.Label(transform, $"v{Application.version} BETA  ·  {edition}", 16, Theme.TextDim, 96, 1018, 600, 22, display: true);
-            Theme.Label(transform, "Fan-made project. Not affiliated with Blue Mammoth Games. Art credits in CREDITS.txt.", 14, Theme.TextFaint, 96, 1042, 900, 20);
+            Theme.Label(transform, "Fan-made project. Not affiliated with Blue Mammoth Games. Art credits in EXTRA.", 14, Theme.TextFaint, 96, 1042, 900, 20);
 #if !UNITY_WEBGL
             Theme.Ghost(transform, "DECKS FOLDER", 1660, 1016, 220, 44, OpenDecksFolder, 17);
 #endif

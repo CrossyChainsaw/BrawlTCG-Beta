@@ -238,7 +238,8 @@ namespace BrawlTCG.UnityApp
                 {
                     Vector2 to = s.Target != null ? CenterOf(s, s.Target) : AvatarCenter(1 - actor);
                     impact = 0.28f;
-                    if (_views.TryGetValue(s.Attacker, out CardView av) && av != null)
+                    // Not after Kick and Retreat: its view is in the hand by now.
+                    if (s.Attacker.OnPlayingField && _views.TryGetValue(s.Attacker, out CardView av) && av != null)
                         av.gameObject.AddComponent<Lunge>().Init(to - from, impact);
                     Fx.Glow(_fx, from, new Color(tint.r, tint.g, tint.b, 0.8f), 340, 0, 0.35f);
                     if (el == Element.Magic || el == Element.Cosmic)
@@ -374,8 +375,8 @@ namespace BrawlTCG.UnityApp
             foreach (var lv in leavers)
             {
                 var ghost = Ghost(lv.card, lv.before.FaceUp, lv.before.Scale);
-                // Sent back to the hand (Abracadabra): no hit and no K.O. wait, it just flies home.
-                bool retreat = ReturnedToHand(lv.card);
+                // Sent back to the hand (Abracadabra) or the deck (Kick and Retreat): no hit and no K.O. wait, it just flies home.
+                bool retreat = ReturnedToHand(lv.card) || (lv.card.Owner != null && lv.card.Owner.Deck.Contains(lv.card));
                 if (!retreat) CardHit.Apply(ghost, DamageRed, 1, impact);
                 var f = CardFlight.Begin(ghost, lv.before.Center, lv.before.Scale, retreat ? impact : leaveDelay).NoRaise().To(lv.dest, lv.scale, 0.45f, 0, 50);
                 Reveal(f, lv.real);
@@ -394,7 +395,7 @@ namespace BrawlTCG.UnityApp
 
                 if (!alive && ReturnedToHand(l))
                 {
-                    // Abracadabra: the legend left the field alive, back to its owner's hand.
+                    // Abracadabra, Kick and Retreat: the legend left the field alive, back to its owner's hand.
                     Color tint = Fx.Tint(l.Element);
                     Fx.Play(_fx, "Sparkle", c, 320, impact, 30, tint);
                     Fx.Float(_top, "RETURNED", c + new Vector2(0, 40), tint, 56, impact + 0.05f, 70);
