@@ -385,7 +385,9 @@ namespace BrawlTCG.UnityApp
             var remove = Theme.Ghost(t, "REMOVE", 32 + (w - 52) / 2, 492, (w - 52) / 2, 56, RemoveSelected, 20);
             remove.interactable = copies > 0 && !ReadOnly;
 
-            float y = 568;
+            // Everything under the buttons scrolls, for cards with more than fits (Enchantress: four attacks and a mention).
+            t = DetailsScroll(_preview, DetailsTop, w, PreviewRect.height - DetailsTop - 12);
+            float y = 0;
             if (card is LegendCard legend)
             {
                 Theme.Label(t, $"{legend.BaseHealth} HP  ·  {legend.Power} ATK  ·  {legend.WeaponText(Pretty)}", 15, Theme.TextDim, 20, y, w - 40, 22, TextAnchor.MiddleLeft, display: true);
@@ -399,26 +401,25 @@ namespace BrawlTCG.UnityApp
                 }
                 foreach (Attack attack in legend.Attacks)
                 {
-                    PreviewAttack(t, legend, attack, 16, y, w - 32);
+                    PreviewAttack(t, legend, attack, 16, y, w - 32, DetailsTop + y);
                     y += 62;
                 }
                 string effects = TriggerIcons.SplitCardText(legend).abilities;
                 if (effects.Length > 0)
                 {
                     Theme.Label(t, "ABILITIES", 14, Theme.Gold, 20, y + 4, 200, 20, display: true);
-                    y += 28 + TriggerIcons.PaintAbilities(t, effects, 20, y + 28, w - 40, PreviewRect.height - y - 40 - MentionsRoom(card), 15, 10, Theme.Text);
+                    y += 28 + TriggerIcons.PaintAbilities(t, effects, 20, y + 28, w - 40, NoLimit, 15, 15, Theme.Text);
                 }
             }
             else
             {
                 // Same layout as legends: a details line first, then ABILITIES with one icon per trigger.
                 var (abilities, info) = TriggerIcons.SplitCardText(card);
-                float room = PreviewRect.height - y - 24 - MentionsRoom(card);
-                y += TriggerIcons.PaintAbilities(t, info, 20, y, w - 40, abilities.Length > 0 ? Mathf.Min(110, room) : room, 15, 11, Theme.TextDim) + 10;
+                y += TriggerIcons.PaintAbilities(t, info, 20, y, w - 40, NoLimit, 15, 15, Theme.TextDim) + 10;
                 if (abilities.Length > 0)
                 {
                     Theme.Label(t, "ABILITIES", 14, Theme.Gold, 20, y + 4, 200, 20, display: true);
-                    y += 28 + TriggerIcons.PaintAbilities(t, abilities, 20, y + 28, w - 40, PreviewRect.height - y - 40 - MentionsRoom(card), 16, 10, Theme.Text);
+                    y += 28 + TriggerIcons.PaintAbilities(t, abilities, 20, y + 28, w - 40, NoLimit, 16, 16, Theme.Text);
                 }
             }
 
@@ -434,15 +435,41 @@ namespace BrawlTCG.UnityApp
                 for (int i = 0; i < mentioned.Length; i++)
                 {
                     float px = 20 + (i % perRow) * (tw + gap), py = y + (i / perRow) * (th + gap);
-                    MentionThumb(t, mentioned[i], px, py, MentionScale, py);
+                    MentionThumb(t, mentioned[i], px, py, MentionScale, DetailsTop + py);
                 }
+                y += Mathf.CeilToInt(mentioned.Length / (float)perRow) * (th + gap);
             }
+            ((RectTransform)t).sizeDelta = new Vector2(0, y + 12);
+        }
+
+        /// <summary>Where the scrolling part of the preview starts: under the ADD and REMOVE buttons.</summary>
+        const float DetailsTop = 568;
+
+        /// <summary>Text in the scrolling part never has to shrink to fit.</summary>
+        const float NoLimit = 10000;
+
+        /// <summary>A scroll area in the preview panel; returns its content, which the caller sizes to what it holds.</summary>
+        static Transform DetailsScroll(Transform parent, float y, float w, float h)
+        {
+            var area = UI.Place(UI.Rect("Details", parent), 0, y, w, h);
+            var scroll = area.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 40;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            var viewport = UI.Stretch(UI.Rect("Viewport", area));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0); // catches the wheel and drags between the rows
+            var content = UI.Rect("Content", viewport);
+            content.anchorMin = new Vector2(0, 1);
+            content.anchorMax = new Vector2(1, 1);
+            content.pivot = new Vector2(0.5f, 1);
+            content.offsetMin = content.offsetMax = Vector2.zero;
+            scroll.viewport = viewport;
+            scroll.content = content;
+            return content;
         }
 
         const float MentionScale = 0.4f, AttackMentionScale = 0.24f;
-
-        /// <summary>Height kept free at the bottom of the preview for the MENTIONED CARDS row.</summary>
-        static float MentionsRoom(Card card) => CardReferences.For(card) == null ? 0 : 12 + 26 + CardView.H * MentionScale + 10;
 
         /// <summary>
         /// A hoverable thumbnail of a mentioned card; the full card shows left of the preview panel, lined up with
@@ -457,7 +484,8 @@ namespace BrawlTCG.UnityApp
             if (target != null) UI.Clicks(thumb.gameObject, e => Select(target));
         }
 
-        void PreviewAttack(Transform t, LegendCard legend, Attack attack, float x, float y, float w)
+        /// <param name="panelY">The row's y in the panel, before any scrolling: where its mentioned cards' full views line up.</param>
+        void PreviewAttack(Transform t, LegendCard legend, Attack attack, float x, float y, float w, float panelY)
         {
             var row = Theme.RoundedPanel(t, new Color(1, 1, 1, 0.06f), x, y, w, 54, 12, "Attack");
             row.raycastTarget = false;
@@ -485,7 +513,7 @@ namespace BrawlTCG.UnityApp
             tagText.resizeTextMaxSize = 12;
             if (mentioned != null)
                 for (int m = 0; m < mentioned.Length; m++)
-                    MentionThumb(rt, mentioned[m], w - 70 - (m + 1) * tw, 3, AttackMentionScale, y + 3);
+                    MentionThumb(rt, mentioned[m], w - 70 - (m + 1) * tw, 3, AttackMentionScale, panelY + 3);
             string damage = attack.OneHitKO ? "KO" : attack.HealBonus != null ? "+" + attack.HealAmount(legend)
                 : attack.AttackModifier <= -1000 ? "—" : Attack.CalculateBaseDamage(legend, attack).ToString();
             Theme.Label(rt, damage, 28, Theme.Gold, w - 70, 0, 60, 54, TextAnchor.MiddleRight, display: true);

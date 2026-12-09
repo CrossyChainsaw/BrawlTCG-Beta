@@ -77,8 +77,8 @@ namespace BrawlTCG.Core
             (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(15));
 
         public static readonly Effect PromotionII = new Effect(
-            "Boost player max HP by 25",
-            (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(25));
+            "Boost player max HP by 30",
+            (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(30));
 
         // ───────────── Legend while-in-play triggers ─────────────
 
