@@ -127,7 +127,7 @@ namespace BrawlTCG.UnityApp
                 .Select(s => new DeckTile { Name = s.Name, Kind = DeckKind.Starter, Premade = s, Cards = s.Cards }).ToList()));
             sections.Add(("MY DECKS", DeckStore.List().Where(n => Match(n) && !DeckLibrary.IsReserved(n))
                 .Select(n => new DeckTile { Name = n, Kind = DeckKind.Mine, Cards = DeckStore.Load(n) }).ToList()));
-            foreach (Bot.Level level in new[] { Bot.Level.Easy, Bot.Level.Normal, Bot.Level.Hard })
+            foreach (Bot.Level level in new[] { Bot.Level.Easy, Bot.Level.Normal, Bot.Level.Hard, Bot.Level.Extreme })
             {
                 List<StarterDecks.Starter> decks = Collection.BotDecks.Where(s => !s.IsStarterPool && s.UnlockLevel == level).ToList();
                 int unlocked = decks.Count(s => Collection.IsUnlocked(s.Name));

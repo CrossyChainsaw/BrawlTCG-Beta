@@ -92,7 +92,7 @@ namespace BrawlTCG.UnityApp
         InputField _giftField;
         Text _giftResult;
         ThemedSelector _botMyDeck, _botLevel, _botDeck;
-        Text _botMyInfo, _botPool;
+        Text _botMyInfo, _botPool, _botLevelInfo;
         GameObject _botMystery, _botChooser;
         NavItem _navOnline, _navBot, _navLocal, _navSettings;
 
@@ -650,10 +650,10 @@ namespace BrawlTCG.UnityApp
                 DeckOverview.Open(_deckPickerLayer, playableOnly: true, _botDeck.Value, (name, kind) => _botDeck.SetOptions(BotDeckOptions(), name),
                     extraOptions: new[] { BotDeckRandom, BotDeckAnyRandom }), 14);
 
-            var levels = new List<string> { "Easy", "Normal", "Hard" };
+            var levels = new List<string> { "Easy", "Normal", "Hard", "Extreme" };
             _botLevel = new ThemedSelector(t, "Difficulty", 48, 396, 694, levels, PlayerPrefs.GetString(PrefBotLevel, "Normal"));
             _botLevel.Changed += _ => RefreshBotPool(); // each difficulty has its own decks to unlock
-            Theme.Label(t, "Easy plays its best move. Normal also thinks a move ahead. Hard also plans for your reply.", 16, Theme.TextDim, 50, 478, 694, 24);
+            _botLevelInfo = Theme.Label(t, "", 16, Theme.TextDim, 50, 478, 694, 24);
 
             Theme.Cta(t, "START MATCH", 48, 526, 694, 78, StartBotMatch, 30);
             Theme.Label(t, "A coin flip decides who takes the first turn.", 16, Theme.TextFaint, 50, 624, 694, 30);
@@ -663,7 +663,8 @@ namespace BrawlTCG.UnityApp
         /// <summary>The mystery-deck line of the VS BOT panel: how many of this difficulty's decks are still to unlock.</summary>
         void RefreshBotPool()
         {
-            bool choose = Collection.AllBotDecksUnlocked;
+            _botLevelInfo.text = LevelInfo(SelectedLevel);
+            bool choose = Collection.CanChooseBotDeck(SelectedLevel);
             _botMystery.SetActive(!choose);
             _botChooser.SetActive(choose);
             if (choose) _botDeck.SetOptions(BotDeckOptions(), _botDeck.Value ?? PlayerPrefs.GetString(PrefBotDeck, BotDeckRandom));
@@ -695,7 +696,8 @@ namespace BrawlTCG.UnityApp
 
             // The bot's deck: chosen by the player once every bot deck is unlocked, else a surprise (null).
             string botDeck = null;
-            if (Collection.AllBotDecksUnlocked && _botDeck.Value == BotDeckAnyRandom)
+            bool choose = Collection.CanChooseBotDeck(SelectedLevel);
+            if (choose && _botDeck.Value == BotDeckAnyRandom)
             {
                 if (LegalPlayableDecks().Count == 0)
                 {
@@ -704,7 +706,7 @@ namespace BrawlTCG.UnityApp
                 }
                 botDeck = BotDeckAnyRandom; // picked in LaunchBotMatch, so PLAY AGAIN draws a new one
             }
-            else if (Collection.AllBotDecksUnlocked && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
+            else if (choose && _botDeck.Value != BotDeckRandom && _botDeck.Value != null)
             {
                 botDeck = _botDeck.Value;
                 string invalid = DeckRules.ValidateForOfflinePlay(DeckLibrary.Load(botDeck), botDeck);
@@ -724,6 +726,15 @@ namespace BrawlTCG.UnityApp
         }
 
         Bot.Level SelectedLevel => (Bot.Level)Enum.Parse(typeof(Bot.Level), _botLevel.Value ?? "Normal");
+
+        /// <summary>The line under the difficulty selector.</summary>
+        static string LevelInfo(Bot.Level level) => level switch
+        {
+            Bot.Level.Easy => "Easy plays its best move each time.",
+            Bot.Level.Normal => "Normal also thinks a move ahead.",
+            Bot.Level.Hard => "Hard also plans for your reply.",
+            _ => "Extreme plans like Hard, never runs out of cards first, and has three decks built to beat you.",
+        };
 
         /// <summary>
         /// Starts a match against the bot with a deck the player doesn't own yet (from the difficulty's pool). Static so
