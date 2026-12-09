@@ -30,11 +30,12 @@ namespace BrawlTCG.Core
         public int RolloutWidth { get; set; } = 5;
         public int RolloutsPerMove { get; set; } = 3;
 
-        public enum Level { Easy, Normal, Hard }
+        public enum Level { Easy, Normal, Hard, Extreme }
 
         /// <summary>
         /// A bot of the given strength: Easy plays the best single move, Normal also looks a move ahead, Hard also plays
-        /// out the opponent's reply.
+        /// out the opponent's reply. Extreme thinks like Hard, hoards cards under Leaves From the Vine (see <see cref="Hoard"/>)
+        /// and plays three decks built to win.
         /// </summary>
         public static Bot Create(Level level, int playerIndex, int seed)
         {
@@ -43,7 +44,8 @@ namespace BrawlTCG.Core
             {
                 case Level.Easy: bot.Lookahead = false; break;
                 case Level.Normal: bot.Lookahead = true; bot.DiscardWhenStuck = true; break;
-                default: bot.Lookahead = true; bot.Rollouts = true; bot.DiscardWhenStuck = true; break;
+                case Level.Hard: bot.Lookahead = true; bot.Rollouts = true; bot.DiscardWhenStuck = true; break;
+                default: bot.Lookahead = true; bot.Rollouts = true; bot.DiscardWhenStuck = true; bot.Hoard = true; break;
             }
             return bot;
         }
@@ -54,6 +56,19 @@ namespace BrawlTCG.Core
         /// Once per turn; Essence only when nothing else can be discarded.
         /// </summary>
         public bool DiscardWhenStuck { get; set; }
+
+        /// <summary>
+        /// Extreme: while Leaves From the Vine is up (no legend can deal damage), keep a full hand so no card is drawn and
+        /// the deck lasts. Its legends take the missed-draw damage and Leaves heals them; just before one would get too
+        /// low, it plays or discards one card so the next draw comes and the miss streak starts over.
+        /// </summary>
+        public bool Hoard { get; set; }
+
+        /// <summary>HP a legend should still have after the next missed draw for the bot to keep hoarding.</summary>
+        const int HoardMargin = 3;
+
+        /// <summary>Cards more in its deck than the opponent's at which the bot stops hoarding.</summary>
+        const int HoardLead = 4;
 
         readonly Random _rng;
         int _movesThisTurn, _turnSeen = -1, _discardedTurn = -1;
@@ -79,6 +94,11 @@ namespace BrawlTCG.Core
             if (++_movesThisTurn > MaxMovesPerTurn) return GameCommand.EndTurn(PlayerIndex);
 
             List<GameCommand> moves = LegalMoves(game);
+            if (Hoard && game.ActiveStage?.Id == EffectCatalogue.LeavesFromTheVineId)
+            {
+                GameCommand hoard = HoardMove(game, moves);
+                if (hoard != null) return hoard;
+            }
             if (moves.Count == 0) return EndTurnOrDiscard(game, moves);
 
             double stay = Evaluate(game, PlayerIndex);
@@ -165,6 +185,41 @@ namespace BrawlTCG.Core
             var pool = doubles.Count > 0 ? doubles : options;
             _discardedTurn = game.TurnNumber;
             return GameCommand.DiscardCard(PlayerIndex, pool[_rng.Next(pool.Count)]);
+        }
+
+        /// <summary>
+        /// The move under Leaves From the Vine (see <see cref="Hoard"/>), or null to play as usual: with no legend to take
+        /// the missed-draw damage, or no deck left to save.
+        /// </summary>
+        GameCommand HoardMove(Game game, List<GameCommand> moves)
+        {
+            Player me = game.Players[PlayerIndex];
+            if (me.PlayingField.Count == 0 || me.Deck.Count == 0) return null;
+            // Far enough ahead in cards: the opponent runs out first anyway, so build the board instead.
+            if (me.Deck.Count >= game.Players[1 - PlayerIndex].Deck.Count + HoardLead) return null;
+            // Next turn starts with Leaves healing 1, then the missed draw: 1 HP, plus 1 for every miss in a row before it.
+            int damage = Game.NoDrawDamage + me.NoDrawStreak;
+            bool safe = me.PlayingField.All(l => Math.Min(l.BaseHealth, l.CurrentHP + 1) - damage >= HoardMargin);
+            int keep = safe ? Game.MaxCardsInHand : Game.MaxCardsInHand - 1;
+            if (me.Hand.Count <= keep) return GameCommand.EndTurn(PlayerIndex);
+
+            // One card too many: play one (Essence first; never a stage, which would replace Leaves), else discard one.
+            GameCommand essence = moves.FirstOrDefault(m => m.Type == CommandType.PlayEssence);
+            if (essence != null) return essence;
+            GameCommand best = null;
+            double bestScore = double.MinValue;
+            foreach (GameCommand cmd in moves.Where(m => m.Type == CommandType.PlayLegend || m.Type == CommandType.PlayWeapon || m.Type == CommandType.PlayBattle))
+            {
+                Game copy = game.CloneForSearch(_rng.Next());
+                if (copy.TryApply(cmd) != null) continue;
+                double score = Evaluate(copy, PlayerIndex);
+                if (score > bestScore) { bestScore = score; best = cmd; }
+            }
+            if (best != null) return best;
+            var payable = Enumerable.Range(0, me.Hand.Count).Where(h => game.Validate(GameCommand.DiscardCard(PlayerIndex, h)) == null).ToList();
+            if (payable.Count == 0) return GameCommand.EndTurn(PlayerIndex);
+            int discard = payable.Where(h => me.Hand[h] is EssenceCard).DefaultIfEmpty(payable.OrderBy(h => me.Hand[h].Cost).First()).First();
+            return GameCommand.DiscardCard(PlayerIndex, discard);
         }
 
         /// <summary>Finishes the bot's turn and plays the opponent's reply with plain greedy bots on both sides.</summary>

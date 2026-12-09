@@ -139,7 +139,7 @@ namespace BrawlTCG.UnityApp
             title.resizeTextMaxSize = 88;
             Theme.AddShadow(title, 4, 0.8f);
             Theme.AddOutline(title, 2, 0.5f);
-            var info = Theme.Label(t, $"YOU BEAT THE BOT WITH EVERY ONE OF ITS {total} DECKS  ·  EASY, NORMAL AND HARD",
+            var info = Theme.Label(t, $"YOU BEAT THE BOT WITH EVERY ONE OF ITS {total} DECKS  ·  EASY, NORMAL, HARD AND EXTREME",
                 20, Theme.Text, 0, 192, pw, 30, TextAnchor.MiddleCenter, display: true);
             Theme.AddShadow(info, 2, 0.8f);
 
