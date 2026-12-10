@@ -201,7 +201,7 @@ namespace BrawlTCG.Core
             {
                 foreach (LegendCard legend in p.PlayingField.ToList())
                     legend.LoseHealth(damage);
-                Notify($"{reason}: their legends lose {damage} HP.");
+                Notify($"{reason}: their legends lose {damage} health.");
             }
             else
             {
@@ -330,9 +330,10 @@ namespace BrawlTCG.Core
                     return me.Essence >= card.Cost ? null : "Not enough Essence";
 
                 case CommandType.PlayLegend:
-                    if (!(card is LegendCard played)) return "That is not a Legend card.";
+                    if (!(card is LegendCard played)) return "That is not a legend card.";
                     if (me.Essence < card.Cost) return "Not enough Essence";
-                    if (me.PlayingField.Count >= MaxLegendsOnField) return $"Already {MaxLegendsOnField} Legends";
+                    if (me.PlayingField.Count >= MaxLegendsOnField) return $"Already {MaxLegendsOnField} legends";
+                    if (cmd.LegendIndex != -1 && !IsTileFree(me, cmd.LegendIndex)) return TileTaken;
                     // Headmaster: a card from the deck comes with it (none when the deck is empty).
                     if (played.PicksFromDeck && me.Deck.Count > 0 && me.Deck.All(c => c.Id != cmd.TargetIndex)) return DeckCardPrompt;
                     return null;
@@ -352,7 +353,9 @@ namespace BrawlTCG.Core
                     if (!(card is BattleCard battle)) return "That is not a Battle card.";
                     if (me.Essence < card.Cost) return "Not enough Essence";
                     if (battle.Id == EffectCatalogue.ImposterId && me.PlayingField.Count >= MaxLegendsOnField)
-                        return $"Already {MaxLegendsOnField} Legends";
+                        return $"Already {MaxLegendsOnField} legends";
+                    if (battle.Id == EffectCatalogue.ImposterId && cmd.LegendIndex != -1 && !IsTileFree(me, cmd.LegendIndex))
+                        return TileTaken;
                     if (battle.PicksFromDiscard)
                     {
                         if (!me.DiscardPile.Any(c => c is LegendCard)) return "No legend in your discard pile";
@@ -374,6 +377,7 @@ namespace BrawlTCG.Core
                         return "This legend is frozen: nothing can be played on it.";
                     LegendCard aimed = side.PlayingField[cmd.TargetIndex];
                     if (IsImmuneTo(me, aimed)) return ImmuneReason;
+                    if (IgnoresBattleCard(aimed, battle)) return $"{aimed.Name} isn't affected by enemy battle cards.";
                     if (battle.WhenPlayedEffect == EffectCatalogue.BetaCupcake
                             && !(aimed.IsStunned || aimed.IsFrozen || aimed.IsBurned || aimed.IsBleeding))
                         return "This legend has no status effect to cure.";
@@ -445,7 +449,7 @@ namespace BrawlTCG.Core
                     break;
                 case CommandType.PlayLegend:
                     PlayLegendCard(me, (LegendCard)card,
-                        ((LegendCard)card).PicksFromDeck ? me.Deck.FirstOrDefault(c => c.Id == cmd.TargetIndex) : null);
+                        ((LegendCard)card).PicksFromDeck ? me.Deck.FirstOrDefault(c => c.Id == cmd.TargetIndex) : null, cmd.LegendIndex);
                     break;
                 case CommandType.PlayWeapon:
                     PlayWeaponCard(me, me.PlayingField[cmd.LegendIndex], (WeaponCard)card);
@@ -460,7 +464,7 @@ namespace BrawlTCG.Core
                         target = (LegendCard)me.Deck.First(c => c.Id == cmd.TargetIndex);
                     else if (battle.TargetRequired)
                         target = (battle.FriendlyFire ? me : enemy).PlayingField[cmd.TargetIndex];
-                    PlayBattleCard(me, battle, target);
+                    PlayBattleCard(me, battle, target, cmd.LegendIndex);
                     break;
                 }
                 case CommandType.DiscardCard:
@@ -513,11 +517,41 @@ namespace BrawlTCG.Core
 
         public const string DeckCardPrompt = "Pick a card from your deck.";
 
-        /// <param name="chosen">Headmaster: the card picked from the deck.</param>
-        void PlayLegendCard(Player player, LegendCard legend, Card chosen = null)
+        // ───────────── Tiles ─────────────
+
+        const string TileTaken = "That tile is taken.";
+
+        /// <summary>Whether <paramref name="tile"/> is a field tile of <paramref name="player"/> with no legend on it.</summary>
+        public static bool IsTileFree(Player player, int tile) =>
+            InRange(tile, MaxLegendsOnField) && player.PlayingField.All(l => l.Slot != tile);
+
+        /// <summary>The leftmost free tile, or -1 when the field is full.</summary>
+        public static int FirstFreeTile(Player player)
         {
-            player.PlayingField.Add(legend);
+            for (int t = 0; t < MaxLegendsOnField; t++)
+                if (IsTileFree(player, t)) return t;
+            return -1;
+        }
+
+        /// <summary>
+        /// Puts a legend on <paramref name="tile"/> (the first free tile when it is -1 or taken), keeping the field
+        /// sorted by tile so field indices still run left to right.
+        /// </summary>
+        internal static void PutOnField(Player player, LegendCard legend, int tile = -1)
+        {
+            if (!IsTileFree(player, tile)) tile = FirstFreeTile(player);
+            legend.Slot = tile;
+            int at = player.PlayingField.FindIndex(l => l.Slot > tile);
+            if (at < 0) player.PlayingField.Add(legend);
+            else player.PlayingField.Insert(at, legend);
             legend.OnPlayingField = true;
+        }
+
+        /// <param name="chosen">Headmaster: the card picked from the deck.</param>
+        /// <param name="tile">The field tile, -1 for the first free one.</param>
+        void PlayLegendCard(Player player, LegendCard legend, Card chosen = null, int tile = -1)
+        {
+            PutOnField(player, legend, tile);
             PayAndRemoveFromHand(player, legend);
 
             // The active stage's while-in-play effect applies to the newcomer.
@@ -541,24 +575,23 @@ namespace BrawlTCG.Core
         /// They really pay the Imposter's cost; the rest of the legend's cost is bluffed (see <see cref="Player.BluffEssence"/>).
         /// The Imposter card stays with the decoy and goes to the discard pile when the decoy is eliminated.
         /// </summary>
-        void PlayImposter(Player player, BattleCard imposter)
+        void PlayImposter(Player player, BattleCard imposter, int tile)
         {
             var decoy = (LegendCard)CardCatalogue.CreateRandomLegend(Rng, player.Essence);
             decoy.ImposterSource = imposter;
             decoy.Owner = player;
             PayAndRemoveFromHand(player, imposter);
             player.BluffEssence += Math.Max(0, decoy.Cost - imposter.Cost);
-            player.PlayingField.Add(decoy);
-            decoy.OnPlayingField = true;
+            PutOnField(player, decoy, tile);
             ActiveStage?.WhileInPlayEffect?.Invoke(decoy, ActiveStage, this, ActiveStage);
             PostPlayEffects(player, decoy);
         }
 
-        void PlayBattleCard(Player player, BattleCard battle, LegendCard target)
+        void PlayBattleCard(Player player, BattleCard battle, LegendCard target, int tile = -1)
         {
             if (battle.Id == EffectCatalogue.ImposterId)
             {
-                PlayImposter(player, battle);
+                PlayImposter(player, battle, tile);
                 return;
             }
             if (battle.TargetRequired)
@@ -621,6 +654,9 @@ namespace BrawlTCG.Core
                     ? "Leaves From the Vine: no legend can deal damage"
                     : "Silent Galaxy: only Cosmic legends can deal damage";
             if (!attack.MeetsWeaponRequirements(legend)) return "This legend does not have the required weapons.";
+            // A plain hit for 0 damage would do nothing (Kick and Retreat still retreats, so it stays allowed).
+            if (attack.IsPlainHit && !attack.Retreats && CalculateDamageSafe(legend, attack) <= 0)
+                return "This attack would deal no damage.";
             if (attack.Kind == AttackKind.Set && StageLocked) return StageLockedReason;
             string pre = attack.Precondition?.Invoke(this, legend);
             if (pre != null) return pre;
@@ -632,7 +668,7 @@ namespace BrawlTCG.Core
             }
             AttackMode mode = GetAttackMode(legend, attack);
             if ((mode == AttackMode.EnemyLegend || mode == AttackMode.AllEnemies) && InactivePlayer.PlayingField.All(l => l.IsProtected))
-                return "Serene Night: the opposing legends are immune.";
+                return "Serene Night: the enemy legends are immune.";
             return null;
         }
 
@@ -719,6 +755,14 @@ namespace BrawlTCG.Core
         /// <summary>Serene Night: whether <paramref name="player"/> can't target this legend (an opposing, protected one).</summary>
         public static bool IsImmuneTo(Player player, LegendCard target) => target.IsProtected && target.Owner != player;
 
+        /// <summary>
+        /// Stalker: enemy battle cards don't affect it, targeted (Snowball, Tombstone...) or not (Fireballs, Ymir's
+        /// Breath, Death's Hour, Fallout). Its own player's cards still do. Frozen or a decoy: abilities off.
+        /// </summary>
+        public static bool IgnoresBattleCard(LegendCard legend, Card card) =>
+            card is BattleCard && card.Owner != null && legend.Owner != card.Owner
+            && legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && !legend.IsFrozen && !legend.IsImposter;
+
         public AttackMode GetAttackMode(LegendCard legend, Attack attack)
         {
             Player enemy = GetOpponent(legend.Owner);
@@ -752,8 +796,13 @@ namespace BrawlTCG.Core
                     attack.Execute(legend, me.PlayingField[targetIndex], this);
                     break;
                 case AttackMode.EnemyLegend:
+                {
+                    // Picked before the hit: deaths resolve later, so the field doesn't move in between.
+                    List<LegendCard> neighbours = NeighboursOf(enemy, targetIndex, attack);
                     attack.Execute(legend, enemy.PlayingField[targetIndex], this);
+                    foreach (LegendCard neighbour in neighbours) attack.Execute(legend, neighbour, this);
                     break;
+                }
                 case AttackMode.AnyLegend:
                     attack.Execute(legend, AnyLegendTarget(me, targetIndex), this);
                     break;
@@ -762,6 +811,26 @@ namespace BrawlTCG.Core
                         attack.Execute(legend, target, this);
                     break;
             }
+        }
+
+        /// <summary>
+        /// The legends a splash attack (<see cref="Attack.HitsNeighbour"/>) also hits: those on the tiles right next to
+        /// the target's (an empty tile in between means no neighbour on that side). One neighbour: the right one, else
+        /// the left one. Both neighbours (<see cref="Attack.HitsBothNeighbours"/>): left and right. Immune legends are skipped.
+        /// </summary>
+        public static List<LegendCard> NeighboursOf(Player side, int targetIndex, Attack attack)
+        {
+            var result = new List<LegendCard>();
+            if (!attack.HitsNeighbour) return result;
+            int tile = side.PlayingField[targetIndex].Slot;
+            foreach (int t in new[] { tile + 1, tile - 1 })
+            {
+                LegendCard next = side.PlayingField.FirstOrDefault(l => l.Slot == t);
+                if (next == null || next.IsProtected) continue;
+                result.Add(next);
+                if (!attack.HitsBothNeighbours) break;
+            }
+            return result;
         }
 
         void PerformAttack(LegendCard legend, Attack attack, int targetIndex, int burnMask)
@@ -825,7 +894,7 @@ namespace BrawlTCG.Core
             if (legend.IsBleeding)
             {
                 legend.TakeBleedDamage();
-                Notify($"{legend.Name} is bleeding and loses {LegendCard.BleedDamage} HP.");
+                Notify($"{legend.Name} is bleeding and loses {LegendCard.BleedDamage} health.");
             }
             // Before deaths are resolved, so it gets away from what its kick sets off (Fallout). Bleeding out comes first.
             if (attack.Retreats && legend.CurrentHP > 0) RetreatLegend(legend);
@@ -1023,6 +1092,7 @@ namespace BrawlTCG.Core
             Player owner = legend.Owner;
             if (owner == null || !owner.PlayingField.Remove(legend)) return;
             legend.OnPlayingField = false;
+            legend.Slot = -1;
             List<Card> attached = legend.StackedCards.ToList();
             if (legend.IsImposter)
             {
@@ -1246,6 +1316,7 @@ namespace BrawlTCG.Core
             legend.OnPlayingField = false;
             legend.ShiftElement(legend.PrintedElement); // a shifted High Priestess is Cosmic again in the discard pile
             owner.PlayingField.Remove(legend);
+            legend.Slot = -1;
             if (legend.IsImposter)
             {
                 // Revealed: the decoy is gone and the Imposter card takes its place in the discard pile. No abilities.
@@ -1283,7 +1354,7 @@ namespace BrawlTCG.Core
                 sb.Append($"P{p.Index}:{p.Health}/{p.MaxHealth} e{p.Essence}b{p.BluffEssence} nd{p.NoDrawStreak} pe{p.PlayedEssenceCardThisTurn} d{string.Join(".", p.Deck.Select(c => c.Id))} ");
                 sb.Append($"h{string.Join(".", p.Hand.Select(c => c.Id))} x{string.Join(".", p.DiscardPile.Select(c => c.Id))} es{p.EssenceField.Count} f[");
                 foreach (LegendCard l in p.PlayingField)
-                    sb.Append($"{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsProtected ? "p" : "")}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
+                    sb.Append($"@{l.Slot}{l.Id}{(l.Element != l.PrintedElement ? "~" + l.Element : "")}:{l.CurrentHP}/{l.BaseHealth}:{l.Power}:{l.IsStunned}{l.IsFrozen}{l.IsBurned}{l.IsBleeding}{l.CanAttack}{l.AttackedThisTurn}{l.AttacksThisTurn}{(l.SwappedByTemple ? "t" : "")}{l.ReefSavedMaxHP}a{l.Armor}{(l.IsProtected ? "p" : "")}{(l.IsImposter ? "I" : "")}:{string.Join(".", l.StackedCards.Select(c => c.Id))} ");
                 sb.Append("];");
             }
             return sb.ToString();

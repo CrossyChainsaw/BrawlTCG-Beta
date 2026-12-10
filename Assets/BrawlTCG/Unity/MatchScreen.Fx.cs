@@ -477,7 +477,7 @@ namespace BrawlTCG.UnityApp
                 if (dPow != 0)
                 {
                     Color pc = dPow > 0 ? Theme.Gold : new Color32(200, 160, 255, 255);
-                    Fx.Float(_top, (dPow > 0 ? "+" : "") + dPow + " ATK", c + new Vector2(0, 56), pc, 38, impact + 0.3f, 70);
+                    Fx.Float(_top, (dPow > 0 ? "+" : "") + dPow + " POWER", c + new Vector2(0, 56), pc, 38, impact + 0.3f, 70);
                     if (dPow > 0) Fx.Glow(_fx, c, new Color(pc.r, pc.g, pc.b, 0.6f), 300, impact + 0.3f, 0.5f);
                     Sound(dPow > 0 ? "buff" : "debuff", impact + 0.3f);
                 }
@@ -518,7 +518,7 @@ namespace BrawlTCG.UnityApp
             if (!s.Ticks.TryGetValue(l, out var before)) return;
             var labels = new List<(string text, Color color)>();
             int burns = l.BurnTicks - before.burn, bleeds = l.BleedTicks - before.bleed;
-            if (burns > 0) labels.Add(($"BURN -{burns * LegendCard.BurnDamage}", TriggerIcons.FireColor));
+            if (burns > 0) labels.Add(($"ON FIRE -{burns * LegendCard.BurnDamage}", TriggerIcons.FireColor));
             if (bleeds > 0) labels.Add(($"BLEED -{bleeds * LegendCard.BleedDamage}", TriggerIcons.BloodColor));
             for (int i = 0; i < labels.Count; i++)
             {

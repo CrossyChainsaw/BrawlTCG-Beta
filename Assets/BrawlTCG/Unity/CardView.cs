@@ -564,7 +564,7 @@ namespace BrawlTCG.UnityApp
                 .Where(line => line.Length > 0 && !line.EndsWith("N/A") && line != "N/A"))
                 .Replace("When Played: ", "");
             if (card is StageCard && string.IsNullOrWhiteSpace(text)) text = "A battlefield with no special effect.";
-            var t = Theme.Label(box.transform, text, 18, Theme.Text, textX, 6, w - textX - 10, h - 12, TextAnchor.MiddleCenter);
+            var t = Keywords.Apply(Theme.Label(box.transform, text, 18, Theme.Text, textX, 6, w - textX - 10, h - 12, TextAnchor.MiddleCenter));
             t.verticalOverflow = VerticalWrapMode.Truncate;
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = 9;

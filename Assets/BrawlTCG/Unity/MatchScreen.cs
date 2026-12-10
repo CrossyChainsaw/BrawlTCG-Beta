@@ -63,6 +63,10 @@ namespace BrawlTCG.UnityApp
         readonly Dictionary<(BoardZone zone, int player), RectTransform> _zones = new Dictionary<(BoardZone, int), RectTransform>();
         readonly Dictionary<(BoardZone zone, int player), Image> _zoneOutlines = new Dictionary<(BoardZone, int), Image>();
         readonly List<CardView> _legendViews = new List<CardView>();
+        /// <summary>Every field tile's rect, by (player, tile), for dropping a legend on a chosen tile.</summary>
+        readonly Dictionary<(int player, int tile), RectTransform> _tileRects = new Dictionary<(int player, int tile), RectTransform>();
+        /// <summary>Headmaster: the tile it was dropped on, used once its deck card is picked.</summary>
+        int _pendingTile = -1;
 
         // Attack targeting
         LegendCard _targetAttacker;
@@ -277,6 +281,10 @@ namespace BrawlTCG.UnityApp
             UpdateTimers();
             if (kb != null && kb.spaceKey.wasPressedThisFrame && !typing && _overlay.childCount == 0 && !PileViewOpen && !OptionsOpen && CanAct && !TurnIntroPlaying)
                 Submit(GameCommand.EndTurn(_game.ActiveIndex));
+            // E plays the first Essence card in your hand (Validate says why not: one per turn, none in hand...).
+            // Unlike Space it works during the turn intro: playing Essence early can't skip the turn by accident.
+            if (kb != null && kb.eKey.wasPressedThisFrame && !typing && _overlay.childCount == 0 && !PileViewOpen && !OptionsOpen && CanAct)
+                PlayFirstEssence();
 
             // Esc steps back: closes the options menu, cancels targeting, closes the card detail, or opens the options.
             // Right-click does the same except opening the options.
@@ -292,6 +300,16 @@ namespace BrawlTCG.UnityApp
                 else if (_detailCard != null) CloseDetail();
                 else if (esc) OpenOptions();
             }
+        }
+
+        void PlayFirstEssence()
+        {
+            Player me = _game.ActivePlayer;
+            int hand = me.Hand.FindIndex(c => c is EssenceCard);
+            if (hand < 0) { _app.Toast("No Essence card in your hand."); return; }
+            string why = _game.Validate(GameCommand.PlayEssence(me.Index, hand));
+            if (why != null) { _app.Toast(why); return; }
+            Submit(GameCommand.PlayEssence(me.Index, hand));
         }
 
         void PumpNetwork()
@@ -384,6 +402,7 @@ namespace BrawlTCG.UnityApp
             _zones.Clear();
             _zoneOutlines.Clear();
             _legendViews.Clear();
+            _tileRects.Clear();
             _layout.Clear();
             _views.Clear();
 
@@ -442,7 +461,7 @@ namespace BrawlTCG.UnityApp
             heart.raycastTarget = false;
             Color hpColor = p.Health <= 10 ? new Color32(255, 140, 140, 255) : Theme.Text;
             Theme.Label(t, p.Health.ToString(), 30, hpColor, 124, 62, 70, 40, TextAnchor.MiddleLeft, display: true);
-            Theme.Label(t, $"/ {p.MaxHealth} HP", 16, Theme.TextDim, 180, 72, 120, 24, TextAnchor.MiddleLeft, display: true);
+            Theme.Label(t, $"/ {p.MaxHealth} Health", 16, Theme.TextDim, 180, 72, 120, 24, TextAnchor.MiddleLeft, display: true);
             float ratio = p.MaxHealth > 0 ? Mathf.Clamp01((float)p.Health / p.MaxHealth) : 0;
             Quiet(Theme.RoundedPanel(t, new Color(1, 1, 1, 0.1f), 92, 104, r.width - 108, 10, 5, "HpTrack"));
             if (ratio > 0)
@@ -517,14 +536,17 @@ namespace BrawlTCG.UnityApp
             for (int slot = 0; slot < Game.MaxLegendsOnField; slot++)
             {
                 float x = SlotX(lane, slot);
-                if (slot >= p.PlayingField.Count)
+                // Legends stay on their own tile (LegendCard.Slot); the field list is sorted by tile.
+                int index = p.PlayingField.FindIndex(l => l.Slot == slot);
+                if (index < 0)
                 {
                     var empty = Quiet(Theme.RoundedPanel(_board, new Color(1, 1, 1, 0.07f), x, y, CardView.W, CardView.H, 12, "EmptySlot", outline: true));
                     Quiet(Theme.RoundedPanel(_board, new Color(1, 1, 1, 0.025f), x, y, CardView.W, CardView.H, 12, "EmptySlotFill"));
+                    _tileRects[(p.Index, slot)] = empty.rectTransform;
                     continue;
                 }
 
-                LegendCard legend = p.PlayingField[slot];
+                LegendCard legend = p.PlayingField[index];
                 // Stacked weapon / battle cards peek out above the legend, first card closest to it.
                 int shown = Mathf.Min(legend.StackedCards.Count, 4);
                 // Darkened: used up this turn, or (your side) waiting for the opponent's turn to end.
@@ -536,8 +558,9 @@ namespace BrawlTCG.UnityApp
                     if (spent) stacked.SetDimmed(true); // darkened together with their legend
                 }
 
-                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, slot, stunned: legend.IsStunned && !legend.IsFrozen);
+                CardView view = AddCard(legend, true, x, y, p, BoardZone.PlayingField, index, stunned: legend.IsStunned && !legend.IsFrozen);
                 _legendViews.Add(view);
+                _tileRects[(p.Index, slot)] = view.Rect;
                 if (ShowsImposter(legend)) view.AddStatus("IMPOSTER", ImposterTag, Color.white);
 
                 if (idle) view.SetDimmed(true);
@@ -1034,7 +1057,7 @@ namespace BrawlTCG.UnityApp
             y += 38;
             if (card is LegendCard legend)
             {
-                Theme.Label(t, $"ATK {legend.Power}  ·  HP {legend.BaseHealth}  ·  {legend.WeaponText(Pretty).ToUpperInvariant()}", 14, Theme.TextDim, 18, y, iw, 20, display: true);
+                Theme.Label(t, $"POWER {legend.Power}  ·  HEALTH {legend.BaseHealth}  ·  {legend.WeaponText(Pretty).ToUpperInvariant()}", 14, Theme.TextDim, 18, y, iw, 20, display: true);
                 y += 34;
                 Theme.Label(t, "ATTACKS", 16, Theme.Gold, 18, y, iw, 22, display: true);
                 y += 28;
@@ -1057,7 +1080,7 @@ namespace BrawlTCG.UnityApp
             }
             else if (!(card is LegendCard))
             {
-                var text = Theme.Label(t, card.Description, 17, Theme.Text, 18, y, iw, 200);
+                var text = Keywords.Apply(Theme.Label(t, card.Description, 17, Theme.Text, 18, y, iw, 200));
                 text.horizontalOverflow = HorizontalWrapMode.Wrap;
                 y += 200;
             }
@@ -1074,7 +1097,7 @@ namespace BrawlTCG.UnityApp
             CloseDiscardPile();
             int hand = card != null ? p.Hand.IndexOf(card) : -1;
             if (hand < 0) return;
-            if (card is LegendCard) Submit(GameCommand.PlayLegend(p.Index, hand, p.Deck[index].Id));
+            if (card is LegendCard) Submit(GameCommand.PlayLegend(p.Index, hand, p.Deck[index].Id, _pendingTile));
             else Submit(GameCommand.PlayBattle(p.Index, hand, card is BattleCard b && b.PicksFromDeck ? p.Deck[index].Id : index));
         }
 
@@ -1155,6 +1178,16 @@ namespace BrawlTCG.UnityApp
                 && RectTransformUtility.RectangleContainsScreenPoint(rt, screen, null);
         }
 
+        /// <summary>The free tile of <paramref name="player"/>'s field under the pointer, or -1 (the first free tile is used then).</summary>
+        int FreeTileUnder(int player, Vector2 screen)
+        {
+            foreach (var kv in _tileRects)
+                if (kv.Key.player == player && RectTransformUtility.RectangleContainsScreenPoint(kv.Value, screen, null)
+                    && Game.IsTileFree(_game.Players[player], kv.Key.tile))
+                    return kv.Key.tile;
+            return -1;
+        }
+
         int LegendUnder(int player, Vector2 screen)
         {
             foreach (CardView v in _legendViews)
@@ -1195,10 +1228,11 @@ namespace BrawlTCG.UnityApp
                     // Headmaster: dropping it opens your deck; it is played once you pick a card.
                     if (!Over(BoardZone.PlayingField, me, screen)) return false;
                     _pilePick = card;
+                    _pendingTile = FreeTileUnder(me, screen);
                     ShowDiscardPile(me);
                     return false;
                 case LegendCard _:
-                    return Over(BoardZone.PlayingField, me, screen) && Submit(GameCommand.PlayLegend(me, hand));
+                    return Over(BoardZone.PlayingField, me, screen) && Submit(GameCommand.PlayLegend(me, hand, -1, FreeTileUnder(me, screen)));
                 case WeaponCard _:
                     if (!Over(BoardZone.PlayingField, me, screen)) return false;
                     int legend = LegendUnder(me, screen);
@@ -1227,7 +1261,9 @@ namespace BrawlTCG.UnityApp
                             return false;
                         }
                     }
-                    return Submit(GameCommand.PlayBattle(me, hand, target));
+                    // Imposter: the decoy goes on the tile it was dropped on, like a real legend.
+                    int tile = battle.Id == EffectCatalogue.ImposterId ? FreeTileUnder(me, screen) : -1;
+                    return Submit(GameCommand.PlayBattle(me, hand, target, tile));
             }
             return false;
         }
@@ -1344,8 +1380,8 @@ namespace BrawlTCG.UnityApp
             if (card is LegendCard legend)
             {
                 float half = (iw - 8) / 2;
-                InfoChip(t, $"ATK {legend.Power}", new Color32(226, 112, 28, 255), ix, top, half);
-                InfoChip(t, $"HP {legend.CurrentHP} / {legend.BaseHealth}", new Color32(214, 40, 62, 255), ix + half + 8, top, half);
+                InfoChip(t, $"POWER {legend.Power}", new Color32(226, 112, 28, 255), ix, top, half);
+                InfoChip(t, $"HEALTH {legend.CurrentHP} / {legend.BaseHealth}", new Color32(214, 40, 62, 255), ix + half + 8, top, half);
                 InfoChip(t, $"{(legend.IsSingleWeapon ? "WEAPON" : "WEAPONS")}  {legend.WeaponText(Pretty)}", new Color(1, 1, 1, 0.12f), ix, top + 44, iw);
 
                 // Weapon Throw, the attack every legend has: under the info chips, next to the card. When crafted / revived
@@ -1413,7 +1449,7 @@ namespace BrawlTCG.UnityApp
 
                 if (equipped)
                 {
-                    Theme.Label(t, $"EQUIPPED ({legend.StackedCards.Count})", 16, Theme.Gold, 24, panelH - 128, 300, 22, display: true);
+                    Theme.Label(t, $"ATTACHED ({legend.StackedCards.Count})", 16, Theme.Gold, 24, panelH - 128, 300, 22, display: true);
                     float sx = 24;
                     foreach (Card stacked in legend.StackedCards.Take(9))
                     {
@@ -1521,26 +1557,26 @@ namespace BrawlTCG.UnityApp
                     Line(StatusHex, "Stunned", legend.StunnedBy, null)));
             if (Game.IsWanted(legend))
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Wanted,
-                    Line(WantedHex, "Wanted", "Wanted", "the opponent can only attack Wanted legends"),
-                    Line(WantedHex, "Wanted", "Wanted", null)));
+                    Line(WantedHex, "Wanted", "Intergalactic Outlaw", "the opponent can only attack Wanted legends"),
+                    Line(WantedHex, "Wanted", "Intergalactic Outlaw", null)));
             if (legend.IsBleeding)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Bleeding,
-                    Line(BloodHex, "Bleeding", legend.BleedingBy, $"-{LegendCard.BleedDamage} HP every time it attacks"),
-                    Line(BloodHex, $"Bleeding  -{LegendCard.BleedDamage} HP per attack", legend.BleedingBy, null)));
+                    Line(BloodHex, "Bleeding", legend.BleedingBy, $"-{LegendCard.BleedDamage} health every time it attacks"),
+                    Line(BloodHex, $"Bleeding  -{LegendCard.BleedDamage} health per attack", legend.BleedingBy, null)));
             if (legend.IsBurned)
                 rows.Add(new EffectRow(TriggerIcons.EffectIcon.Burned,
-                    Line(FireHex, "Burned", legend.BurnedBy, "-1 HP at the start of each of its turns"),
-                    Line(FireHex, "Burned  -1 HP each turn", legend.BurnedBy, null)));
+                    Line(FireHex, "Burned", legend.BurnedBy, "-1 health at the start of each of its turns"),
+                    Line(FireHex, "Burned  -1 health each turn", legend.BurnedBy, null)));
             foreach (LegendCard.StatModifier m in legend.Modifiers)
             {
                 if (m.Power != 0)
                 {
-                    string s = Line(m.Power > 0 ? BuffHex : DebuffHex, $"{m.Power:+0;-0} ATK", m.Source, null);
+                    string s = Line(m.Power > 0 ? BuffHex : DebuffHex, $"{m.Power:+0;-0} power", m.Source, null);
                     rows.Add(new EffectRow(m.Power > 0 ? TriggerIcons.EffectIcon.AttackUp : TriggerIcons.EffectIcon.AttackDown, s, s));
                 }
                 if (m.Health != 0)
                 {
-                    string s = Line(m.Health > 0 ? BuffHex : DebuffHex, $"{m.Health:+0;-0} max HP", m.Source, null);
+                    string s = Line(m.Health > 0 ? BuffHex : DebuffHex, $"{m.Health:+0;-0} max health", m.Source, null);
                     rows.Add(new EffectRow(m.Health > 0 ? TriggerIcons.EffectIcon.HealthUp : TriggerIcons.EffectIcon.HealthDown, s, s));
                 }
             }
@@ -1690,7 +1726,7 @@ namespace BrawlTCG.UnityApp
             string effectText = IsStatusText(attack.EffectText) ? null : attack.EffectText; // statuses are icons now
             if (effectText != null) tags.Add(effectText);
             if (legend.IsBleeding)
-                tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HP");
+                tags.Add($"YOU BLEED -{LegendCard.BleedDamage} HEALTH");
             if (attack.Kind != AttackKind.Strike) tags.Add(attack.Kind.ToString().ToUpperInvariant());
             if (attack.InstaEffect) tags.Add("INSTANT");
             if (attack.MultiHit) tags.Add("HITS ALL ENEMIES");

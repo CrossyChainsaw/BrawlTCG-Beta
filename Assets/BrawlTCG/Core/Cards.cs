@@ -140,9 +140,9 @@ namespace BrawlTCG.Core
         public WeaponPerk Perk { get; }
         public override CardType Type => CardType.Weapon;
         public override string Description => Perk != WeaponPerk.None
-            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend. {PerkText(Perk, Weapon)}"
+            ? $"Play this on {GetArticle(Weapon.ToString())} {Weapon} legend. {PerkText(Perk, Weapon)}"
               + (ElementalBonus > 1 ? $". +{ElementalBonus} elemental bonus" : "")
-            : $"Play this on {GetArticle(Weapon.ToString())} {Weapon} Legend to unlock attacks"
+            : $"Play this on {GetArticle(Weapon.ToString())} {Weapon} legend to unlock attacks"
               + (ElementalBonus > 1 ? $". Gives +{ElementalBonus} elemental bonus" : "");
 
         public bool HasPerk(WeaponPerk perk) => (Perk & perk) != 0;
@@ -339,6 +339,12 @@ namespace BrawlTCG.Core
             AttackedThisTurn = false;
         }
         public bool OnPlayingField { get; internal set; }
+        /// <summary>
+        /// The tile it stands on, 0 (left) to <see cref="Game.MaxLegendsOnField"/> - 1; -1 when not on the field.
+        /// Legends keep their tile until they leave: the others don't slide over. <see cref="Player.PlayingField"/> is
+        /// kept sorted by tile, so field indices still go left to right. See <see cref="Game.PutOnField"/>.
+        /// </summary>
+        public int Slot { get; internal set; } = -1;
         /// <summary>Stalker: the legends it attacked (the cards themselves, not copies) and on which turn, this turn and last turn only.</summary>
         internal List<(LegendCard target, int turn)> Stalked { get; set; } = new List<(LegendCard target, int turn)>();
         /// <summary>Western Air Temple swapped this legend's HP and attack; it swaps back when the stage leaves.</summary>
@@ -405,6 +411,7 @@ namespace BrawlTCG.Core
 
         protected override void ResetRuntimeState()
         {
+            Slot = -1;
             Element = PrintedElement;
             _attacks = _printedAttacks;
             BaseHealth = _baseHealth;
