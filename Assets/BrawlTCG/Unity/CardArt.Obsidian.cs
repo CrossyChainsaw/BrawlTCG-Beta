@@ -87,6 +87,13 @@ namespace BrawlTCG.UnityApp
 
         static bool IsShadowB(Card card) => card.Element == Element.Shadow && card is LegendCard && ShadowBArt.Contains(card.Art);
 
+        // Wild legends: clear art, warm at the edges, with sun rays turning slowly behind it and soft flames rising up the sides.
+        static readonly Color AuraNight = new Color32(18, 10, 4, 255), AuraLine = new Color(0.94f, 0.71f, 0.43f, 0.5f);
+        internal static readonly Color AuraPill = new Color32(36, 19, 7, 255), AuraAccent = new Color32(243, 207, 158, 255), AuraGem = new Color32(138, 74, 22, 255);
+        static Sprite _auraRim, _auraShade, _auraRays;
+
+        static bool IsAura(Card card) => card.Element == Element.Wild && card is LegendCard;
+
         // Magic legends: pink and violet smoke curls in from the edges, with sparks in it.
         static readonly Color SmokeNight = new Color32(12, 2, 28, 255), SmokeAccent = new Color32(255, 184, 244, 255), SmokeGem = new Color32(122, 31, 176, 255);
         static readonly Color[] SmokeSparks = { Color.white, new Color32(255, 227, 255, 255), new Color32(255, 190, 245, 255) };
@@ -124,7 +131,7 @@ namespace BrawlTCG.UnityApp
             ObsidianRims.Clear();
             ObsidianFacets.Clear();
             Blurred.Clear();
-            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = _smokeRim = _starRim = _shadowVignette = null;
+            _crest = _crestShaded = _iceRim = _iceVignette = _emberRim = _emberGlow = _tarot = _tarotRing = _tarotDisc = _forestRim = _sunbeams = _spellRim = _spellBack = _spellCircle = _frozenRim = _moonRim = _electricRim = _cosmicRim = _smokeRim = _starRim = _shadowVignette = _auraRim = _auraShade = _auraRays = null;
             _smoke = null;
             Rainbows[0] = Rainbows[1] = null;
             FadedArt.Clear();
@@ -153,9 +160,10 @@ namespace BrawlTCG.UnityApp
             bool electric = IsElectric(card, cover);
             bool cosmicB = IsCosmicB(card);
             bool shadow = IsShadowB(card);
+            bool aura = IsAura(card);
             bool cosmic = IsCosmic(card) && !cosmicB;
             bool smoke = IsSmoke(card);
-            Color dark = smoke ? SmokeNight : shadow ? ShadowNight : cosmicB ? CosmicBNight : cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
+            Color dark = aura ? AuraNight : smoke ? SmokeNight : shadow ? ShadowNight : cosmicB ? CosmicBNight : cosmic ? CosmicNight : electric ? ElectricNight : frozen ? BlizzardNight : moon ? MoonNight : spell ? SpellNight : blizzard ? BlizzardNight : embers ? EmberNight : forest ? ForestNight : Stone;
             Theme.RoundedPanel(face, dark, 0, 0, FW, FH, 22, "Frame"); // receives pointer events
             var rim = Quiet(UI.Panel(face, Color.white, 0, 0, FW, FH, "ObsidianRim"));
             if (!ObsidianRims.TryGetValue(card.Element, out Sprite rimSprite))
@@ -170,6 +178,7 @@ namespace BrawlTCG.UnityApp
                 : cosmicB ? _starRim ??= MakeStarRim()
                 : cosmic && StarRimArt.Contains(card.Art) ? _starRim ??= MakeStarRim()
                 : cosmic ? _cosmicRim ??= MakeVerticalRim(new Color32(26, 20, 88, 255), new Color32(63, 48, 180, 255), 0.55f, new Color32(169, 156, 255, 255))
+                : aura ? _auraRim ??= MakeVerticalRim(new Color32(42, 22, 8, 255), new Color32(74, 40, 15, 255), 0.5f, new Color32(106, 58, 20, 255))
                 : electric ? _electricRim ??= MakeVerticalRim(new Color32(58, 24, 6, 255), new Color32(106, 44, 10, 255), 0.5f, new Color32(58, 24, 6, 255))
                 : rimSprite;
 
@@ -192,6 +201,14 @@ namespace BrawlTCG.UnityApp
                 holder.gameObject.AddComponent<Canvas>();
                 holder.gameObject.AddComponent<CardMotes>().raycastTarget = false;
                 PaintShades(b, ShadowNight, 0.69f, 0.88f);
+                PaintGleam(b);
+                PaintStatusBadges(face, card);
+                return;
+            }
+            if (aura)
+            {
+                Quiet(Theme.RoundedPanel(face, AuraLine, Pad - 1, Pad - 1, BW + 2, BH + 2, 15, "AuraLine", outline: true));
+                PaintAura(b, card);
                 PaintGleam(b);
                 PaintStatusBadges(face, card);
                 return;
@@ -372,6 +389,27 @@ namespace BrawlTCG.UnityApp
             stars.raycastTarget = false;
             stars.Twinkle = true;
             PaintShades(b, CosmicNight, 0.55f, 0.55f);
+        }
+
+        /// <summary>The art under a warm glow and slowly turning sun rays, with soft flames rising up both sides.</summary>
+        static void PaintAura(Transform b, Card card)
+        {
+            CoverArt(b, card, BH);
+            Quiet(UI.Panel(b, Color.white, 0, 0, BW, BH, "Warmth")).sprite = _auraShade ??= MakeAuraShade();
+            var light = UI.Place(UI.Rect("Sunlight", b), 0, 0, BW, BH); // on its own canvas, like the gleam
+            light.gameObject.AddComponent<Canvas>();
+            var glow = Quiet(UI.Panel(light, new Color(1, 0.78f, 0.47f, 0.12f), 20, 20, 240, 240, "Glow"));
+            glow.sprite = Theme.Soft;
+            glow.gameObject.AddComponent<CardBreathe>();
+            const float size = 800;
+            var rays = Quiet(UI.Panel(light, Color.white, BW / 2 - size / 2, 91 - size / 2, size, size, "Rays"));
+            rays.sprite = _auraRays ??= MakeAuraRays();
+            Centre(rays.rectTransform);
+            rays.gameObject.AddComponent<CardSpin>().Seconds = 90;
+            var flames = UI.Place(UI.Rect("Flames", b), 0, 0, BW, BH);
+            flames.gameObject.AddComponent<Canvas>();
+            flames.gameObject.AddComponent<CardAura>().raycastTarget = false;
+            PaintShades(b, AuraNight, 0.69f, 0.88f);
         }
 
         /// <summary>The art in drifting smoke, with sparks.</summary>
@@ -761,6 +799,42 @@ namespace BrawlTCG.UnityApp
                 px[j * tw + i] = new Color32(5, 2, 12, (byte)Mathf.Clamp(Mathf.RoundToInt(a * 255), 0, 255));
             }
             return ToSprite(px, tw, th);
+        }
+
+        /// <summary>The Wild face's warmth: clear around the legend, dark brown at the edges.</summary>
+        static Sprite MakeAuraShade()
+        {
+            const int tw = (int)BW, th = (int)BH;
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+            for (int i = 0; i < tw; i++)
+            {
+                // An ellipse 70% of the width and 60% of the height across, centred 46% across and 42% down.
+                float dx = ((i + 0.5f) / tw - 0.46f) / 0.7f, dy = (1 - (j + 0.5f) / th - 0.42f) / 0.6f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = 0.55f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 1.1f, d));
+                a += (Dither(i, j) - 0.5f) / 255; // breaks up the steps between shades
+                px[j * tw + i] = new Color32(60, 20, 0, (byte)Mathf.Clamp(Mathf.RoundToInt(a * 255), 0, 255));
+            }
+            return ToSprite(px, tw, th);
+        }
+
+        /// <summary>Warm sun rays all the way round, faded out in the middle so the legend stays clear.</summary>
+        static Sprite MakeAuraRays()
+        {
+            const int size = 512;
+            var px = new Color32[size * size];
+            for (int j = 0; j < size; j++)
+            for (int i = 0; i < size; i++)
+            {
+                float dx = (i + 0.5f) / size - 0.5f, dy = (j + 0.5f) / size - 0.5f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) * 2; // 0 in the middle, 1 at the edge
+                float deg = Mathf.Repeat(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg, 22); // one ray every 22 degrees
+                float ray = Mathf.Clamp01(Mathf.Min(deg - 7, 14 - deg) / 2); // 9 to 12 degrees lit, 2 degree soft sides
+                float mask = Mathf.Clamp01((r - 0.3f) / 0.35f) * Mathf.Clamp01((1 - r) / 0.05f); // clear for 120 px around the legend, full from 260 px
+                px[j * size + i] = new Color32(255, 210, 140, (byte)Mathf.RoundToInt(0.22f * ray * mask * 255));
+            }
+            return ToSprite(px, size, size);
         }
 
         /// <summary>A fixed scatter between 0 and 1 for each pixel.</summary>
@@ -1269,10 +1343,33 @@ namespace BrawlTCG.UnityApp
         }
     }
 
-    /// <summary>Turns a spell circle slowly: once a minute.</summary>
+    /// <summary>Turns a spell circle slowly: once a minute, unless told otherwise.</summary>
     public sealed class CardSpin : MonoBehaviour
     {
-        void Update() => transform.localRotation = Quaternion.Euler(0, 0, -6 * Mathf.Repeat(Time.unscaledTime, 60)); // shared clock, like the gleam
+        public float Seconds = 60;
+
+        void Update() => transform.localRotation = Quaternion.Euler(0, 0, -360 * Mathf.Repeat(Time.unscaledTime, Seconds) / Seconds); // shared clock, like the gleam
+    }
+
+    /// <summary>A glow that slowly brightens and fades: once every 8 seconds.</summary>
+    public sealed class CardBreathe : MonoBehaviour
+    {
+        Graphic _glow;
+        float _alpha;
+
+        void Awake()
+        {
+            _glow = GetComponent<Graphic>();
+            _alpha = _glow.color.a;
+        }
+
+        void Update()
+        {
+            float t = Mathf.Repeat(Time.unscaledTime, 8) / 8; // shared clock, like the gleam
+            Color c = _glow.color;
+            c.a = _alpha * Mathf.Lerp(0.5f, 1, 0.5f - 0.5f * Mathf.Cos(t * 2 * Mathf.PI));
+            _glow.color = c;
+        }
     }
 
     /// <summary>Snow and gusts of wind blowing across a Blizzard card, all in one mesh.</summary>
@@ -1880,6 +1977,53 @@ namespace BrawlTCG.UnityApp
             vh.AddVert(c + new Vector2(-half, half), color, new Vector2(0, 1));
             vh.AddVert(c + new Vector2(half, half), color, new Vector2(1, 1));
             vh.AddVert(c + new Vector2(half, -half), color, new Vector2(1, 0));
+            vh.AddTriangle(n, n + 1, n + 2);
+            vh.AddTriangle(n, n + 2, n + 3);
+        }
+    }
+
+    /// <summary>Soft orange flames rising slowly up both sides of a Wild legend, all in one mesh.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class CardAura : MaskableGraphic
+    {
+        const int PerSide = 9;
+        static readonly Color Outer = new Color(1, 0.47f, 0.12f, 0.5f), Core = new Color(1, 0.78f, 0.35f, 0.85f);
+
+        public override Texture mainTexture => Theme.Soft.texture;
+
+        void Update() => SetVerticesDirty();
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            var rng = new System.Random(11); // the same flames every frame, moved along by the shared clock
+            float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            float time = Time.unscaledTime;
+            for (int i = 0; i < 2 * PerSide; i++)
+            {
+                bool left = i < PerSide;
+                float w = Range(40, 70), every = Range(12.5f, 17.5f), start = Range(0, 1), inset = Range(-30, 0);
+                float t = Mathf.Repeat(time / every + start, 1), rise = Mathf.SmoothStep(0, 1, t);
+                float alpha = t < 0.2f ? t / 0.2f : (1 - t) / 0.8f;
+                float scale = Mathf.Lerp(1, 0.4f, rise), h = w * 1.8f;
+                float x = left ? r.xMin + inset + w / 2 : r.xMax - inset - w / 2;
+                var centre = new Vector2(x, r.yMin - 40 + h * 0.5f + 330 * rise);
+                Color outer = Outer, core = Core;
+                outer.a *= alpha;
+                core.a *= alpha;
+                Quad(vh, centre, w * 0.6f * scale, h * 0.6f * scale, outer);
+                Quad(vh, centre - new Vector2(0, h * 0.1f * scale), w * 0.3f * scale, h * 0.3f * scale, core);
+            }
+        }
+
+        static void Quad(VertexHelper vh, Vector2 c, float hw, float hh, Color color)
+        {
+            int n = vh.currentVertCount;
+            vh.AddVert(c + new Vector2(-hw, -hh), color, new Vector2(0, 0));
+            vh.AddVert(c + new Vector2(-hw, hh), color, new Vector2(0, 1));
+            vh.AddVert(c + new Vector2(hw, hh), color, new Vector2(1, 1));
+            vh.AddVert(c + new Vector2(hw, -hh), color, new Vector2(1, 0));
             vh.AddTriangle(n, n + 1, n + 2);
             vh.AddTriangle(n, n + 2, n + 3);
         }

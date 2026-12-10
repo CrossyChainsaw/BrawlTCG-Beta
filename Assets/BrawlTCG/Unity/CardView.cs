@@ -269,6 +269,11 @@ namespace BrawlTCG.UnityApp
                 body = ShadowPill;
                 accent = ShadowAccent;
             }
+            if (obsidian && IsAura(card))
+            {
+                body = AuraPill;
+                accent = AuraAccent;
+            }
             if (card is StageCard) PaintStage(face, card, elem, rim);
             else if (obsidian) PaintObsidian(face, card, accent, coverArt);
             else PaintStandard(face, card, elem, rim, body, accent, coverArt);
@@ -276,7 +281,7 @@ namespace BrawlTCG.UnityApp
             Text name = PaintName(face, card);
             PaintNameRibbon(face, name, new Color(0, 0, 0, 0.5f)); // see-through, so it is a darker shade of the element colour below
             bool smoke = obsidian && IsSmoke(card);
-            PaintCost(face, card.Cost, smoke ? SmokeAccent : Theme.Gold, smoke ? SmokeGem : obsidian && IsShadowB(card) ? ShadowGem : GemFill);
+            PaintCost(face, card.Cost, smoke ? SmokeAccent : Theme.Gold, smoke ? SmokeGem : obsidian && IsShadowB(card) ? ShadowGem : obsidian && IsAura(card) ? AuraGem : GemFill);
             PaintTypePill(face, card, body, accent);
 
             if (card is LegendCard legend) PaintLegendFooter(face, legend, accent);
@@ -559,7 +564,7 @@ namespace BrawlTCG.UnityApp
                 .Where(line => line.Length > 0 && !line.EndsWith("N/A") && line != "N/A"))
                 .Replace("When Played: ", "");
             if (card is StageCard && string.IsNullOrWhiteSpace(text)) text = "A battlefield with no special effect.";
-            var t = Theme.Label(box.transform, text, 18, Theme.Text, textX, 6, w - textX - 10, h - 12, TextAnchor.MiddleCenter);
+            var t = Keywords.Apply(Theme.Label(box.transform, text, 18, Theme.Text, textX, 6, w - textX - 10, h - 12, TextAnchor.MiddleCenter));
             t.verticalOverflow = VerticalWrapMode.Truncate;
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = 9;

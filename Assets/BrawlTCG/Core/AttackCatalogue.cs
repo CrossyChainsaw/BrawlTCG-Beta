@@ -98,7 +98,8 @@ namespace BrawlTCG.Core
 
         static void SelfDestruct(LegendCard attacker) => attacker.Eliminate();
 
-        static readonly AttackAction Default = (attacker, target, attack, game) => DefaultAttack(attacker, target, attack);
+        /// <summary>A plain hit: damage and the weapons' perks, nothing else. See <see cref="Attack.IsPlainHit"/>.</summary>
+        internal static readonly AttackAction Default = (attacker, target, attack, game) => DefaultAttack(attacker, target, attack);
 
         // ───────────── Universal ─────────────
         /// <summary>
@@ -121,7 +122,8 @@ namespace BrawlTCG.Core
         public static readonly Attack Scythe_Gimp = new Attack("Scythe Gimp", 0, Weapon.Scythe, 3,
             (a, t, atk, g) => OneHitKO(t), weaponOneBurnAmount: 2, oneHitKO: true);
         public static readonly Attack Lance_Poke = new Attack("Lance Poke", 0, Weapon.RocketLance, 1, Default);
-        public static readonly Attack Lance_Flamethrower = new Attack("Flamethrower", 3, Weapon.RocketLance, 2, Default);
+        public static readonly Attack Lance_Flamethrower = new Attack("Flamethrower", 3, Weapon.RocketLance, 2,
+            (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), effectText: "SETS TARGET ON FIRE (-1 HEALTH EACH TURN)");
         public static readonly Attack Hammer_Swing = new Attack("Hammer Swing", 0, Weapon.Hammer, 1, Default);
         public static readonly Attack Hammer_Gimp = new Attack("Hammer Gimp", 0, Weapon.Hammer, 3,
             (a, t, atk, g) => OneHitKO(t), weaponOneBurnAmount: 2, oneHitKO: true);
@@ -187,13 +189,13 @@ namespace BrawlTCG.Core
         public static readonly Attack Enchantress_CursePower = new Attack("Curse Att by 3", Status, Weapon.Any, 1,
             (a, t, atk, g) => ModifyStat(t, Stat.Power, -3), weaponOneBurnAmount: 1,
             kind: AttackKind.Hex);
-        public static readonly Attack Enchantress_CurseHealth = new Attack("Curse HP by 4", Status, Weapon.Any, 1,
+        public static readonly Attack Enchantress_CurseHealth = new Attack("Curse Health by 4", Status, Weapon.Any, 1,
             (a, t, atk, g) => ModifyStat(t, Stat.Health, -4), weaponOneBurnAmount: 1,
             kind: AttackKind.Hex);
         public static readonly Attack Enchantress_EnchantPower = new Attack("Enchant Att by 3", Status, Weapon.Any, 1,
             (a, t, atk, g) => ModifyStat(t, Stat.Power, 3), weaponOneBurnAmount: 1, friendlyFire: true,
             kind: AttackKind.Boost);
-        public static readonly Attack Enchantress_EnchantHealth = new Attack("Enchant HP by 4", Status, Weapon.Any, 1,
+        public static readonly Attack Enchantress_EnchantHealth = new Attack("Enchant Health by 4", Status, Weapon.Any, 1,
             (a, t, atk, g) => ModifyStat(t, Stat.Health, 4), weaponOneBurnAmount: 1, friendlyFire: true,
             kind: AttackKind.Boost);
         public static readonly Attack DeathCap_Storm = new Attack("Storm", -4, Weapon.Orb, 2,
@@ -204,10 +206,10 @@ namespace BrawlTCG.Core
             }, weaponOneBurnAmount: 1, multiHit: true, effectText: "STUNS TARGETS");
         public static readonly Attack Heatblast_Incinerate = new Attack("Incinerate", 2, Weapon.Blasters, 1,
             (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), weaponOneBurnAmount: 1,
-            effectText: "SETS TARGET ON FIRE (-1 HP EACH TURN)");
+            effectText: "SETS TARGET ON FIRE (-1 HEALTH EACH TURN)");
         public static readonly Attack LinFei_FireDance = new Attack("Fire Dance", -4, Weapon.Katars, 2,
             (a, t, atk, g) => DefaultAttack(a, t, atk, burn: true), weaponOneBurnAmount: 1, multiHit: true,
-            effectText: "SETS TARGETS ON FIRE (-1 HP EACH TURN)");
+            effectText: "SETS TARGETS ON FIRE (-1 HEALTH EACH TURN)");
         public static readonly Attack AstroCommander_Silence = new Attack("Silence", Status, Weapon.Any, 3,
             (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.SilentGalaxyId), weaponOneBurnAmount: 3, instaEffect: true,
             kind: AttackKind.Set);
@@ -236,7 +238,7 @@ namespace BrawlTCG.Core
             {
                 OneHitKO(t);
                 a.GainHealth(Math.Max(0, a.BaseHealth - a.CurrentHP));
-            }, weaponOneBurnAmount: 2, oneHitKO: true, effectText: "HEALS TO FULL HP");
+            }, weaponOneBurnAmount: 2, oneHitKO: true, effectText: "HEALS TO FULL HEALTH");
         public static readonly Attack MasterThief_GrabBomb = new Attack("Craft Bouncy Bomb", Status, Weapon.Gauntlets, 1,
             (a, t, atk, g) => g.GenerateCard(500), instaEffect: true,
             kind: AttackKind.Craft);
@@ -251,7 +253,8 @@ namespace BrawlTCG.Core
                 g.GenerateCard(504);
             }, instaEffect: true,
             kind: AttackKind.Craft);
-        public static readonly Attack WuShang_DownSig = new Attack("Gauntlet Dsig", -2, Weapon.Gauntlets, 2, Default, multiHit: true);
+        public static readonly Attack WuShang_DownSig = new Attack("Gauntlet Dsig", 0, Weapon.Gauntlets, 2, Default,
+            effectText: "ALSO HITS THE LEGENDS ON BOTH SIDES").MarkHitsNeighbour(bothSides: true);
         public static readonly Attack NinjaSpirit_PhantomSlash = new Attack("Phantom Slash", 0, Weapon.Sword, 0, Default);
         public static readonly Attack ForestSpirit_Explode = new Attack("Explode", 0, Weapon.Any, 0,
             (a, t, atk, g) =>
@@ -283,17 +286,17 @@ namespace BrawlTCG.Core
             (a, t, atk, g) => HitAndFreeze(a, t, atk), effectText: "FREEZES TARGET").MarkFreezes();
         public static readonly Attack Stalker_SummonOwlSpirit = new Attack("Summon Owl Spirit", Status, Weapon.Bow, 1,
             (a, t, atk, g) => g.GenerateAndPlayLegend(7003), instaEffect: true,
-            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,
+            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} legends" : null,
             kind: AttackKind.Summon);
 
         public static readonly Attack Kaya_BuildASnowman = new Attack("Build a Snowman", Status, Weapon.Any, 2,
             (a, t, atk, g) => g.GenerateAndPlayLegend(7000), instaEffect: true,
-            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,
+            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} legends" : null,
             kind: AttackKind.Summon);
 
         public static readonly Attack Jiro_SpawnAndPlayNinjaSpirit = new Attack("Summon Ninja Spirit", Status, Weapon.Sword, 1,
             (a, t, atk, g) => g.GenerateAndPlayLegend(5003), instaEffect: true,
-            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} Legends" : null,
+            precondition: (g, legend) => legend.Owner.PlayingField.Count >= Game.MaxLegendsOnField ? $"Already {Game.MaxLegendsOnField} legends" : null,
             kind: AttackKind.Summon);
         public static readonly Attack Ada_SpawnAndPlayAtlantis = new Attack("Set stage to Atlantis", Status, Weapon.Blasters, 1,
             (a, t, atk, g) => g.GenerateAndPlayStage(EffectCatalogue.AtlantisId), instaEffect: true,
@@ -301,7 +304,7 @@ namespace BrawlTCG.Core
             kind: AttackKind.Set);
         /// <summary>Bounty Hunter: a crafted Wanted card goes onto any legend without one, yours or your opponent's.</summary>
         public static readonly Attack BountyHunter_SetBounty = new Attack("Set Bounty", Status, Weapon.Any, 1,
-            (a, t, atk, g) => { if (t is LegendCard legend) g.SetBounty(a.Owner, legend); }, weaponOneBurnAmount: 1,
+            (a, t, atk, g) => { if (t is LegendCard legend) g.SetBounty(a.Owner, legend); },
             kind: AttackKind.Hex, effectText: "MAKES TARGET WANTED", anySide: true);
         public static readonly Attack Seven_CraftWeapons = new Attack("Craft 4 Random Weapons", Status, Weapon.Spear, 1,
             (a, t, atk, g) => g.GenerateRandomWeaponCards(4), weaponOneBurnAmount: 1, instaEffect: true,

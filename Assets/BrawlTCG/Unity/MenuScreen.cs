@@ -293,7 +293,11 @@ namespace BrawlTCG.UnityApp
                 var picks = legends.OrderBy(_ => rng.Next()).ToList();
                 LegendCard featured = picks.Take(3).FirstOrDefault(l => l.Cost >= CardArt.ObsidianMinCost) ?? picks[0];
                 var sides = picks.Where(l => l != featured && l.Cost < CardArt.ObsidianMinCost).Take(2).ToList();
-                FillShowcase(featured, sides[0], sides[1]);
+                // The most expensive of the three is always the one in the middle (ties keep the featured pick there).
+                var three = new List<LegendCard> { featured, sides[0], sides[1] };
+                LegendCard center = three.OrderByDescending(l => l.Cost).First();
+                three.Remove(center);
+                FillShowcase(center, three[0], three[1]);
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.6f)
                 {
                     _showcaseGroup.alpha = Theme.EaseOut(t);
@@ -335,7 +339,7 @@ namespace BrawlTCG.UnityApp
             Theme.AddShadow(name, 3, 0.6f);
 
             string attacks = featured.Attacks.Count == 0 ? "No attacks" : string.Join("  ·  ", featured.Attacks.Select(a => a.Name));
-            Theme.Label(_showcase, $"{featured.Element}  ·  {featured.BaseHealth} HP  ·  {featured.Power} ATT  ·  {featured.WeaponText()}",
+            Theme.Label(_showcase, $"{featured.Element}  ·  {featured.BaseHealth} Health  ·  {featured.Power} Power  ·  {featured.WeaponText()}",
                 20, Theme.TextDim, 0, 762, 900, 30, TextAnchor.MiddleCenter);
             Theme.Label(_showcase, attacks, 17, Theme.TextFaint, 0, 792, 900, 28, TextAnchor.MiddleCenter);
         }

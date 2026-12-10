@@ -316,7 +316,7 @@ namespace BrawlTCG.UnityApp
                 {
                     string line = raw.Trim();
                     if (line.Length == 0) { cy += size * 0.6f; continue; }
-                    var label = Theme.Label(block, line, size, color, indent, cy, w - indent, size * 2);
+                    var label = Keywords.Apply(Theme.Label(block, line, size, color, indent, cy, w - indent, size * 2));
                     label.horizontalOverflow = HorizontalWrapMode.Wrap;
                     float lh = Mathf.Max(label.preferredHeight, size * 1.2f);
                     ((RectTransform)label.transform).sizeDelta = new Vector2(w - indent, lh);

@@ -115,7 +115,7 @@ namespace BrawlTCG.UnityApp
             .Search(SleightOfHand, 2, "sleight")
             .Search(Revolvers, 2, "revolv")
             .Element(CosmicChest, 3)
-            .Search(PromotionII, 2, "promotion", "+25 MAX HP")
+            .Search(PromotionII, 2, "promotion", "+30 MAX HP")
             .Type(Essence, 14);
 
         static DeckClip FaerieCourt() =>

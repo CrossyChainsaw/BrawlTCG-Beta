@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.19.0 Beta
+
+Pick the tile for every legend, Stalker shrugs off enemy battle cards, and card text is easier to read. **Can't play online with v1.18.x.**
+
+### Gameplay
+
+- **Choose your tile:** drop a legend on the empty tile you want, and it stays there. Legends no longer slide over when another leaves. Imposter and Headmaster work the same way.
+- Attacks that would deal **0 damage can't be used**.
+- **The Workshop** doesn't craft into a full hand (15 cards): you take the usual missed-draw damage instead.
+- Press **E** to play your first Essence card, also while the "your turn" banner is showing.
+
+### Card changes
+
+- **Stalker**: enemy battle cards don't affect it, whether they target it (Snowball, Tombstone...) or hit every legend (Fireballs, Ymir's Breath, Fallout...).
+- **Gauntlet Dsig** (Wu Shang): +0 power (was -2) and also hits the legends on both sides of the target.
+- **Flamethrower** sets the target on fire.
+- **Bounty Hunter** costs 6 and is 12/12. **Set Bounty** no longer burns a weapon.
+- **Promotion II** raises max health by 30 (was 25).
+- **Wanted** is renamed **Intergalactic Outlaw**.
+
+### Card text
+
+- **Craft** and the statuses (stun, freeze, on fire, bleed, wanted, armor, immune) are coloured, card names show in their element colour, and trigger labels match their badge colour.
+- One word for each thing: **power**, **health** and **max health**, **eliminate**, **enemy legend**. Afterlife now says **Revive**. Burning shows as **ON FIRE**.
+
+### Deck builder
+
+- Search also finds words in effects and attacks: type "craft" to find every card that crafts.
+- **Unfinished decks can be saved**; they just can't be played until they're complete.
+- Stats show power before health, matching the badges.
+- The preview scrolls when a card has more text than fits.
+
+### Looks
+
+- **Wild legends** (6+) get an aura face: warm edges, slow sun rays, a soft glow and orange flames rising up the sides.
+- The home screen always puts the most expensive of its three legends in the middle.
+
 ## v1.18.0 Beta
 
 Five new cards, an Extreme bot with three decks built to beat you, and a credits page for every card's art. **Can't play online with v1.17.x.**

@@ -68,10 +68,13 @@ namespace BrawlTCG.Core
         public static GameCommand PlayStage(int player, int hand) => new GameCommand(CommandType.PlayStage, player, hand);
         /// <param name="deckCardId">Headmaster: the id of the card to take from the deck (not its place: copies of the match
         /// for the bot have their decks shuffled). -1 for other legends.</param>
-        public static GameCommand PlayLegend(int player, int hand, int deckCardId = -1) =>
-            new GameCommand(CommandType.PlayLegend, player, hand, targetIndex: deckCardId);
+        /// <param name="tile">The field tile to put it on (<see cref="LegendCard.Slot"/>); -1 = the first free one.</param>
+        public static GameCommand PlayLegend(int player, int hand, int deckCardId = -1, int tile = -1) =>
+            new GameCommand(CommandType.PlayLegend, player, hand, legendIndex: tile, targetIndex: deckCardId);
         public static GameCommand PlayWeapon(int player, int hand, int legend) => new GameCommand(CommandType.PlayWeapon, player, hand, legendIndex: legend);
-        public static GameCommand PlayBattle(int player, int hand, int target) => new GameCommand(CommandType.PlayBattle, player, hand, targetIndex: target);
+        /// <param name="tile">Imposter: the field tile for the decoy; -1 = the first free one.</param>
+        public static GameCommand PlayBattle(int player, int hand, int target, int tile = -1) =>
+            new GameCommand(CommandType.PlayBattle, player, hand, legendIndex: tile, targetIndex: target);
         public static GameCommand Attack(int player, int legend, int attack, int target, int burnMask = 0, bool freeze = false) =>
             new GameCommand(CommandType.Attack, player, legendIndex: legend, attackIndex: attack, targetIndex: target, burnMask: burnMask, freeze: freeze);
         public static GameCommand DiscardCard(int player, int hand) => new GameCommand(CommandType.DiscardCard, player, hand);

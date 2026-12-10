@@ -8,8 +8,7 @@ namespace BrawlTCG.Core
     public static class DeckRules
     {
         public const int MinimumCardsToPlay = 40;
-        public const int MinimumCardsToSave = 40; // was 20 in the WinForms version; raised to match the play minimum
-        public const int MinimumEssenceToSave = 10;
+        public const int MinimumEssenceToPlay = 10;
         public const int MaxCopies = 4;
         const int EssenceId = 0;
 
@@ -35,11 +34,8 @@ namespace BrawlTCG.Core
 
         public static string ValidateForSave(IList<int> deck, string deckName = null)
         {
+            // An unfinished deck can be saved (too small, too little Essence); ValidateForPlay keeps it out of matches.
             if (IsDebugDeck(deckName)) return UnknownCard(deck);
-            if (deck.Count(id => id == EssenceId) < MinimumEssenceToSave)
-                return $"Your deck must contain at least {MinimumEssenceToSave} Essence cards!";
-            if (deck.Count < MinimumCardsToSave)
-                return $"Your deck must contain at least {MinimumCardsToSave} cards!";
             return ValidateCards(deck);
         }
 
@@ -49,6 +45,8 @@ namespace BrawlTCG.Core
                 return "Your deck is empty! Please select or build a deck before playing.";
             if (deck.Count < MinimumCardsToPlay)
                 return $"Your deck does not contain at least {MinimumCardsToPlay} cards. Your deck: {deck.Count}";
+            if (deck.Count(id => id == EssenceId) < MinimumEssenceToPlay)
+                return $"Your deck must contain at least {MinimumEssenceToPlay} Essence cards!";
             return ValidateCards(deck);
         }
 
@@ -218,7 +216,7 @@ namespace BrawlTCG.Core
             Make(2, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge lets Ninja Spirit freeze a legend by burning a sword; Dullahan Jiro makes more Ninja Spirits.",
                 (0, 14), (511, 2), (523, 2), (524, 1), (533, 1), (537, 2), (5003, 4), (5004, 2), (5005, 3), (5006, 1), (15001, 2), (25000, 2), (25001, 1), (25002, 3)),
             // #3, 65.3%
-            Make(3, 65.3f, "Hideout Gang", Element.Shadow, "Evil Hideout gives Shadow and Wild legends +3 attack; a swarm of cheap hitters.",
+            Make(3, 65.3f, "Hideout Gang", Element.Shadow, "Evil Hideout gives Shadow and Wild legends +3 power; a swarm of cheap hitters.",
                 (0, 13), (104, 4), (513, 1), (516, 2), (5003, 2), (5004, 2), (5005, 2), (5008, 2), (6000, 1), (6002, 3), (15001, 2), (20000, 2), (20002, 2), (25000, 2)),
             // #4, 65.3%
             Make(4, 65.3f, "Permafrost Lords", Element.Arctic, "Axe legends with Chopsicle and Permafrost freeze every target they hit; Superfan Brynn pumps.",
@@ -248,10 +246,10 @@ namespace BrawlTCG.Core
             Make(12, 56.0f, "Ymir's Winter", Element.Arctic, "Snowman Kor and Ymir's Breath freeze the enemy board while the Arctic legends hit.",
                 (0, 15), (509, 2), (515, 2), (524, 3), (537, 2), (7000, 3), (7002, 1), (7003, 2), (7004, 2), (16001, 2), (19002, 2), (20001, 2), (24004, 2)),
             // #13, 55.2%
-            Make(13, 55.2f, "Atlantis Tide", Element.Arctic, "Atlantean Ada sets Atlantis: non-Arctic legends hit for 2 less and lose 1 HP a turn.",
+            Make(13, 55.2f, "Atlantis Tide", Element.Arctic, "Atlantean Ada sets Atlantis: non-Arctic legends hit for 2 less and lose 1 health a turn.",
                 (0, 13), (106, 4), (502, 2), (509, 2), (510, 2), (7001, 3), (7002, 2), (7003, 2), (7004, 2), (15002, 2), (15003, 1), (16001, 2), (20001, 2), (24004, 1)),
             // #14, 54.8%
-            Make(14, 54.8f, "Reef Needles", Element.Wild, "Mako's Reef sets every legend to 1 max HP; Fox Spirit's Orbs and Danders pick them off.",
+            Make(14, 54.8f, "Reef Needles", Element.Wild, "Mako's Reef sets every legend to 1 max health; Fox Spirit's Orbs and Danders pick them off.",
                 (0, 14), (110, 4), (504, 4), (511, 2), (1005, 2), (5008, 2), (6001, 3), (6002, 3), (16000, 1), (19001, 2), (19004, 1), (20000, 2)),
             // #15, 53.6%
             Make(15, 53.6f, "Arcadia's Bloom", Element.Magic, "Arcadia's Pink Roses with Magic spears and greatswords; Psycho Power swings twice.",
@@ -260,7 +258,7 @@ namespace BrawlTCG.Core
             Make(16, 53.2f, "Mustafar Blaze", Element.Fire, "Molten Kor brings Mustafar; Heatblast and Jhala burn through the chip damage.",
                 (0, 14), (100, 4), (508, 2), (2001, 3), (2003, 2), (2004, 2), (2005, 2), (2006, 2), (13002, 2), (15000, 2), (17002, 1), (24000, 2), (25003, 2)),
             // #17, 51.6%
-            Make(17, 51.6f, "Starfall Fists", Element.Cosmic, "Space Time draws extra cards; Wu Shang's Dsig hits every enemy legend.",
+            Make(17, 51.6f, "Starfall Fists", Element.Cosmic, "Space Time draws extra cards; Wu Shang's Dsig hits a legend and both its neighbours.",
                 (0, 13), (105, 4), (526, 1), (543, 2), (3000, 2), (3001, 2), (3002, 3), (4006, 2), (17003, 3), (21000, 2), (21003, 1), (22002, 1), (23002, 2), (24002, 2)),
             // #18, 51.6%
             Make(18, 51.6f, "Eclipse Ascendant", Element.Arctic, "Arctic walls and Owl Spirits; Full Eclipse gives them +5/+5.",
@@ -278,7 +276,7 @@ namespace BrawlTCG.Core
             Make(22, 44.8f, "Matrix Breakers", Element.Cosmic, "Witch Scarlet sets Matrix to cancel the enemy stage; Breaker Shang crafts Cosmic cards.",
                 (0, 14), (102, 4), (512, 2), (3002, 2), (3003, 2), (3005, 3), (3006, 3), (13003, 1), (13014, 2), (17003, 3), (19003, 2), (24002, 2)),
             // #23, 44.4%
-            Make(23, 44.4f, "Brawlfest Bloodbath", Element.Shadow, "Brawlfest draws a card for every kill; Blood Shard grows a survivor with every death.",
+            Make(23, 44.4f, "Brawlfest Bloodbath", Element.Shadow, "Brawlfest draws a card for every elimination; Blood Shard grows a survivor with every elimination.",
                 (0, 13), (112, 4), (500, 2), (533, 1), (539, 3), (5000, 2), (5001, 2), (5003, 3), (5005, 2), (5006, 1), (13004, 2), (17000, 2), (24007, 1), (25000, 2)),
             // #24, 42.7%
             Make(24, 42.7f, "Priestess Shift", Element.Cosmic, "High Priestess shifts between Cosmic and Magic; Shooting Star finds her, Psycho Power swings twice.",
@@ -290,7 +288,7 @@ namespace BrawlTCG.Core
             Make(26, 36.3f, "Vine Artillery", Element.Fire, "Leaves From the Vine stops every attack; Fireballs, Bombs, Snowballs and Orbs still hit.",
                 (0, 14), (111, 4), (500, 2), (502, 2), (519, 2), (541, 3), (1005, 1), (5000, 3), (6001, 2), (7002, 2), (16000, 1), (17000, 2), (19001, 2)),
             // #27, 34.7%
-            Make(27, 34.7f, "Pack Howl", Element.Wild, "Danders swarm early; A-Oooooo gives every Wild legend +4 attack.",
+            Make(27, 34.7f, "Pack Howl", Element.Wild, "Danders swarm early; A-Oooooo gives every Wild legend +4 power.",
                 (0, 14), (503, 1), (513, 2), (521, 2), (529, 3), (535, 1), (5008, 2), (6000, 1), (6001, 2), (6002, 4), (13001, 1), (13012, 1), (17001, 2), (19004, 1), (20000, 3)),
             // #28, 31.9%
             Make(28, 31.9f, "Comet Rising", Element.Fire, "Cheap Fire legends grow with Fury Shang and Fire Nation, then Sozin's Comet gives +5/+5.",
@@ -299,10 +297,10 @@ namespace BrawlTCG.Core
             Make(29, 29.4f, "Plague Alchemy", Element.Magic, "Plague Knight crafts Vials and battle cards every turn; Arcadia and Fait do the hitting.",
                 (0, 14), (501, 2), (506, 2), (519, 1), (532, 1), (534, 1), (4000, 2), (4001, 1), (4003, 3), (4004, 2), (5000, 2), (17000, 2), (18000, 1), (20002, 1), (22000, 2), (23004, 1), (24006, 2)),
             // #30, 29.0%
-            Make(30, 29.0f, "Temple Walls", Element.Wild, "Western Air Temple swaps HP and attack: Spectral Guardian and Forest Guardian hit for 28 and 13, Full Armor keeps them alive.",
+            Make(30, 29.0f, "Temple Walls", Element.Wild, "Western Air Temple swaps health and power: Spectral Guardian and Forest Guardian hit for 28 and 13, Full Armor keeps them alive.",
                 (0, 14), (113, 4), (511, 2), (535, 1), (536, 2), (1001, 3), (3008, 3), (6003, 2), (18000, 3), (18001, 2), (19000, 1), (19001, 2), (20000, 1)),
             // #31, 16.5%
-            Make(31, 16.5f, "Midnight Orbs", Element.Nature, "Death's Hour sets every legend to 1 HP; Deathcap's Storm, Orbs and Snowballs finish them.",
+            Make(31, 16.5f, "Midnight Orbs", Element.Nature, "Death's Hour sets every legend to 1 health; Deathcap's Storm, Orbs and Snowballs finish them.",
                 (0, 14), (500, 1), (502, 2), (504, 4), (522, 2), (541, 1), (1000, 2), (1002, 3), (1005, 1), (1007, 2), (6001, 2), (22001, 2), (22004, 2), (24001, 2)),
             // #32, 12.9%
             Make(32, 12.9f, "Petra's Ascension", Element.Shadow, "Walls and Promotions stall until Final Form Petra lands; Afterlife brings her back.",

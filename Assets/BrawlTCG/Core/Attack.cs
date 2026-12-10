@@ -97,6 +97,29 @@ namespace BrawlTCG.Core
         /// <summary>After the attack its legend goes back to its owner's hand (Kick and Retreat). See <see cref="Game.RetreatLegend"/>.</summary>
         public bool Retreats { get; private set; }
 
+        /// <summary>
+        /// Splash: the enemy legend next to the target is hit too, or both of them with
+        /// <see cref="HitsBothNeighbours"/> (Gauntlet Dsig). See <see cref="Game.NeighboursOf"/>. The target follows
+        /// the usual rules (Wanted, immune); a neighbour is only skipped when immune.
+        /// </summary>
+        public bool HitsNeighbour { get; private set; }
+        /// <summary>With <see cref="HitsNeighbour"/>: the legends on both sides of the target are hit, not just one.</summary>
+        public bool HitsBothNeighbours { get; private set; }
+
+        /// <summary>Marks a printed attack that also hits the target's neighbour, or both neighbours.</summary>
+        internal Attack MarkHitsNeighbour(bool bothSides = false)
+        {
+            HitsNeighbour = true;
+            HitsBothNeighbours = bothSides;
+            return this;
+        }
+
+        /// <summary>
+        /// The attack only hits (<see cref="AttackCatalogue.Default"/>): at 0 damage it does nothing at all, as weapon
+        /// perks need a hit that deals damage. Attacks that also burn, freeze, stun, heal... are not plain hits.
+        /// </summary>
+        public bool IsPlainHit => _execute == AttackCatalogue.Default;
+
         /// <summary>Marks a printed attack that its legend retreats after.</summary>
         internal Attack MarkRetreats()
         {
@@ -115,6 +138,8 @@ namespace BrawlTCG.Core
                 FriendlyFire, MultiHit, InstaEffect, OneHitKO, Precondition, Kind, EffectText, FixedDamage, HealBonus, AnySide);
             copy.Freezes = Freezes;
             copy.Retreats = Retreats;
+            copy.HitsNeighbour = HitsNeighbour;
+            copy.HitsBothNeighbours = HitsBothNeighbours;
             copy.FreezeChosen = true;
             return copy;
         }
@@ -195,6 +220,7 @@ namespace BrawlTCG.Core
                 if (WeaponTwo != null)
                     s += $" + {WeaponTwoAmount}x {WeaponTwo}{BurnText(WeaponTwoBurnAmount)}";
                 if (MultiHit) s += " - Hits All";
+                if (HitsNeighbour) s += HitsBothNeighbours ? " - Hits Neighbours" : " - Hits Neighbour";
                 return s;
             }
         }

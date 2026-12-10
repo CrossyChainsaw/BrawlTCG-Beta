@@ -13,7 +13,7 @@ namespace BrawlTCG.Core
 
         const int MustafarDamage = 1;
         public static readonly Effect Mustafar = new Effect(
-            $"All non-Fire Legends lose {MustafarDamage} health.",
+            $"All non-Fire legends lose {MustafarDamage} health",
             (target, card, game, played) => StartTurnDamage(game, MustafarDamage, Element.Fire));
 
         /// <summary>Mustafar's heat: no legend can be frozen. Game.ApplyStageRules melts every freeze while it is in play.</summary>
@@ -27,7 +27,7 @@ namespace BrawlTCG.Core
         // #43: grows Magic and Nature legends instead of healing them.
         const int FangwildMaxHealth = 2;
         public static readonly Effect Fangwild = new Effect(
-            $"All Magic and Nature Legends gain +{FangwildMaxHealth} max health.",
+            $"All Magic and Nature legends get +{FangwildMaxHealth} max health",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
@@ -39,7 +39,8 @@ namespace BrawlTCG.Core
             "Instead of drawing a card, craft a random card",
             (target, card, game, played) =>
             {
-                game.GenerateRandomCards(1);
+                // A full hand gets nothing, like a normal draw: StartTurn then counts it as a missed draw (damage).
+                if (game.ActivePlayer.Hand.Count < Game.MaxCardsInHand) game.GenerateRandomCards(1);
                 game.DrawCardStartTurn = false;
             });
 
@@ -73,12 +74,12 @@ namespace BrawlTCG.Core
         // ───────────── Player ─────────────
 
         public static readonly Effect PromotionI = new Effect(
-            "Boost player max HP by 15",
+            "Give yourself +15 max health",
             (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(15));
 
         public static readonly Effect PromotionII = new Effect(
-            "Boost player max HP by 25",
-            (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(25));
+            "Give yourself +30 max health",
+            (target, card, game, played) => game.ActivePlayer.BoostMaxHealth(30));
 
         // ───────────── Legend while-in-play triggers ─────────────
 
@@ -118,7 +119,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) => ModifyStatOfAllLegends(game, EvilHideoutElements, Stat.Power, 3));
 
         public static readonly Effect EvilHideout_WhileInPlay = new Effect(
-            "Shadow and Wild Legends get +3 Power",
+            "Shadow and Wild legends get +3 power",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend && EvilHideoutElements.Contains(legend.Element))
@@ -183,7 +184,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect LeavesFromTheVine_StartTurn = new Effect(
-            $"All legends are cured of every status effect and heal {LeavesHeal} HP",
+            $"All legends are cured of every status effect and heal {LeavesHeal} health",
             (target, card, game, played) =>
             {
                 DisableAllAttacks(game);
@@ -222,7 +223,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) => ModifyStatOfAllLegends(game, NonArctic, Stat.Power, 2));
 
         public static readonly Effect Atlantis_StartTurn = new Effect(
-            $"All non-Arctic Legends lose {AtlantisDamage} health.",
+            $"All non-Arctic legends lose {AtlantisDamage} health",
             (target, card, game, played) => StartTurnDamage(game, AtlantisDamage, Element.Arctic));
 
         // ───────────── Sozin's Comet (#50) and Full Eclipse (#51) ─────────────
@@ -240,7 +241,7 @@ namespace BrawlTCG.Core
             });
 
         static Effect ElementStageWhileInPlay(Element element) => new Effect(
-            $"{element} Legends get +{ElementStageBonus}/+{ElementStageBonus}",
+            $"{element} legends get +{ElementStageBonus}/+{ElementStageBonus}",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend && legend.Element == element)
@@ -275,7 +276,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect MakosReef_WhileInPlay = new Effect(
-            "Every legend has 1 max HP. When this stage leaves, they get their max HP back",
+            "Every legend has 1 max health. When this stage leaves, they get their max health back",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) legend.EnterReef();
@@ -321,7 +322,7 @@ namespace BrawlTCG.Core
         // ───────────── Battle cards ─────────────
 
         public static readonly Effect BattleCardDirectDamageWhenPlayed = new Effect(
-            "Deals direct damage to opposing Legend",
+            "Deal damage to an enemy legend",
             (target, card, game, played) =>
             {
                 if (card is BattleCard battle && target is LegendCard legend)
@@ -329,7 +330,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect BattleCardHealWhenPlayed = new Effect(
-            "Heals your Legend",
+            "Heal one of your legends",
             (target, card, game, played) =>
             {
                 if (card is BattleCard battle && target is LegendCard legend)
@@ -337,7 +338,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect BoostHealthAndPower = new Effect(
-            "Modifies Health and Power",
+            "Change one of your legends' power and max health",
             (target, card, game, played) =>
             {
                 if (card is BattleCard battle && target is LegendCard legend)
@@ -348,7 +349,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect BoostHealthAndPowerAllYourLegends = new Effect(
-            "Modifies Health and Power",
+            "Change your legends' power and max health",
             (target, card, game, played) =>
             {
                 if (!(card is BattleCard battle)) return;
@@ -369,7 +370,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) => game.GenerateRandomCards(ChestCards, noChests: true));
 
         public static readonly Effect Bubble = new Effect(
-            "Stun a legend",
+            "Stun an enemy legend",
             (target, card, game, played) => StunLegendCard(target));
 
         public const int ImposterId = 538;
@@ -383,11 +384,11 @@ namespace BrawlTCG.Core
         public const int FireballsDamage = 5;
 
         public static readonly Effect Fireballs = new Effect(
-            $"Deal {FireballsDamage} damage to every opposing legend",
+            $"Deal {FireballsDamage} damage to every enemy legend",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetOpponent(card.Owner).PlayingField.ToList())
-                    legend.TakeHit(FireballsDamage);
+                    if (!Game.IgnoresBattleCard(legend, card)) legend.TakeHit(FireballsDamage);
             });
 
         /// <summary>Abracadabra: one of your legends goes back to your hand with every card on it.</summary>
@@ -447,7 +448,7 @@ namespace BrawlTCG.Core
         public const int BountyHunterId = 6004;
 
         public static readonly Effect BountyHunter_WhileInPlay = new Effect(
-            "When this legend kills a Wanted legend, craft an Essence card and a random battle card",
+            "When this legend eliminates a Wanted legend, craft an Essence card and a random battle card",
             (target, card, game, played) => { });
 
         // ───────────── Bats ─────────────
@@ -475,8 +476,9 @@ namespace BrawlTCG.Core
             "Look at your opponent's hand",
             (target, card, game, played) => { });
 
+        /// <summary>Stalker: the stalk bonus (see Game.Stalk), and enemy battle cards don't affect it (Game.IgnoresBattleCard).</summary>
         public static readonly Effect Stalker_WhileInPlay = new Effect(
-            $"When this legend attacks the same legend as last turn, it first gets +{StalkerGain} attack",
+            $"When this legend attacks the same legend as last turn, it first gets +{StalkerGain} power. Enemy battle cards don't affect it",
             (target, card, game, played) => { });
 
         // ───────────── Fired-Up Lin Fei ─────────────
@@ -492,7 +494,7 @@ namespace BrawlTCG.Core
         public const int BrawlfestId = 112;
 
         public static readonly Effect Brawlfest_WhileInPlay = new Effect(
-            "Whenever a legend dies, the player who killed it draws a card",
+            "Whenever a legend is eliminated, the player who eliminated it draws a card",
             (target, card, game, played) => { });
 
         // ───────────── Western Air Temple ─────────────
@@ -517,7 +519,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect WesternAirTemple_WhileInPlay = new Effect(
-            "Every legend's HP and attack are swapped. They swap back when the stage leaves",
+            "Every legend's health and power are swapped. They swap back when the stage leaves",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend && !legend.SwappedByTemple) TempleSwap(legend);
@@ -570,7 +572,7 @@ namespace BrawlTCG.Core
 
         /// <summary>Snow Globe: freezes the targeted opposing legend until a hit shatters it.</summary>
         public static readonly Effect SnowGlobe = new Effect(
-            "Freeze a legend",
+            "Freeze an enemy legend",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
@@ -602,7 +604,7 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect Adrenaline = new Effect(
-            "Allow legend to attack again",
+            "One of your legends can attack again",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
@@ -610,11 +612,11 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect DeathsHour = new Effect(
-            "Every legend's HP becomes 1",
+            "Every legend's health becomes 1",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    legend.SetHealth(1);
+                    if (!Game.IgnoresBattleCard(legend, card)) legend.SetHealth(1);
             });
 
         public static readonly Effect CursedKunai = new Effect(
@@ -626,16 +628,16 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect YmirsBreath = new Effect(
-            "Freeze all opposing legends",
+            "Freeze all enemy legends",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.InactivePlayer.PlayingField)
-                    legend.Freeze();
+                    if (!Game.IgnoresBattleCard(legend, card)) legend.Freeze();
             });
 
         /// <summary>Tombstone (#46): the targeted opposing legend is eliminated, whatever its HP.</summary>
         public static readonly Effect Tombstone = new Effect(
-            "Eliminate an opposing Legend",
+            "Eliminate an enemy legend",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
@@ -651,12 +653,12 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    legend.TakeHit(FalloutDamage);
+                    if (!Game.IgnoresBattleCard(legend, card)) legend.TakeHit(FalloutDamage);
             });
 
         /// <summary>Superfan Brynn: your legends that use a Spear or an Axe get the card's boost, then craft a random Spear and a random Axe.</summary>
         public static readonly Effect SuperfanBrynn = new Effect(
-            "Boosts all your Spear and Axe legends, then crafts a random Spear and a random Axe",
+            "Give all your Spear and Axe legends +2/+2. Craft a random Spear and a random Axe",
             (target, card, game, played) =>
             {
                 if (!(card is BattleCard battle)) return;
@@ -682,7 +684,7 @@ namespace BrawlTCG.Core
 
         /// <summary>Afterlife: the legend picked from your discard pile returns to your hand, fresh (crafted ones stay crafted).</summary>
         public static readonly Effect Afterlife = new Effect(
-            "Return a legend of your choice from your discard pile to your hand",
+            "Revive a legend of your choice: put it from your discard pile into your hand",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) game.ReturnFromDiscard(card.Owner, legend);
@@ -693,7 +695,7 @@ namespace BrawlTCG.Core
 
         /// <summary>Beta Cupcake: one of your legends is no longer stunned, frozen, burned or bleeding.</summary>
         public static readonly Effect BetaCupcake = new Effect(
-            "Cures a legend of every status effect (stun, freeze, burn and bleeding)",
+            "Cure one of your legends of every status effect (stun, freeze, burn and bleeding)",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) legend.CureStatuses();
@@ -701,7 +703,7 @@ namespace BrawlTCG.Core
 
         /// <summary>Serene Night: your legends in play heal to full HP and are immune (see <see cref="LegendCard.IsProtected"/>) until your next turn.</summary>
         public static readonly Effect SereneNight = new Effect(
-            "Your legends heal to full HP. Until your next turn, they can't lose health and are immune to opposing attacks, hexes and battle cards",
+            "Your legends heal to full health. Until your next turn, they can't lose health and are immune to enemy attacks, hexes and battle cards",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in card.Owner.PlayingField)
@@ -713,14 +715,14 @@ namespace BrawlTCG.Core
 
         /// <summary>Full Armor: the legend gets 3 armor (blocks its next 3 hits from attacks, whatever the damage).</summary>
         public static readonly Effect FullArmor = new Effect(
-            "Gives a legend 3 armor",
+            "Give one of your legends 3 armor",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) legend.GainArmor(3);
             });
 
         public static readonly Effect The_Finger = new Effect(
-            "Legend attack becomes 0",
+            "An enemy legend's power becomes 0",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend)
@@ -732,7 +734,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) => game.GenerateRandomWeaponCards(3, Weapon.Scythe));
 
         public static readonly Effect DidShawWinYet = new Effect(
-            "Craft 2x The Rock",
+            "Craft 2 copies of The Rock",
             (target, card, game, played) =>
             {
                 for (int i = 0; i < 2; i++)
