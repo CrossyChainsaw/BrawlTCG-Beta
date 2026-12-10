@@ -266,15 +266,15 @@ namespace BrawlTCG.UnityApp
                 {
                     EffectRowFor(TriggerIcons.EffectIcon.Stunned, "Stunned", "Can't attack this turn. Its abilities still work."),
                     EffectRowFor(TriggerIcons.EffectIcon.Frozen, "Frozen", "Can't attack, abilities off, no cards on it. The next hit breaks the ice."),
-                    EffectRowFor(TriggerIcons.EffectIcon.Burned, "Burned", $"Loses {LegendCard.BurnDamage} HP every turn. Fire legends can't burn."),
-                    EffectRowFor(TriggerIcons.EffectIcon.Bleeding, "Bleeding", $"Loses {LegendCard.BleedDamage} HP every time it attacks."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Burned, "Burned", $"Loses {LegendCard.BurnDamage} health every turn. Fire legends can't burn."),
+                    EffectRowFor(TriggerIcons.EffectIcon.Bleeding, "Bleeding", $"Loses {LegendCard.BleedDamage} health every time it attacks."),
                 }),
                 ("STATS AND ATTACKS", new[]
                 {
                     EffectRowFor(TriggerIcons.EffectIcon.AttackUp, "Power up", "Its power was raised."),
                     EffectRowFor(TriggerIcons.EffectIcon.AttackDown, "Power down", "Its power was lowered."),
-                    EffectRowFor(TriggerIcons.EffectIcon.HealthUp, "Max HP up", "Its max HP was raised."),
-                    EffectRowFor(TriggerIcons.EffectIcon.HealthDown, "Max HP down", "Its max HP was lowered."),
+                    EffectRowFor(TriggerIcons.EffectIcon.HealthUp, "Max health up", "Its max health was raised."),
+                    EffectRowFor(TriggerIcons.EffectIcon.HealthDown, "Max health down", "Its max health was lowered."),
                     new IconHelpRow((p, x, y, s) => TriggerIcons.BurnCount(p, 1, x, y, s), "Burns weapons",
                         "The attack discards this many of the legend's weapons."),
                 }),

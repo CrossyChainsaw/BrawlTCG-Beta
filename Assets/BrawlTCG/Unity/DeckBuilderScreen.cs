@@ -292,7 +292,7 @@ namespace BrawlTCG.UnityApp
                     (_elementFilter == null || c.Element == _elementFilter) &&
                     (_weaponFilter == null || HasWeapon(c, _weaponFilter.Value)) &&
                     (_costFilter == null || c.Cost == _costFilter) &&
-                    (query.Length == 0 || c.Name.ToLowerInvariant().Contains(query) || c.Description.ToLowerInvariant().Contains(query));
+                    (query.Length == 0 || SearchText(c).Contains(query));
                 cell.Root.SetActive(visible);
                 if (visible) shown++;
             }
@@ -315,6 +315,28 @@ namespace BrawlTCG.UnityApp
         {
             bg.color = on ? Theme.Gold : new Color(1, 1, 1, 0.06f);
             label.color = on ? Theme.Ink : Theme.TextDim;
+        }
+
+        readonly Dictionary<Card, string> _searchText = new Dictionary<Card, string>();
+
+        /// <summary>
+        /// What the search bar matches, lower case: the name, the card text and, for legends, their abilities, attack
+        /// names, attack effects and attack kinds (so "craft" finds a legend with a Craft attack).
+        /// </summary>
+        string SearchText(Card card)
+        {
+            if (_searchText.TryGetValue(card, out string text)) return text;
+            var parts = new List<string> { card.Name, card.Description, card.EffectDescription };
+            if (card is LegendCard legend)
+                foreach (Attack a in legend.Attacks)
+                {
+                    parts.Add(a.Name);
+                    if (a.EffectText != null) parts.Add(a.EffectText);
+                    if (a.Kind != AttackKind.Strike) parts.Add(a.Kind.ToString());
+                }
+            text = string.Join("\n", parts).ToLowerInvariant();
+            _searchText[card] = text;
+            return text;
         }
 
         static bool HasWeapon(Card card, Weapon weapon)
@@ -390,7 +412,7 @@ namespace BrawlTCG.UnityApp
             float y = 0;
             if (card is LegendCard legend)
             {
-                Theme.Label(t, $"{legend.BaseHealth} HP  ·  {legend.Power} ATK  ·  {legend.WeaponText(Pretty)}", 15, Theme.TextDim, 20, y, w - 40, 22, TextAnchor.MiddleLeft, display: true);
+                Theme.Label(t, $"{legend.Power} Power  ·  {legend.BaseHealth} Health  ·  {legend.WeaponText(Pretty)}", 15, Theme.TextDim, 20, y, w - 40, 22, TextAnchor.MiddleLeft, display: true);
                 y += 30;
                 Theme.Label(t, "ATTACKS", 14, Theme.Gold, 20, y, 200, 20, display: true);
                 y += 24;
@@ -694,7 +716,7 @@ namespace BrawlTCG.UnityApp
                 _status.text = $"Debug deck: plays offline without the deck rules. Online: {playError}";
                 _status.color = Theme.Gold;
             }
-            else { _status.text = saveError ?? playError; _status.color = saveError != null ? Theme.Danger : Theme.Gold; }
+            else { _status.text = saveError ?? $"Not playable yet (you can still save it): {playError}"; _status.color = saveError != null ? Theme.Danger : Theme.Gold; }
 
             DrawStats();
             DrawDeckList();
@@ -721,7 +743,7 @@ namespace BrawlTCG.UnityApp
             // Card count towards the 40 needed to play
             Theme.Label(t, $"{count}", 34, Theme.Text, 0, 0, 80, 40, TextAnchor.MiddleLeft, display: true);
             Theme.Label(t, $"/ {DeckRules.MinimumCardsToPlay} CARDS", 15, Theme.TextDim, 58, 8, 160, 30, TextAnchor.MiddleLeft, display: true);
-            Theme.Label(t, $"{essence} ESSENCE  ·  {legends} LEGENDS", 15, essence >= DeckRules.MinimumEssenceToSave ? Theme.TextDim : Theme.Danger, w - 260, 8, 260, 30, TextAnchor.MiddleRight, display: true);
+            Theme.Label(t, $"{essence} ESSENCE  ·  {legends} LEGENDS", 15, essence >= DeckRules.MinimumEssenceToPlay ? Theme.TextDim : Theme.Danger, w - 260, 8, 260, 30, TextAnchor.MiddleRight, display: true);
             float ratio = Mathf.Clamp01(count / (float)DeckRules.MinimumCardsToPlay);
             Quiet(Theme.RoundedPanel(t, new Color(1, 1, 1, 0.1f), 0, 44, w, 10, 5, "Track"));
             if (ratio > 0)
@@ -917,7 +939,7 @@ namespace BrawlTCG.UnityApp
                     DeckStore.Save(name, Enumerable.Empty<int>());
                     _deckSelector.SetOptions(DeckStore.List(), name);
                     SwitchDeck(name);
-                    _app.Toast($"Created {name}. Add at least {DeckRules.MinimumCardsToSave} cards, including {DeckRules.MinimumEssenceToSave} Essence.");
+                    _app.Toast($"Created {name}. Add at least {DeckRules.MinimumCardsToPlay} cards, including {DeckRules.MinimumEssenceToPlay} Essence.");
                 });
             });
         }

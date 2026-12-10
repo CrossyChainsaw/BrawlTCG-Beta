@@ -90,7 +90,7 @@ namespace BrawlTCG.UnityApp
             _deck = new List<int>();
             _dirty = false;
             RefreshDeck();
-            _app.Toast($"Created {name}. Add at least {DeckRules.MinimumCardsToSave} cards, including {DeckRules.MinimumEssenceToSave} Essence.");
+            _app.Toast($"Created {name}. Add at least {DeckRules.MinimumCardsToPlay} cards, including {DeckRules.MinimumEssenceToPlay} Essence.");
         }
 
         void ShowcaseSave()

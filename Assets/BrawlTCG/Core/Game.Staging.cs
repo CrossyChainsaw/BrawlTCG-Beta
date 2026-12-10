@@ -93,8 +93,7 @@ namespace BrawlTCG.Core
             ThrowIfStarted();
             Player p = _players[player];
             var legend = (LegendCard)StageCreate(player, id);
-            p.PlayingField.Add(legend);
-            legend.OnPlayingField = true;
+            PutOnField(p, legend);
             ActiveStage?.WhileInPlayEffect?.Invoke(legend, ActiveStage, this, ActiveStage);
             foreach (int s in stacked)
             {

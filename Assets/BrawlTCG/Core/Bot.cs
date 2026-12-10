@@ -32,6 +32,12 @@ namespace BrawlTCG.Core
 
         public enum Level { Easy, Normal, Hard, Extreme }
 
+        /// <summary>Plan whole turns with <see cref="TurnPlanner"/> instead of picking one move at a time.</summary>
+        public bool PlanTurns { get; set; }
+        /// <summary>The planner's settings (made on first use when <see cref="PlanTurns"/> is on).</summary>
+        public TurnPlanner Planner => _planner ??= new TurnPlanner(PlayerIndex, _rng.Next());
+        TurnPlanner _planner;
+
         /// <summary>
         /// A bot of the given strength: Easy plays the best single move, Normal also looks a move ahead, Hard also plays
         /// out the opponent's reply. Extreme thinks like Hard, hoards cards under Leaves From the Vine (see <see cref="Hoard"/>)
@@ -100,6 +106,12 @@ namespace BrawlTCG.Core
                 if (hoard != null) return hoard;
             }
             if (moves.Count == 0) return EndTurnOrDiscard(game, moves);
+
+            if (PlanTurns)
+            {
+                GameCommand planned = Planner.Next(game);
+                return planned.Type == CommandType.EndTurn ? EndTurnOrDiscard(game, moves) : planned;
+            }
 
             double stay = Evaluate(game, PlayerIndex);
             var scored = new List<(GameCommand cmd, double score, Game after)>(moves.Count);
@@ -434,7 +446,7 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>The best damage the legend's attacks could do, partly counting attacks it is still building toward.</summary>
-        static double Potential(Game game, LegendCard l)
+        internal static double Potential(Game game, LegendCard l)
         {
             double best = 0;
             foreach (Attack a in l.Attacks)
@@ -443,6 +455,7 @@ namespace BrawlTCG.Core
                 if (!l.CanAttack) continue;
                 double dmg = a.OneHitKO ? 9 : Attack.CalculateDamage(l, a);
                 if (a.MultiHit) dmg *= 1.6;
+                else if (a.HitsNeighbour) dmg *= a.HitsBothNeighbours ? 1.5 : 1.3;
                 double ready = Readiness(l, a);
                 best = Math.Max(best, ready >= 1 ? dmg : dmg * ready * 0.45);
             }
@@ -458,7 +471,7 @@ namespace BrawlTCG.Core
         }
 
         /// <summary>Damage the legend can deal with an attack it can use (as if it hadn't attacked yet when <paramref name="ignoreUsed"/>).</summary>
-        static int StrikeDamage(Game game, LegendCard l, bool ignoreUsed)
+        internal static int StrikeDamage(Game game, LegendCard l, bool ignoreUsed)
         {
             if (l.IsStunned || l.IsFrozen || !l.CanAttack || (!ignoreUsed && l.AttackedThisTurn)) return 0;
             int best = 0;
