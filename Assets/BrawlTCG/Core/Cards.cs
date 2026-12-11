@@ -77,6 +77,16 @@ namespace BrawlTCG.Core
             return copy;
         }
 
+        /// <summary>For <see cref="Game.FastClone"/>: a copy that shares nothing a move can change. A legend's stacked
+        /// cards and stalked list start empty: the caller fills them.</summary>
+        internal Card CopyForTake(Player owner, Player cardOwner = null)
+        {
+            Card copy = (Card)MemberwiseClone();
+            copy.Owner = cardOwner ?? owner;
+            if (copy is LegendCard legend) legend.StartFresh();
+            return copy;
+        }
+
         protected virtual void CopyMutableState() { }
 
         /// <summary>
@@ -448,6 +458,14 @@ namespace BrawlTCG.Core
         }
 
         internal void ReplaceStackedCards(List<Card> cards) => StackedCards = cards;
+
+        /// <summary>See <see cref="Card.CopyForTake"/>. The modifier list is display only, so a search copy starts a new one.</summary>
+        internal void StartFresh()
+        {
+            StackedCards = new List<Card>();
+            Stalked = new List<(LegendCard target, int turn)>();
+            _modifiers = new List<StatModifier>();
+        }
 
         void Record(int power, int health)
         {
