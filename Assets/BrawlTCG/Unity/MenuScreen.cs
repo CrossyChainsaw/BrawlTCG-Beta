@@ -737,7 +737,7 @@ namespace BrawlTCG.UnityApp
             Bot.Level.Easy => "Easy plays its best move each time.",
             Bot.Level.Normal => "Normal also thinks a move ahead.",
             Bot.Level.Hard => "Hard also plans for your reply.",
-            _ => "Extreme plans like Hard, never runs out of cards first, and has three decks built to beat you.",
+            _ => "Extreme learned the game by playing itself, sees only what you see, and plays the eight strongest decks.",
         };
 
         /// <summary>

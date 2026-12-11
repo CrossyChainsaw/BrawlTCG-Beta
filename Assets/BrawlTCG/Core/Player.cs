@@ -46,11 +46,18 @@ namespace BrawlTCG.Core
             Name = name;
         }
 
+        /// <summary>
+        /// Fast search copies only (<see cref="Game.FastClone"/>): the cards in this player's deck and discard pile are
+        /// shared with the match the copy was made from, so a card leaving them is copied first.
+        /// </summary>
+        internal bool TakesCopies { get; set; }
+
         internal Card DrawCardFromDeck()
         {
             if (Deck.Count == 0) return null;
             Card card = Deck[Deck.Count - 1];
             Deck.RemoveAt(Deck.Count - 1);
+            if (TakesCopies) card = card.CopyForTake(this);
             Hand.Add(card);
             return card;
         }

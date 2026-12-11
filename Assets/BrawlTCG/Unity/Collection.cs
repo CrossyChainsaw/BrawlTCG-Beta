@@ -34,6 +34,12 @@ namespace BrawlTCG.UnityApp
         /// </summary>
         const string Lineup = "32-decks-2026-12";
 
+        /// <summary>
+        /// The Extreme deck lineup. A collection saved with another one keeps its other unlocks but locks every Extreme
+        /// deck again, so a rebuilt Extreme has to be beaten again. Change it whenever the Extreme decks are replaced.
+        /// </summary>
+        const string ExtremeLineup = "extreme-8-2026-12";
+
         static List<string> _starters;
         static HashSet<string> _unlocked;
 
@@ -106,12 +112,10 @@ namespace BrawlTCG.UnityApp
             ((Bot.Level[])Enum.GetValues(typeof(Bot.Level))).All(level => Progress(level).locked == 0);
 
         /// <summary>
-        /// Whether the player picks the bot's deck at this difficulty: once every Easy, Normal and Hard deck is unlocked
-        /// (as before Extreme came), and at Extreme only once its own decks are unlocked too.
+        /// Whether the player picks the bot's deck in VS BOT: only once every bot deck of every difficulty, Extreme
+        /// included, is unlocked, the moment the ALL BOT DECKS BEATEN reveal plays.
         /// </summary>
-        public static bool CanChooseBotDeck(Bot.Level level) =>
-            new[] { Bot.Level.Easy, Bot.Level.Normal, Bot.Level.Hard }.All(l => Progress(l).locked == 0)
-            && (level != Bot.Level.Extreme || Progress(Bot.Level.Extreme).locked == 0);
+        public static bool CanChooseBotDeck(Bot.Level level) => AllBotDecksUnlocked;
 
         // ───────────── Changes ─────────────
 
@@ -182,6 +186,7 @@ namespace BrawlTCG.UnityApp
             _starters = new List<string>();
             _unlocked = new HashSet<string>();
             bool changed = false;
+            string extremeLineup = null;
             try
             {
                 if (File.Exists(FilePath))
@@ -201,6 +206,7 @@ namespace BrawlTCG.UnityApp
                         {
                             if (line.StartsWith("starter:")) _starters.Add(line.Substring(8));
                             else if (line.StartsWith("unlocked:")) _unlocked.Add(line.Substring(9));
+                            else if (line.StartsWith("extreme:")) extremeLineup = line.Substring(8);
                         }
                     }
                     else
@@ -213,6 +219,15 @@ namespace BrawlTCG.UnityApp
             catch (Exception e)
             {
                 Debug.LogWarning("Could not read the deck collection: " + e.Message);
+            }
+
+            // A rebuilt Extreme: its decks are locked again (once), every other unlock stays.
+            if (extremeLineup != ExtremeLineup)
+            {
+                int was = _unlocked.Count;
+                _unlocked.RemoveWhere(n => StarterDecks.Find(n)?.UnlockLevel == Bot.Level.Extreme);
+                if (_unlocked.Count != was) Debug.Log("The Extreme decks were rebuilt; beat the Extreme bot to unlock them again.");
+                changed = true; // saves the new Extreme lineup, so this happens only once
             }
 
             // Decks that no longer ship (renamed or removed in an update) are dropped; missing starters are picked again.
@@ -239,7 +254,7 @@ namespace BrawlTCG.UnityApp
         {
             try
             {
-                var lines = new List<string> { "# BrawlTCG deck collection. Edits make the game ignore the unlocked decks.", "lineup:" + Lineup };
+                var lines = new List<string> { "# BrawlTCG deck collection. Edits make the game ignore the unlocked decks.", "lineup:" + Lineup, "extreme:" + ExtremeLineup };
                 lines.AddRange(_starters.Select(n => "starter:" + n));
                 lines.AddRange(_unlocked.OrderBy(n => n).Select(n => "unlocked:" + n));
                 string body = string.Join("\n", lines);
