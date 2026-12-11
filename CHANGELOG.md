@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.20.0 Beta
+
+A new Extreme bot that learned the game by playing itself, eight Extreme decks to beat, and premade decks you can copy and change. **Can't play online with v1.19.x.**
+
+### Extreme bot
+
+- **Extreme learned the game by playing itself.** It sees only what you see (your hand and deck stay hidden), plans its whole turn and thinks about your replies. It beats the old Extreme in about 70% of games.
+- **Eight Extreme decks:** Scythe 2, Chaos Workshop, Midnight Blitz, Endless Vigil, Silent Commander, Gauntlets 1, Fangwild Stall and Cody Control. Silent Commander and Cody Control moved up from Hard.
+- **Extreme decks are locked again** (once), so the new Extreme has to be beaten from the start. Every other unlock stays.
+- **Hard** gets two new decks in their place: **Silent Starfall** and **Cody's Gambit**.
+- **Choosing the bot's deck** in VS BOT now unlocks only once every bot deck is beaten, Extreme included.
+
+### Card changes
+
+- **Bats** start as 1/1 (was 2/2).
+- **Magma Spear** costs 3 (was 2) and sets the target on fire.
+
+### Decks
+
+- **Five stars** for decks that win 80%+ of their games.
+- **COPY TO MY DECKS:** copy any starter or unlocked bot deck into your own decks to change it.
+
 ## v1.19.0 Beta
 
 Pick the tile for every legend, Stalker shrugs off enemy battle cards, and card text is easier to read. **Can't play online with v1.18.x.**
