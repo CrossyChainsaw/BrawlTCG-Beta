@@ -85,7 +85,13 @@ namespace BrawlTCG.UnityApp
             {
                 // The learned bot gets only what a player in its seat sees: your hand and deck are blanks.
                 Game view = _game.FairView(BotIndex, _seeds.Next());
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // Browsers have no worker threads: it plans the turn on the main thread (once a turn, a short pause).
+                try { _thinking = Task.FromResult(_brain.Decide(view)); }
+                catch (Exception e) { _thinking = Task.FromException<GameCommand>(e); }
+#else
                 _thinking = Task.Run(() => _brain.Decide(view));
+#endif
                 return;
             }
             Game snapshot = _game.CloneForSearch(_seeds.Next(), hideHandOf: 1 - BotIndex);
