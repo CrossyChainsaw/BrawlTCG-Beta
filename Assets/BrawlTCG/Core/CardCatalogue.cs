@@ -104,7 +104,7 @@ namespace BrawlTCG.Core
             Legend(5007, "Final Form Petra", 10, Element.Shadow, "FinalFormPetra", 18, 25, Weapon.Gauntlets, Weapon.Orb, A(AC.Gauntlets_Punch, AC.Orb_Swing), whenEliminated: EC.Fallout),
             Legend(5008, "Crow", 3, Element.Shadow, "Crow", 5, 1, Weapon.Katars, null, A(AC.Owl_WingAttack)),
             Legend(EC.StalkerId, "Stalker", 6, Element.Shadow, "Stalker", 2, 16, Weapon.RocketLance, Weapon.Katars, A(AC.Stalker_Stab, AC.Stalker_Assassinate), whenPlayed: EC.Stalker_WhenPlayed, whileInPlay: EC.Stalker_WhileInPlay),
-            Legend(5010, "Bats", 0, Element.Shadow, "Bats", 1, 1, Weapon.Katars, null, A(AC.Owl_WingAttack), startTurn: EC.Bats_StartTurn),
+            Legend(5010, "Bats", 1, Element.Shadow, "Bats", 2, 2, Weapon.Katars, null, A(AC.Owl_WingAttack), startTurn: EC.Bats_StartTurn),
             // Wild legends
             Legend(6000, "The Minotaur", 5, Element.Wild, "Teros", 10, 15, Weapon.Axe, Weapon.Hammer, A(AC.Axe_Swing, AC.Hammer_Swing)),
             Legend(6001, "Fox Spirit", 2, Element.Wild, "Fox_Spirit", 1, 6, Weapon.Bow, Weapon.Hammer, A(AC.Hammer_Swing, AC.Yumiko_GrabOrbs)),

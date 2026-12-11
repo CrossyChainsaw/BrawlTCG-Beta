@@ -14,7 +14,7 @@ A new Extreme bot that learned the game by playing itself, eight Extreme decks t
 
 ### Card changes
 
-- **Bats** start as 1/1 (was 2/2).
+- **Bats** cost 1 (was 0).
 - **Magma Spear** costs 3 (was 2) and sets the target on fire.
 
 ### Decks
