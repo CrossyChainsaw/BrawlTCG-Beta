@@ -452,15 +452,17 @@ namespace BrawlTCG.Core
             (target, card, game, played) => { });
 
         // ───────────── Bats ─────────────
-        const int BatsGain = 2;
-        /// <summary>Bats: a legend's start-turn effect only runs on its owner's turns.</summary>
+        /// <summary>
+        /// Bats: on its owner's turns (a start-turn effect only runs then) its power and max health double. Damage it
+        /// has taken stays taken: the health it gains equals its max health.
+        /// </summary>
         public static readonly Effect Bats_StartTurn = new Effect(
-            $"On your turn, this legend gets +{BatsGain}/+{BatsGain}",
+            "On your turn, this legend's power and health double",
             (target, card, game, played) =>
             {
                 if (!(card is LegendCard legend)) return;
-                legend.ModifyStat(Stat.Power, BatsGain);
-                legend.ModifyStat(Stat.Health, BatsGain);
+                legend.ModifyStat(Stat.Power, Math.Max(0, legend.Power));
+                legend.ModifyStat(Stat.Health, Math.Max(0, legend.ReefSavedMaxHP ?? legend.BaseHealth));
             });
 
         // ───────────── Stalker ─────────────
