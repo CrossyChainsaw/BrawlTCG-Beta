@@ -2,14 +2,14 @@
 
 ## v1.20.0 Beta
 
-A new Extreme bot that learned the game by playing itself, eight Extreme decks to beat, and premade decks you can copy and change. **Can't play online with v1.19.x.**
+A new Extreme bot that learned the game by playing itself, seven Extreme decks to beat, and premade decks you can copy and change. **Can't play online with v1.19.x.**
 
 ### Extreme bot
 
 - **Extreme learned the game by playing itself.** It sees only what you see (your hand and deck stay hidden), plans its whole turn and thinks about your replies. It beats the old Extreme in about 70% of games.
-- **Eight Extreme decks:** Scythe 2, Chaos Workshop, Midnight Blitz, Endless Vigil, Silent Commander, Gauntlets 1, Fangwild Stall and Cody Control. Silent Commander and Cody Control moved up from Hard.
+- **Seven Extreme decks**, the strongest when the new bot plays them: Scythe 2, Silent Starfall, Gauntlets 1, Endless Vigil, Chaos Workshop, Fangwild Stall and Midnight Blitz.
 - **Extreme decks are locked again** (once), so the new Extreme has to be beaten from the start. Every other unlock stays.
-- **Hard** gets two new decks in their place: **Silent Starfall** and **Cody's Gambit**.
+- **Seven Hard decks:** Hideout Gang, Scorch Axes, Frostbite Blades, Cody Control, Permafrost Lords, Lance Constellation and Fangwild Grove. Silent Commander is replaced by **Silent Starfall** (Shooting Stars instead of Cosmic Chests).
 - **Choosing the bot's deck** in VS BOT now unlocks only once every bot deck is beaten, Extreme included.
 
 ### Card changes
