@@ -137,8 +137,8 @@ namespace BrawlTCG.Core
             /// <summary>Set for decks that belong to one difficulty whatever their rank (the Extreme decks).</summary>
             public Bot.Level? FixedLevel;
 
-            /// <summary>Strength in stars from the win rate: 4 for 70%+, 3 for 60-70%, 2 for 50-60%, 1 below 50%.</summary>
-            public int Stars => WinRate >= 70 ? 4 : WinRate >= 60 ? 3 : WinRate >= 50 ? 2 : 1;
+            /// <summary>Strength in stars from the win rate: 5 for 80%+, 4 for 70-80%, 3 for 60-70%, 2 for 50-60%, 1 below 50%.</summary>
+            public int Stars => WinRate >= 80 ? 5 : WinRate >= 70 ? 4 : WinRate >= 60 ? 3 : WinRate >= 50 ? 2 : 1;
 
             /// <summary>A starter-pool deck: handed out as a starter, never played by the bot and never unlocked.</summary>
             public bool IsStarterPool => FixedLevel == null && Rank >= StarterPoolFirstRank;
@@ -200,18 +200,28 @@ namespace BrawlTCG.Core
         /// </summary>
         public static readonly IReadOnlyList<Starter> Premade = new[]
         {
-            // Extreme: three decks built with every card up to v1.17, one per way to win. Win rates are against the 8
-            // Hard decks with the Hard bot on both sides (96 games each, both seats; docs/EXTREME_DECKS.md).
-            Extreme(75.0f, "Midnight Blitz", Element.Shadow, "Evil Hideout, Bats and Dander: hit first, hit hard, win by turn 11.",
-                (0, 11), (104, 2), (5010, 4), (6002, 4), (5008, 2), (5004, 4), (5006, 2), (20000, 4), (25000, 3), (521, 2), (505, 2)),
-            Extreme(75.0f, "Endless Vigil", Element.Nature, "50 cards, walls and Leaves From the Vine: nobody deals damage until your deck runs out.",
-                (0, 15), (111, 4), (107, 4), (105, 1), (1004, 4), (1001, 3), (3008, 4), (6003, 2), (7000, 1), (510, 2), (507, 2), (544, 2), (537, 2), (524, 2), (528, 2)),
-            Extreme(71.9f, "Chaos Workshop", Element.Magic, "The Workshop crafts a random card every turn and chests craft more; Bats and Crows keep up the pressure.",
+            // Extreme: eight decks, strongest first. Win rates are from 5,000 games with the Extreme bot (the learned one) on
+            // both sides and random decks, 35 premade decks and 8 player decks (Tools/RL, 2026-12-11).
+            Extreme(84.0f, "Scythe 2", Element.Shadow, "Necro Aura and Scythe Forever arm Artemis, Fait and Dark Mage; Mastermind locks the stage and Fallout resets the board.",
+                (0, 14), (111, 3), (526, 4), (530, 1), (3000, 3), (4001, 3), (4002, 2), (4004, 3), (5002, 3), (23005, 4)),
+            Extreme(84.0f, "Chaos Workshop", Element.Magic, "The Workshop crafts a random card every turn and chests craft more; Bats and Crows keep up the pressure.",
                 (0, 13), (103, 3), (506, 4), (513, 2), (516, 3), (517, 3), (523, 3), (5010, 4), (6002, 4), (5008, 2), (20000, 3)),
-
-            // #1, 83.5%
-            Make(1, 83.5f, "Silent Commander", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Astro Commander and Aurora Brynn hit.",
+            Extreme(81.0f, "Midnight Blitz", Element.Shadow, "Evil Hideout, Bats and Dander: hit first, hit hard, win by turn 11.",
+                (0, 11), (104, 2), (5010, 4), (6002, 4), (5008, 2), (5004, 4), (5006, 2), (20000, 4), (25000, 3), (521, 2), (505, 2)),
+            Extreme(70.0f, "Endless Vigil", Element.Nature, "50 cards, walls and Leaves From the Vine: nobody deals damage until your deck runs out.",
+                (0, 15), (111, 4), (107, 4), (105, 1), (1004, 4), (1001, 3), (3008, 4), (6003, 2), (7000, 1), (510, 2), (507, 2), (544, 2), (537, 2), (524, 2), (528, 2)),
+            Extreme(70.0f, "Silent Commander", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Astro Commander and Aurora Brynn hit.",
                 (0, 14), (107, 4), (512, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
+            Extreme(68.0f, "Gauntlets 1", Element.Shadow, "Caspian and Kor punch with cheap Gauntlets; Atlantis and Death's Hour soften the board for Final Form Petra.",
+                (0, 16), (105, 2), (106, 3), (109, 1), (522, 2), (1004, 4), (4003, 2), (5000, 4), (5007, 2), (7000, 2), (17000, 4), (17001, 4)),
+            Extreme(67.0f, "Fangwild Stall", Element.Nature, "Stall under Leaves From the Vine, grow Faerie Queens with Fangwild, then flood the board with Nature legends and weapons.",
+                (0, 20), (101, 4), (111, 4), (521, 2), (533, 3), (1000, 2), (1001, 2), (1002, 2), (1004, 2), (1006, 2), (1007, 2), (1008, 4), (2007, 2), (4000, 2), (5006, 1), (18000, 4), (24001, 4), (24004, 2), (24006, 4)),
+            Extreme(65.0f, "Cody Control", Element.Shadow, "Cody Travis and Tombstone remove threats; Mastermind locks the stage, Raymesis and Dark Mage win.",
+                (0, 15), (500, 2), (517, 1), (525, 3), (528, 2), (530, 1), (535, 1), (4002, 2), (5001, 2), (5002, 2), (5006, 1), (13004, 2), (22001, 1), (22003, 1), (23005, 2), (24007, 1), (25000, 1)),
+
+            // #1 (was Silent Commander, now an Extreme deck: 2 Cosmic Chest became 2 Shooting Star)
+            Make(1, 83.5f, "Silent Starfall", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Shooting Star fetches Astro Commander and Aurora Brynn.",
+                (0, 14), (107, 4), (543, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
             // #2, 75.4%
             Make(2, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge lets Ninja Spirit freeze a legend by burning a sword; Dullahan Jiro makes more Ninja Spirits.",
                 (0, 14), (511, 2), (523, 2), (524, 1), (533, 1), (537, 2), (5003, 4), (5004, 2), (5005, 3), (5006, 1), (15001, 2), (25000, 2), (25001, 1), (25002, 3)),
@@ -221,9 +231,9 @@ namespace BrawlTCG.Core
             // #4, 65.3%
             Make(4, 65.3f, "Permafrost Lords", Element.Arctic, "Axe legends with Chopsicle and Permafrost freeze every target they hit; Superfan Brynn pumps.",
                 (0, 14), (531, 3), (1003, 3), (2004, 2), (3003, 2), (6000, 3), (13003, 2), (13005, 2), (13006, 3), (13007, 1), (13008, 2), (13011, 1), (13012, 2)),
-            // #5, 65.3%
-            Make(5, 65.3f, "Cody Control", Element.Shadow, "Cody Travis and Tombstone remove threats; Mastermind locks the stage, Raymesis and Dark Mage win.",
-                (0, 15), (500, 2), (517, 1), (525, 3), (528, 2), (530, 1), (535, 1), (4002, 2), (5001, 2), (5002, 2), (5006, 1), (13004, 2), (22001, 1), (22003, 1), (23005, 2), (24007, 1), (25000, 1)),
+            // #5 (was Cody Control, now an Extreme deck: 1 Fallout and 1 Wanted became 2 Snow Globe)
+            Make(5, 65.3f, "Cody's Gambit", Element.Shadow, "Cody Travis, Tombstone and Snow Globe stop threats; Mastermind locks the stage, Raymesis and Dark Mage win.",
+                (0, 15), (500, 2), (517, 1), (525, 3), (528, 2), (537, 2), (4002, 2), (5001, 2), (5002, 2), (5006, 1), (13004, 2), (22001, 1), (22003, 1), (23005, 2), (24007, 1), (25000, 1)),
             // #6, 64.9%
             Make(6, 64.9f, "Scorch Axes", Element.Fire, "Big axe legends with Flashfire set every target on fire; Molten Kor brings Mustafar.",
                 (0, 14), (505, 2), (508, 1), (514, 2), (1003, 2), (2002, 2), (2003, 1), (2004, 3), (5001, 2), (13000, 2), (13002, 1), (13004, 2), (13009, 3), (13010, 2), (13013, 1)),

@@ -68,6 +68,7 @@ namespace BrawlTCG.UnityApp
         readonly List<(DeckCategory category, Image bg, Text label)> _categoryTabs = new List<(DeckCategory, Image, Text)>();
         Text _selectorCaption, _readOnlyNote;
         GameObject _editButtons;
+        Button _copyButton; // STARTER and BOT DECKS: copies an unlocked premade deck into MY DECKS to change it
         /// <summary>The open premade deck (starter or bot deck), or null for the player's own decks.</summary>
         StarterDecks.Starter _premade;
         /// <summary>The open bot deck isn't unlocked yet: only a teaser is shown.</summary>
@@ -602,7 +603,8 @@ namespace BrawlTCG.UnityApp
             _save = Theme.Cta(eb, "SAVE", 18, by + bh + gap, half, bh, SaveDeck, 18);
             var delete = Theme.Ghost(eb, "DELETE", 18 + half + gap, by + bh + gap, half, bh, DeleteDeck, 18);
             _deleteLabel = delete.GetComponentInChildren<Text>();
-            _readOnlyNote = Theme.Label(t, "", 16, Theme.TextDim, 22, by + 4, w - 44, 2 * bh + gap - 8, TextAnchor.MiddleLeft);
+            _readOnlyNote = Theme.Label(t, "", 15, Theme.TextDim, 22, by - 4, w - 44, bh + 8, TextAnchor.MiddleLeft);
+            _copyButton = Theme.Cta(t, "COPY TO MY DECKS", 18, by + bh + gap, w - 36, bh, CopyDeck, 18);
 
             _deckTitle = Theme.Label(t, "", 22, Theme.Text, 18, 298, w - 36, 30, display: true);
             _deckTitle.verticalOverflow = VerticalWrapMode.Truncate;
@@ -625,18 +627,17 @@ namespace BrawlTCG.UnityApp
             }
             _editButtons.SetActive(category == DeckCategory.Mine);
             _readOnlyNote.gameObject.SetActive(category != DeckCategory.Mine);
+            _copyButton.gameObject.SetActive(category != DeckCategory.Mine && _showcase == null);
             switch (category)
             {
                 case DeckCategory.Starter:
                     _selectorCaption.text = "YOUR STARTER DECKS";
-                    _readOnlyNote.text = "The decks you started with. You can play them in every mode, but not change them. " +
-                        "Build your own under MY DECKS.";
+                    _readOnlyNote.text = "The decks you started with. Play them in every mode, or copy one to MY DECKS to change it.";
                     break;
                 case DeckCategory.Bot:
                     int unlocked = Collection.UnlockedBotDecks.Count, total = Collection.BotDecks.Count;
                     _selectorCaption.text = $"BOT DECKS  ·  {unlocked} / {total} UNLOCKED";
-                    _readOnlyNote.text = "Beat the bot in VS BOT to unlock the deck it played. Unlocked decks can be played " +
-                        "in every mode, but not changed.";
+                    _readOnlyNote.text = "Beat the bot in VS BOT to unlock the deck it played. Copy an unlocked deck to MY DECKS to change it.";
                     break;
                 default:
                     _selectorCaption.text = "YOUR DECKS";
@@ -699,6 +700,7 @@ namespace BrawlTCG.UnityApp
 
             string saveError = _deckName == null ? "Create a deck first." : DeckRules.ValidateForSave(_deck, _deckName);
             _save.interactable = saveError == null && _dirty;
+            _copyButton.interactable = _premade != null && !_locked;
             _deleteLabel.text = _confirmDelete ? "CONFIRM DELETE?" : "DELETE";
             _deleteLabel.color = _confirmDelete ? Theme.Danger : Theme.Text;
 
@@ -884,7 +886,7 @@ namespace BrawlTCG.UnityApp
         bool RefuseReadOnly()
         {
             if (!ReadOnly) return false;
-            _app.Toast(_locked ? "This deck is locked. Beat the bot to unlock it." : "Premade decks can't be changed. Build your own under MY DECKS.");
+            _app.Toast(_locked ? "This deck is locked. Beat the bot to unlock it." : "Premade decks can't be changed. Use COPY TO MY DECKS to make your own version.");
             return true;
         }
 
@@ -941,6 +943,24 @@ namespace BrawlTCG.UnityApp
                     SwitchDeck(name);
                     _app.Toast($"Created {name}. Add at least {DeckRules.MinimumCardsToPlay} cards, including {DeckRules.MinimumEssenceToPlay} Essence.");
                 });
+            });
+        }
+
+        /// <summary>Saves the open premade deck as one of the player's own decks, under a name they pick, and opens it to edit.</summary>
+        void CopyDeck()
+        {
+            if (_premade == null) return;
+            if (_locked) { _app.Toast("This deck is locked. Beat the bot to unlock it."); return; }
+            List<int> cards = _premade.Cards.ToList();
+            string source = _premade.Name, suggestion = source + " copy";
+            for (int n = 2; DeckStore.Exists(DeckStore.SanitizeName(suggestion)); n++) suggestion = $"{source} copy {n}";
+            NamePrompt("COPY DECK", "NAME YOUR COPY", suggestion, "COPY", typed => CheckNewName(typed), typed =>
+            {
+                string name = DeckStore.SanitizeName(typed);
+                try { DeckStore.Save(name, cards); }
+                catch (Exception e) { _app.Toast($"Error saving deck: {e.Message}"); return; }
+                SetCategory(DeckCategory.Mine, name);
+                _app.Toast($"Copied {source} to MY DECKS as {name}. Change it as you like.");
             });
         }
 

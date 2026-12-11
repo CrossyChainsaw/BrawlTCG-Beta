@@ -18,6 +18,8 @@ namespace BrawlTCG.UnityApp
 
         readonly Game _game;
         readonly Bot _bot;
+        /// <summary>Extreme: the learned bot. Null at other levels, and when its network can't be loaded (then the old Extreme logic plays).</summary>
+        readonly NeuralPlayer _brain;
         readonly System.Random _seeds = new System.Random();
         Task<GameCommand> _thinking;
         float _readyAt;
@@ -32,6 +34,11 @@ namespace BrawlTCG.UnityApp
             _game = game;
             Level = level;
             _bot = Bot.Create(level, botIndex, _seeds.Next());
+            if (level == Bot.Level.Extreme)
+            {
+                NeuralNet net = Brain.Net;
+                if (net != null) _brain = Brain.Player(net, botIndex, _seeds.Next());
+            }
         }
 
         public override Task<string> ReadLineAsync(int timeoutMs = 20000) => Task.FromResult<string>(null);
@@ -74,6 +81,13 @@ namespace BrawlTCG.UnityApp
             if (Time.unscaledTime < _readyAt) return;
 
             // The bot never sees your hand: in its copy your hand is redealt from the cards it hasn't seen.
+            if (_brain != null)
+            {
+                // The learned bot gets only what a player in its seat sees: your hand and deck are blanks.
+                Game view = _game.FairView(BotIndex, _seeds.Next());
+                _thinking = Task.Run(() => _brain.Decide(view));
+                return;
+            }
             Game snapshot = _game.CloneForSearch(_seeds.Next(), hideHandOf: 1 - BotIndex);
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Browsers have no worker threads: think on the main thread (a short pause while it searches).

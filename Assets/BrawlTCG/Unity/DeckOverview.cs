@@ -77,7 +77,7 @@ namespace BrawlTCG.UnityApp
             Theme.Label(t, _playableOnly ? "CHOOSE A DECK" : "ALL DECKS", 44, Theme.Text, 60, 26, 600, 60, display: true);
             string hint = _playableOnly
                 ? "Click a deck to play with it. Win against the bot in VS BOT to unlock more decks."
-                : "Click a deck to open it. Stars show how strong a deck is: four stars win 70%+ of games, three 60-70%, two 50-60%, one under 50%.";
+                : "Click a deck to open it. Stars show how strong a deck is: five stars win 80%+ of games, four 70-80%, three 60-70%, two 50-60%, one under 50%.";
             int extras = _extraOptions?.Count ?? 0;
             const float extraW = 240, extraGap = 14;
             Theme.Label(t, hint, 17, Theme.TextDim, 62, 86, extras > 0 ? OverviewW - 120 - extras * (extraW + extraGap) - 40 : 1100, 26);
@@ -226,7 +226,7 @@ namespace BrawlTCG.UnityApp
             name.raycastTarget = false;
             Theme.AddOutline(name, 2, 0.8f);
 
-            // Stars on the front plate's top edge: how strong the deck is (1-4, from its win rate).
+            // Stars on the front plate's top edge: how strong the deck is (1-5, from its win rate).
             if (deck.Premade != null)
             {
                 int stars = deck.Premade.Stars;

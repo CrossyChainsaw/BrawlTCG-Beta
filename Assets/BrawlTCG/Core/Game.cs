@@ -132,6 +132,7 @@ namespace BrawlTCG.Core
                 if ((mask & (1 << i)) == 0 || player.Deck.Count == 0) continue;
                 Card drawn = player.Deck[player.Deck.Count - 1]; // top of the deck is the last element
                 player.Deck.RemoveAt(player.Deck.Count - 1);
+                if (player.TakesCopies) drawn = drawn.CopyForTake(player);
                 replaced.Add(player.Hand[i]);
                 player.Hand[i] = drawn;
             }
@@ -1151,6 +1152,7 @@ namespace BrawlTCG.Core
         public void TakeFromDeck(Player player, Card card)
         {
             if (!player.Deck.Remove(card)) return;
+            if (player.TakesCopies) card = card.CopyForTake(player);
             AddCardToHand(player, card);
             ShuffleDeck(player);
         }
@@ -1159,6 +1161,7 @@ namespace BrawlTCG.Core
         public void ReturnFromDiscard(Player player, LegendCard legend)
         {
             if (!player.DiscardPile.Remove(legend)) return;
+            if (player.TakesCopies) legend = (LegendCard)legend.CopyForTake(player);
             legend.ResetForReturn();
             legend.RevivedBy = EffectContext.Current ?? "Unknown";
             AddCardToHand(player, legend);
