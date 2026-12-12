@@ -166,8 +166,10 @@ namespace BrawlTCG.Core
         }
 
         // ───────────── Leaves From the Vine ─────────────
-        // Like Silent Galaxy, but for every legend: no one deals damage with attacks, and every legend heals at the
-        // start of each turn, after being cured of stun, freeze, burn and bleeding. Leaving uses Silent Galaxy's "everyone can attack again".
+        // No damage between the players: no legend can deal damage with attacks, no hexes, attacks or battle cards can be
+        // used on enemy legends (Game.LeavesInPlay), and legends' start-of-turn and while-in-play abilities are off (Game.AbilitiesOff: Bats don't
+        // grow). Every legend heals at the start of each turn, after being cured of stun, freeze, burn and bleeding.
+        // Leaving uses Silent Galaxy's "everyone can attack again".
 
         public const int LeavesFromTheVineId = 111;
         const int LeavesHeal = 1;
@@ -177,7 +179,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) => DisableAllAttacks(game));
 
         public static readonly Effect LeavesFromTheVine_WhilePlay = new Effect(
-            "No legend can deal damage",
+            "No legend can deal damage. Nothing can be done to enemy legends, and legends' start-of-turn and while-in-play abilities are off",
             (target, card, game, played) =>
             {
                 if (target is LegendCard legend) legend.CanAttack = false;
@@ -388,7 +390,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetOpponent(card.Owner).PlayingField.ToList())
-                    if (!Game.IgnoresBattleCard(legend, card)) legend.TakeHit(FireballsDamage);
+                    if (!game.IgnoresBattleCard(legend, card)) legend.TakeHit(FireballsDamage);
             });
 
         /// <summary>Abracadabra: one of your legends goes back to your hand with every card on it.</summary>
@@ -453,16 +455,31 @@ namespace BrawlTCG.Core
 
         // ───────────── Bats ─────────────
         /// <summary>
-        /// Bats: on its owner's turns (a start-turn effect only runs then) its power and max health double. Damage it
-        /// has taken stays taken: the health it gains equals its max health.
+        /// Bats: on its owner's turns (a start-turn effect only runs then) its power and its current health double.
+        /// Health doubled past its max health raises the max to match, so a hurt Bat grows from what it has left. Power,
+        /// health and max health stop at <see cref="BatsMax"/>. Held by Mako's Reef (max health 1): only the max it gets
+        /// back afterwards doubles.
         /// </summary>
+        public const int BatsMax = 999;
+
         public static readonly Effect Bats_StartTurn = new Effect(
             "On your turn, this legend's power and health double",
             (target, card, game, played) =>
             {
                 if (!(card is LegendCard legend)) return;
-                legend.ModifyStat(Stat.Power, Math.Max(0, legend.Power));
-                legend.ModifyStat(Stat.Health, Math.Max(0, legend.ReefSavedMaxHP ?? legend.BaseHealth));
+                legend.ModifyStat(Stat.Power, Math.Max(0, Math.Min(legend.Power, BatsMax - legend.Power)));
+                if (legend.HeldByReef)
+                {
+                    int saved = legend.ReefSavedMaxHP.Value;
+                    legend.ModifyStat(Stat.Health, Math.Max(0, Math.Min(saved, BatsMax - saved)));
+                    return;
+                }
+                if (legend.CurrentHP <= 0) return;
+                int now = legend.CurrentHP, doubled = Math.Min(BatsMax, 2 * now);
+                if (doubled <= now) return;
+                int raise = Math.Max(0, doubled - legend.BaseHealth);
+                if (raise > 0) legend.ModifyStat(Stat.Health, raise); // max and current both go up
+                legend.GainHealth(doubled - legend.CurrentHP);
             });
 
         // ───────────── Stalker ─────────────
@@ -618,7 +635,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    if (!Game.IgnoresBattleCard(legend, card)) legend.SetHealth(1);
+                    if (!game.IgnoresBattleCard(legend, card)) legend.SetHealth(1);
             });
 
         public static readonly Effect CursedKunai = new Effect(
@@ -634,7 +651,7 @@ namespace BrawlTCG.Core
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.InactivePlayer.PlayingField)
-                    if (!Game.IgnoresBattleCard(legend, card)) legend.Freeze();
+                    if (!game.IgnoresBattleCard(legend, card)) legend.Freeze();
             });
 
         /// <summary>Tombstone (#46): the targeted opposing legend is eliminated, whatever its HP.</summary>
@@ -646,16 +663,16 @@ namespace BrawlTCG.Core
                     legend.LoseHealth(Math.Max(1, legend.CurrentHP));
             });
 
-        public const int FalloutDamage = 100;
+        public const int FalloutDamage = 999;
 
-        /// <summary>Fallout (the battle card, and Final Form Petra when eliminated): a hit of 100 damage on every legend on
+        /// <summary>Fallout (the battle card, and Final Form Petra when eliminated): a hit of 999 damage on every legend on
         /// the board, both sides. Armor blocks it like a hit from an attack (and loses 1).</summary>
         public static readonly Effect Fallout = new Effect(
             $"Deal {FalloutDamage} damage to every legend",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in game.GetAllLegendsOnPlayingField())
-                    if (!Game.IgnoresBattleCard(legend, card)) legend.TakeHit(FalloutDamage);
+                    if (!game.IgnoresBattleCard(legend, card)) legend.TakeHit(FalloutDamage);
             });
 
         /// <summary>Superfan Brynn: your legends that use a Spear or an Axe get the card's boost, then craft a random Spear and a random Axe.</summary>
@@ -703,13 +720,14 @@ namespace BrawlTCG.Core
                 if (target is LegendCard legend) legend.CureStatuses();
             });
 
-        /// <summary>Serene Night: your legends in play heal to full HP and are immune (see <see cref="LegendCard.IsProtected"/>) until your next turn.</summary>
+        /// <summary>Serene Night: your legends in play are cured of every status effect, heal to full HP and are immune (see <see cref="LegendCard.IsProtected"/>) until your next turn.</summary>
         public static readonly Effect SereneNight = new Effect(
-            "Your legends heal to full health. Until your next turn, they can't lose health and are immune to enemy attacks, hexes and battle cards",
+            "Your legends are cured and heal to full health. Until your next turn, they can't lose health and are immune to enemy attacks, hexes and battle cards",
             (target, card, game, played) =>
             {
                 foreach (LegendCard legend in card.Owner.PlayingField)
                 {
+                    legend.CureStatuses();
                     legend.GainHealth(Math.Max(0, legend.BaseHealth - legend.CurrentHP));
                     legend.IsProtected = true;
                 }

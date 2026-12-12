@@ -102,7 +102,7 @@ static partial class Program
                 if (g.ChoosingStartingHands) { g.TryApply(GameCommand.RedrawStartingHand(who, rng.Next(128))); continue; }
                 string before = g.StateFingerprint();
                 List<GameCommand> all = NeuralPlayer.Moves(g);
-                foreach (GameCommand old in Bot.LegalMoves(g)) if (!all.Any(m => m.Serialize() == old.Serialize())) if (Interlocked.Increment(ref missing) < 6) Console.WriteLine($"missing {old} ({(old.HandIndex >= 0 ? g.ActivePlayer.Hand[old.HandIndex].Name : "")})");
+                foreach (GameCommand old in Bot.LegalMoves(g)) if (!(old.Type == CommandType.PlayStage && g.ActivePlayer.Hand[old.HandIndex] is StageCard same && NeuralPlayer.SameStageAgain(g, g.ActivePlayer, same)) && !all.Any(m => m.Serialize() == old.Serialize())) if (Interlocked.Increment(ref missing) < 6) Console.WriteLine($"missing {old} ({(old.HandIndex >= 0 ? g.ActivePlayer.Hand[old.HandIndex].Name : "")})");
                 // Against the normal engine: a full copy and a fast copy of it, as long as nothing random happens.
                 {
                     Game full = g.CloneForSearch(rng.Next()), fast = full.FastClone(rng.Next());
@@ -161,6 +161,32 @@ static partial class Program
             }
         });
         Console.WriteLine($"{positions} positions, {moves} moves, {engine} against the engine: {bad} differences, {leaks} leaks ({decoys} decoys the raw match would give away), {missing} bot moves missing");
+        // Match records (the player's games against the bot) replay to the very same match.
+        int records = 0, wrong = 0;
+        string tmp = Path.Combine(Path.GetTempPath(), "rlsim-record.txt");
+        for (int gi = 0; gi < 40; gi++)
+        {
+            var rng = new Random(9000 + gi);
+            var start = new Game("A", DeckRules.Shuffle(TrainDecks.Pick(rng), rng), "B", DeckRules.Shuffle(TrainDecks.Pick(rng), rng), rng.Next()) { StartingHandRedraw = true };
+            MatchRecord rec = MatchRecord.Begin(start, 1);
+            start.Applied += rec.Moves.Add;
+            start.Start();
+            var bots = new[] { Bot.Create(Bot.Level.Normal, 0, gi), Bot.Create(Bot.Level.Normal, 1, gi) };
+            for (int st = 0; st < 3000 && !start.IsOver; st++)
+            {
+                int who = Mover(start);
+                GameCommand c = start.ChoosingStartingHands ? GameCommand.RedrawStartingHand(who, rng.Next(128)) : bots[who].Decide(start.CloneForSearch(rng.Next(), 1 - who));
+                if (c == null || start.TryApply(c) != null) start.TryApply(start.ChoosingStartingHands ? GameCommand.RedrawStartingHand(who, 0) : GameCommand.EndTurn(who));
+            }
+            rec.Winner = start.Winner?.Index ?? -1;
+            rec.Save(tmp);
+            if (Arg("records") is string keep) { Directory.CreateDirectory(keep); rec.Save(Path.Combine(keep, $"test{gi}.txt")); }
+            Game again = MatchRecord.Load(tmp).ReplayTo(int.MaxValue);
+            records++;
+            if (again == null || again.StateFingerprint() != start.StateFingerprint()) wrong++;
+        }
+        File.Delete(tmp);
+        Console.WriteLine($"{records} recorded matches replayed: {wrong} different");
         return bad + leaks > 0 ? 1 : 0;
     }
 
@@ -192,7 +218,7 @@ static partial class Program
 
     // ───────────── boot / gen: games for training ─────────────
 
-    sealed class Step { public Samples.Position Position; public double Value; public bool NewTurn; }
+    sealed class Step { public Samples.Position Position; public double Value; public bool NewTurn; public double Planned = -1; }
 
     /// <summary>
     /// Plays games and writes positions with their targets. Every position a player sees after one of its own moves (and
@@ -205,7 +231,17 @@ static partial class Program
         double temperature = Num("temp", 0.15), epsilon = Num("eps", 0.02), keep = Num("keep", 0.35), lambda = Num("lambda", 0.85);
         NeuralNet net = bots ? null : LoadNet(Arg("net"));
         NeuralNet[] past = (Arg("past") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(LoadNet).ToArray();
-        double pastShare = Num("pastshare", 0.2), botShare = Num("botshare", 0.05);
+        double pastShare = Num("pastshare", 0.2), botShare = Num("botshare", 0.05), shortShare = Num("short", 0);
+        TrainDecks.StallShare = Num("stall", 0.12);
+        // The player's own matches against the bot (saved by the game in BotGames): some games start partway through one.
+        List<MatchRecord> human = HumanGames(Arg("human"));
+        double humanShare = human.Count > 0 ? Num("humanshare", 0.15) : 0;
+        // Games with lookahead: both sides plan their turns the way the real bot does (cheaper settings), and what the
+        // plan expects becomes the target the network learns, so it learns to see what the lookahead sees.
+        double searchShare = net == null ? 0 : Num("searchshare", 0);
+        string[] searchOptions = (Arg("search") ?? "TurnsAhead=1,Worlds=4,Lines=4,Beam=4,JudgeWeight=4,MaxMilliseconds=300").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        double searchExplore = Num("searchexplore", 0.08), planWeight = Num("planweight", 0.5);
+        long searchGames = 0;
         int tries = Int("tries", 4);
         var all = new Samples();
         long turns = 0, capped = 0, firstWins = 0, steps = 0;
@@ -213,11 +249,33 @@ static partial class Program
         Parallel.For(0, games, Cores, gi =>
         {
             var rng = new Random(HashCode.Combine(seed0, gi));
-            Game g = NewGame(TrainDecks.Pick(rng), TrainDecks.Pick(rng), rng);
+            List<GameCommand> script = null;
+            Game g;
+            if (rng.NextDouble() < humanShare)
+            {
+                MatchRecord rec = human[rng.Next(human.Count)];
+                g = rec.NewGame();
+                script = rec.Moves.Take(rng.Next(rec.Moves.Count + 1)).ToList();
+            }
+            else g = NewGame(TrainDecks.Pick(rng), TrainDecks.Pick(rng), rng);
+            int scripted = 0;
+            GameCommand Scripted() => script != null && scripted < script.Count ? script[scripted++] : null;
+            // Some games start with thin decks, so that running out of cards (how stall decks win) is often close.
+            if (script == null && rng.NextDouble() < shortShare)
+            {
+                int cut = 10 + rng.Next(26);
+                foreach (Player pl in g.Players) for (int k = 0; k < cut && pl.Deck.Count > 3; k++) pl.Deck.RemoveAt(rng.Next(pl.Deck.Count));
+            }
             var ai = new NeuralPlayer[2];
             var bot = new Bot[2];
             var learns = new[] { true, true };
+            bool searching = !bots && rng.NextDouble() < searchShare;
             if (bots) for (int i = 0; i < 2; i++) bot[i] = Bot.Create(rng.Next(4) == 0 ? Bot.Level.Normal : Bot.Level.Easy, i, rng.Next());
+            else if (searching)
+            {
+                Interlocked.Increment(ref searchGames);
+                for (int i = 0; i < 2; i++) { ai[i] = new NeuralPlayer(net, i, rng.Next()) { RandomTries = tries, RedrawTries = 4 }; ConfigureSearch(ai[i], searchOptions); }
+            }
             else
             {
                 for (int i = 0; i < 2; i++) ai[i] = new NeuralPlayer(net, i, rng.Next()) { RandomTries = tries, RedrawTries = 4 };
@@ -247,15 +305,28 @@ static partial class Program
                 GameCommand cmd;
                 if (g.ChoosingStartingHands)
                 {
-                    cmd = rng.Next(8) == 0 ? GameCommand.RedrawStartingHand(who, rng.Next(128))
+                    cmd = Scripted() ?? (rng.Next(8) == 0 ? GameCommand.RedrawStartingHand(who, rng.Next(128))
                         : ai[who] != null ? GameCommand.RedrawStartingHand(who, ai[who].ChooseRedraw(g.FairView(who, rng.Next())))
-                        : bot[who].Decide(g.CloneForSearch(rng.Next(), 1 - who));
-                    if (g.TryApply(cmd) != null) g.TryApply(GameCommand.RedrawStartingHand(who, 0));
+                        : bot[who].Decide(g.CloneForSearch(rng.Next(), 1 - who)));
+                    if (g.TryApply(cmd) != null) { script = null; g.TryApply(GameCommand.RedrawStartingHand(who, 0)); }
                     if (!g.ChoosingStartingHands) Record(1, true);
                     continue;
                 }
                 if (g.TurnNumber != lastTurn) { lastTurn = g.TurnNumber; Record(who, true); }
-                if (ai[who] != null) cmd = ai[who].Sample(g.FairView(who, rng.Next()), rng, temperature, epsilon);
+                if (Scripted() is GameCommand played)
+                {
+                    // The player's match, as it was played. A move that no longer fits (rules changed) ends the script.
+                    if (g.TryApply(played) == null) { Record(who, g.ActiveIndex != who); continue; }
+                    script = null;
+                }
+                if (searching)
+                {
+                    // Mostly the planned move; now and then a sampled one, so games don't all go the same way.
+                    int plans = ai[who].Plans;
+                    cmd = rng.NextDouble() < searchExplore ? ai[who].Sample(g.FairView(who, rng.Next()), rng, temperature, epsilon) : ai[who].Decide(g.FairView(who, rng.Next()));
+                    if (ai[who].Plans != plans && chain[who].Count > 0) { Step at = chain[who][chain[who].Count - 1]; at.Value = at.Planned = ai[who].PlanValue; }
+                }
+                else if (ai[who] != null) cmd = ai[who].Sample(g.FairView(who, rng.Next()), rng, temperature, epsilon);
                 else if (rng.NextDouble() < (bots ? 0.08 : 0.02)) { List<GameCommand> m = NeuralPlayer.Moves(g); cmd = m[rng.Next(m.Count)]; }
                 else cmd = bot[who].Decide(g.CloneForSearch(rng.Next(), 1 - who));
                 if (cmd == null || g.TryApply(cmd) != null) g.TryApply(GameCommand.EndTurn(who));
@@ -274,7 +345,9 @@ static partial class Program
                 for (int i = chain[p].Count - 1; i >= 0; i--)
                 {
                     Step s = chain[p][i];
-                    if (s.Position != null) { s.Position.Target = (float)ret; s.Position.Outcome = (float)outcome; done.Add(s.Position); }
+                    // A position the lookahead planned from learns half from what the plan expected.
+                    double target = s.Planned >= 0 ? (1 - planWeight) * ret + planWeight * s.Planned : ret;
+                    if (s.Position != null) { s.Position.Target = (float)target; s.Position.Outcome = (float)outcome; done.Add(s.Position); }
                     // Crossing a turn mixes in the network's own opinion; inside a turn little has happened, so less.
                     double l = bots ? 1 : s.NewTurn ? lambda : 0.97;
                     ret = (1 - l) * s.Value + l * ret;
@@ -283,8 +356,23 @@ static partial class Program
             lock (all) foreach (Samples.Position p in done) all.Add(p);
         });
         all.Save(Arg("out"));
-        Console.WriteLine($"{games} games in {sw.Elapsed.TotalSeconds:F0}s ({games / sw.Elapsed.TotalSeconds:F0}/s), {all.Count} positions, {turns / (double)games:F1} turns, {steps / (double)games:F0} moves, first player wins {100.0 * firstWins / games:F1}%, {capped} capped");
+        Console.WriteLine($"{games} games in {sw.Elapsed.TotalSeconds:F0}s ({games / sw.Elapsed.TotalSeconds:F0}/s), {all.Count} positions, {turns / (double)games:F1} turns, {steps / (double)games:F0} moves, first player wins {100.0 * firstWins / games:F1}%, {capped} capped" + (searchGames > 0 ? $", {searchGames} with lookahead" : ""));
         return 0;
+    }
+
+    /// <summary>The recorded matches in a folder that still replay under today's rules.</summary>
+    static List<MatchRecord> HumanGames(string dir)
+    {
+        var list = new List<MatchRecord>();
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return list;
+        int broken = 0;
+        foreach (string f in Directory.GetFiles(dir, "*.txt"))
+        {
+            MatchRecord r = MatchRecord.Load(f);
+            if (r != null && r.ReplayTo(r.Moves.Count) != null) list.Add(r); else broken++;
+        }
+        Console.Error.WriteLine($"player games: {list.Count}" + (broken > 0 ? $" ({broken} no longer replay)" : ""));
+        return list;
     }
 
     // ───────────── duel: who is stronger ─────────────

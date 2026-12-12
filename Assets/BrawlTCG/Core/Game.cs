@@ -28,8 +28,18 @@ namespace BrawlTCG.Core
         public Player ActivePlayer => _players[ActiveIndex];
         public Player InactivePlayer => _players[1 - ActiveIndex];
         public Random Rng { get; }
+        /// <summary>The seed the match was made with (0 for search copies): with both decks and the moves, it replays the match (<see cref="MatchRecord"/>).</summary>
+        public int Seed { get; }
+        /// <summary>Every move the match accepted, in order. Search copies don't carry it over.</summary>
+        public event Action<GameCommand> Applied;
 
         public StageCard ActiveStage { get; private set; }
+        /// <summary>Leaves From the Vine is in play: no damage between the players. No attacks, hexes or battle cards on
+        /// enemy legends, and legends' start-of-turn and while-in-play abilities are off ("when played" and "when eliminated" still work).</summary>
+        public bool LeavesInPlay => ActiveStage?.Id == EffectCatalogue.LeavesFromTheVineId;
+        /// <summary>A legend's start-of-turn and while-in-play abilities are off: frozen, a decoy, or under Leaves From the Vine.</summary>
+        public bool AbilitiesOff(LegendCard legend) => legend.IsFrozen || legend.IsImposter || LeavesInPlay;
+        public const string LeavesReason = "Leaves From the Vine: nothing can be done to enemy legends";
         public Player ActiveStageOwner { get; private set; }
         /// <summary>The Workshop stage turns this off ("instead of drawing a card, craft a random card").</summary>
         public bool DrawCardStartTurn { get; set; } = true;
@@ -61,6 +71,7 @@ namespace BrawlTCG.Core
         public Game(string name0, IList<int> deck0, string name1, IList<int> deck1, int seed)
         {
             Rng = new Random(seed);
+            Seed = seed;
             _players = new[] { new Player(0, name0), new Player(1, name1) };
             FillDeck(_players[0], deck0);
             FillDeck(_players[1], deck1);
@@ -165,13 +176,14 @@ namespace BrawlTCG.Core
             bool drew = p.Hand.Count > handBefore;
             if (drew) p.NoDrawStreak = 0; // before the stage, so a missed Space Time draw still counts in the streak
 
-            // Legends before the stage, so Bats have grown by the time Mustafar burns them. Frozen or a decoy: abilities off.
-            foreach (LegendCard legend in p.PlayingField.ToList())
-                if (legend.StartTurnEffect != null && !legend.IsFrozen && !legend.IsImposter)
-                    legend.StartTurnEffect.Invoke(null, legend, this, legend);
-
+            // The stage before the legends: a legend the stage cures (Leaves From the Vine melts a freeze) uses its ability
+            // this turn, and one the stage kills (Atlantis, Mustafar) doesn't. Frozen or a decoy: abilities off.
             if (ActiveStage?.StartTurnEffect != null)
                 ActiveStage.StartTurnEffect.Invoke(p.PlayingField.ToList(), ActiveStage, this, ActiveStage);
+
+            foreach (LegendCard legend in p.PlayingField.ToList())
+                if (legend.StartTurnEffect != null && !AbilitiesOff(legend) && legend.CurrentHP > 0)
+                    legend.StartTurnEffect.Invoke(null, legend, this, legend);
 
             // No card this turn (full hand or empty deck): lose HP. The Workshop's craft counts as getting a card.
             // Space Time's extra draw handles its own miss (see DrawOrLoseHealth).
@@ -295,6 +307,7 @@ namespace BrawlTCG.Core
                             LegendCard aimed = AnyLegendTarget(me, cmd.TargetIndex);
                             if (aimed == null) return "Choose a legend.";
                             if (IsImmuneTo(me, aimed)) return ImmuneReason;
+                            if (LeavesInPlay && aimed.Owner != me) return LeavesReason;
                             return IsWanted(aimed) ? "That legend is already Wanted." : null;
                         }
                         case AttackMode.Player when cmd.Freeze:
@@ -378,7 +391,7 @@ namespace BrawlTCG.Core
                         return "This legend is frozen: nothing can be played on it.";
                     LegendCard aimed = side.PlayingField[cmd.TargetIndex];
                     if (IsImmuneTo(me, aimed)) return ImmuneReason;
-                    if (IgnoresBattleCard(aimed, battle)) return $"{aimed.Name} isn't affected by enemy battle cards.";
+                    if (IgnoresBattleCard(aimed, battle)) return LeavesInPlay ? LeavesReason : $"{aimed.Name} isn't affected by enemy battle cards.";
                     if (battle.WhenPlayedEffect == EffectCatalogue.BetaCupcake
                             && !(aimed.IsStunned || aimed.IsFrozen || aimed.IsBurned || aimed.IsBleeding))
                         return "This legend has no status effect to cure.";
@@ -400,6 +413,7 @@ namespace BrawlTCG.Core
             if (error != null) return error;
             Execute(cmd);
             ApplyStageRules();
+            Applied?.Invoke(cmd);
             return null;
         }
 
@@ -623,7 +637,7 @@ namespace BrawlTCG.Core
             ResolveDeaths();
             foreach (LegendCard legend in GetAllLegendsOnPlayingField())
             {
-                if (!legend.OnPlayingField || legend.IsFrozen || legend.IsImposter) continue; // frozen: abilities off
+                if (!legend.OnPlayingField || AbilitiesOff(legend)) continue; // frozen, decoy, Leaves: abilities off
                 legend.WhileInPlayEffect?.Invoke(null, legend, this, playedCard);
                 foreach (Effect granted in legend.GrantedEffects.ToList())
                     granted.Invoke(null, legend, this, playedCard);
@@ -668,6 +682,7 @@ namespace BrawlTCG.Core
                     : "There is nothing to attack.";
             }
             AttackMode mode = GetAttackMode(legend, attack);
+            if ((mode == AttackMode.EnemyLegend || mode == AttackMode.AllEnemies) && LeavesInPlay) return LeavesReason;
             if ((mode == AttackMode.EnemyLegend || mode == AttackMode.AllEnemies) && InactivePlayer.PlayingField.All(l => l.IsProtected))
                 return "Serene Night: the enemy legends are immune.";
             return null;
@@ -760,9 +775,9 @@ namespace BrawlTCG.Core
         /// Stalker: enemy battle cards don't affect it, targeted (Snowball, Tombstone...) or not (Fireballs, Ymir's
         /// Breath, Death's Hour, Fallout). Its own player's cards still do. Frozen or a decoy: abilities off.
         /// </summary>
-        public static bool IgnoresBattleCard(LegendCard legend, Card card) =>
+        public bool IgnoresBattleCard(LegendCard legend, Card card) =>
             card is BattleCard && card.Owner != null && legend.Owner != card.Owner
-            && legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && !legend.IsFrozen && !legend.IsImposter;
+            && (LeavesInPlay || legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && !AbilitiesOff(legend));
 
         public AttackMode GetAttackMode(LegendCard legend, Attack attack)
         {
@@ -847,7 +862,7 @@ namespace BrawlTCG.Core
                 if (defaultMask != 0) chosenBurns = MaskedStack(legend, defaultMask);
                 ThrownWeapons = chosenBurns ?? new List<WeaponCard>();
             }
-            if (legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && GetAttackMode(legend, attack) == AttackMode.EnemyLegend)
+            if (legend.HasAbility(EffectCatalogue.Stalker_WhileInPlay) && !AbilitiesOff(legend) && GetAttackMode(legend, attack) == AttackMode.EnemyLegend)
                 Stalk(legend, enemy.PlayingField[targetIndex]);
             try
             {
@@ -859,7 +874,7 @@ namespace BrawlTCG.Core
             }
             // Bounty Hunter: an Essence card and a random battle card for every Wanted enemy legend this attack killed
             // (a revealed decoy doesn't count). Deaths aren't resolved yet, so the legends still hold their Wanted card.
-            if (legend.HasAbility(EffectCatalogue.BountyHunter_WhileInPlay) && !legend.IsImposter)
+            if (legend.HasAbility(EffectCatalogue.BountyHunter_WhileInPlay) && !AbilitiesOff(legend))
             {
                 int kills = enemy.PlayingField.Count(l => l.CurrentHP <= 0 && l.OnPlayingField && !l.IsImposter && IsWanted(l));
                 if (kills > 0)
@@ -1144,7 +1159,7 @@ namespace BrawlTCG.Core
 
         /// <summary>Locked by a Mastermind other than <paramref name="except"/> (whose own "when played" Matrix still goes through).</summary>
         bool StageLockedBesides(LegendCard except) =>
-            _players.Any(p => p.PlayingField.Any(l => l != except && l.HasAbility(EffectCatalogue.StageLock_WhileInPlay) && !l.IsFrozen && !l.IsImposter));
+            _players.Any(p => p.PlayingField.Any(l => l != except && l.HasAbility(EffectCatalogue.StageLock_WhileInPlay) && !AbilitiesOff(l)));
 
         public const string StageLockedReason = "The stage is locked: it can't be changed";
 

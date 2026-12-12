@@ -36,6 +36,11 @@ namespace BrawlTCG.Core
             public bool Random;
         }
 
+        /// <summary>Training: how many turn plans were made so far, and what the last one thought of its chances (the
+        /// played-out replies mixed with the network's own judgement), a better estimate than the network alone.</summary>
+        public int Plans { get; private set; }
+        public double PlanValue { get; private set; }
+
         readonly List<(GameCommand move, long before)> _plan = new List<(GameCommand, long)>();
         int _planTurn = -1;
 
@@ -56,7 +61,9 @@ namespace BrawlTCG.Core
             List<Node> lines = TurnLines(view);
             if (lines.Count == 0) return GameCommand.EndTurn(Me);
             Node best = lines[0];
+            PlanValue = best.Value;
             if (lines.Count > 1 && best.Value < 1) best = BestAgainstReplies(view, lines, clock);
+            Plans++;
 
             var path = new List<Node>();
             for (Node n = best; n.Parent != null; n = n.Parent) path.Add(n);
@@ -109,7 +116,9 @@ namespace BrawlTCG.Core
                 if (worlds == Worlds / 4 || worlds == Worlds / 2)
                     alive = alive.OrderByDescending(i => sum[i] + JudgeWeight * lines[i].Value).Take((alive.Count + 1) / 2).ToList();
             }
-            return lines[alive.OrderByDescending(i => sum[i] + JudgeWeight * lines[i].Value).First()];
+            int top = alive.OrderByDescending(i => sum[i] + JudgeWeight * lines[i].Value).First();
+            PlanValue = (sum[top] + JudgeWeight * lines[top].Value) / (worlds + JudgeWeight);
+            return lines[top];
         }
 
         /// <summary>Plays a line's last move and the turns after it in one possible world; the chance to win at the end.</summary>
