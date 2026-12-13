@@ -18,7 +18,15 @@ A new Extreme bot that learned the game by playing itself, eight Extreme decks t
 - **Magma Spear** costs 3 (was 2) and sets the target on fire.
 - **Owl Spirit** costs 3 (was 4) and is 4/4 (was 5/5).
 - **Scythe Forever** crafts 2 Scythes (was 3).
+- **Bats** can't go past 999 power or health. When their health doubles past max health, max health rises with it.
+- **Leaves From the Vine:** nothing can be done to the enemy's legends (no attacks, hexes or battle cards), and every legend's start-of-turn and while-in-play abilities are off. When-played and when-eliminated abilities still work.
+- **Fallout** and **Final Form Petra** deal 999 damage (was 100).
+- **Serene Night** also cures your legends.
 - **Fireballs** and **Ymir's Breath** can't be played when the opponent has no legends on the field.
+
+### Gameplay
+
+- A **stage's start-of-turn effect** now happens before your legends' start-of-turn effects. Legends it eliminates skip theirs.
 
 ### Decks
 
