@@ -177,9 +177,9 @@ namespace BrawlTCG.Core
             int hp = Math.Max(0, l.CurrentHP);
             v[o++] = Math.Min(hp, 60) / 10f;
             v[o++] = Math.Min(hp, 5) / 5f;
-            v[o++] = Math.Min(l.BaseHealth, 60) / 10f;
+            v[o++] = Math.Max(0, Math.Min(l.BaseHealth, 60)) / 10f;
             v[o++] = Math.Max(-10, Math.Min(l.Power, 60)) / 10f;
-            v[o++] = Math.Min(l.Armor, 6) / 3f;
+            v[o++] = Math.Max(0, Math.Min(l.Armor, 6)) / 3f;
             v[o++] = l.IsBurned ? 1 : 0;
             v[o++] = l.IsBleeding ? 1 : 0;
             v[o++] = l.IsStunned ? 1 : 0;
@@ -194,7 +194,7 @@ namespace BrawlTCG.Core
             v[o++] = shards / 2f;
             v[o++] = granted;
             v[o++] = l.SwappedByTemple ? 1 : 0;
-            v[o++] = l.HeldByReef ? Math.Min(60, l.ReefSavedMaxHP.Value) / 10f : 0;
+            v[o++] = l.HeldByReef ? Math.Max(0, Math.Min(60, l.ReefSavedMaxHP.Value)) / 10f : 0;
             v[o + (int)l.Element] = 1; o += 7;
             v[o++] = total / 4f;
             v[o++] = one / 3f;

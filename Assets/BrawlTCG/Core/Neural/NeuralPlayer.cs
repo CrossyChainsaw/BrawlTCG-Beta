@@ -183,10 +183,15 @@ namespace BrawlTCG.Core
 
         // ───────────── Moves ─────────────
 
+        /// <summary>Playing again the stage you already have in play only throws a card away: every stage's "when played"
+        /// and "when discarded" undo each other (or worse, Sozin's Comet leaving kills legends before it comes back).</summary>
+        public static bool SameStageAgain(Game game, Player me, StageCard st) =>
+            game.ActiveStage != null && game.ActiveStage.Id == st.Id && game.ActiveStageOwner == me;
+
         /// <summary>
         /// Every sensible legal move of the active player, ending the turn included, without duplicates. More than
         /// <see cref="Bot.LegalMoves"/>: every pick for Headmaster, Shooting Star and Afterlife, more weapon burns, two
-        /// kinds of tiles (next to the others or apart), and paid discards when the hand is nearly full.
+        /// kinds of tiles (next to the others or apart), and paid discards when the hand is nearly full. Never the stage already in play (<see cref="SameStageAgain"/>).
         /// </summary>
         public static List<GameCommand> Moves(Game game)
         {
@@ -206,7 +211,8 @@ namespace BrawlTCG.Core
                 switch (card)
                 {
                     case EssenceCard _: Add(GameCommand.PlayEssence(p, h)); break;
-                    case StageCard _: Add(GameCommand.PlayStage(p, h)); break;
+                    case StageCard st when !SameStageAgain(game, me, st): Add(GameCommand.PlayStage(p, h)); break;
+                    case StageCard _: break;
                     case LegendCard picker when picker.PicksFromDeck && me.Deck.Count > 0:
                         for (int d = 0; d < me.Deck.Count; d++)
                             if (!SeenBefore(me.Deck, d)) Add(GameCommand.PlayLegend(p, h, me.Deck[d].Id));

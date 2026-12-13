@@ -116,7 +116,7 @@ namespace BrawlTCG.Core
             Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Kor_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),
             Legend(7002, "Alpine Kaya", 4, Element.Arctic, "AlpineKaya", 2, 16, Weapon.Spear, Weapon.Bow, A(AC.Kaya_CraftSnowball, AC.Kaya_BuildASnowman)),
-            Legend(7003, "Owl Spirit", 4, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
+            Legend(7003, "Owl Spirit", 3, Element.Arctic, "OwlSpirit", 4, 4, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
             Legend(7004, "Snow Stalker", 6, Element.Arctic, "SnowStalker", 8, 20, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
 
             // Weapons
@@ -219,11 +219,11 @@ namespace BrawlTCG.Core
             new BattleCard(523, "Cursed Kunai", 3, "When Played: Craft a random Katars legend and a random Katars weapon", Element.Shadow, "CursedKunai", true, false, false, EC.CursedKunai, targetRequired: false),
             new BattleCard(524, "Ymir's Breath", 8, "When Played: Freeze all enemy legends", Element.Arctic, "YmirsBreath", true, false, false, EC.YmirsBreath, targetRequired: false),
             new BattleCard(525, "Cody Travis", 5, "When Played: An enemy legend's power becomes 0", Element.Wild, "finger", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.The_Finger),
-            new BattleCard(526, "Scythe Forever", 3, "When Played: Craft 3 random Scythe weapons", Element.Cosmic, "sandstorm", true, false, false, EC.ScytheForever, targetRequired: false),
+            new BattleCard(526, "Scythe Forever", 3, "When Played: Craft 2 random Scythe weapons", Element.Cosmic, "sandstorm", true, false, false, EC.ScytheForever, targetRequired: false),
             new BattleCard(527, "Did Shaw Win Yet?", 3, "When Played: Craft 2 copies of The Rock", Element.Wild, "shaw", true, false, false, EC.DidShawWinYet, targetRequired: false),
             new BattleCard(528, "Tombstone", 6, "When Played: Eliminate an enemy legend", Element.Shadow, "Tombstone", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.Tombstone),
             new BattleCard(529, "A-Oooooo", 6, "When Played: Give all your Wild legends +4 power", Element.Wild, "AOooooo", true, false, true, EC.BoostHealthAndPowerAllYourLegends, powerModifier: 4, healthModifier: 0, targetElements: new[] { Element.Wild }, multiTarget: true),
-            new BattleCard(530, "Fallout", 9, "When Played: Deal 100 damage to every legend", Element.Fire, "Fallout", true, false, false, EC.Fallout, targetRequired: false),
+            new BattleCard(530, "Fallout", 9, "When Played: Deal 999 damage to every legend", Element.Fire, "Fallout", true, false, false, EC.Fallout, targetRequired: false),
             new BattleCard(531, "Superfan Brynn", 4, "When Played: Give all your Spear and Axe legends +2/+2. Craft a random Spear and a random Axe", Element.Arctic, "Avatar_Superfan_Brynn", true, false, true, EC.SuperfanBrynn, powerModifier: 2, healthModifier: 2, targetRequired: false),
             new BattleCard(532, "Art Class", 3, "When Played: Craft 2 random legends that cost 2 or less", Element.Magic, "ArtClass", true, false, false, EC.ArtClass, targetRequired: false),
             new BattleCard(533, "Afterlife", 3, "When Played: Revive a legend of your choice: put it from your discard pile into your hand", Element.Shadow, "Afterlife", true, false, false, EC.Afterlife, picksFromDiscard: true),
@@ -236,7 +236,7 @@ namespace BrawlTCG.Core
             new BattleCard(EC.ShootingStarCardId, "Shooting Star", 4, "When Played: Choose a legend from your deck and put it in your hand, then shuffle your deck", Element.Cosmic, "ShootingStarCard", oneTimeUse: true, stackable: false, friendlyFire: true, whenPlayedEffect: EC.ShootingStar, picksFromDeck: true),
             new BattleCard(EC.ImposterId, "Imposter", 1, "When Played: Put a decoy on your field, disguised as a random legend you could have paid for. Your opponent sees a normal legend and the full cost being paid. It can't attack, its abilities are off, and any damage reveals and eliminates it", Element.Shadow, "Imposter", true, false, false, EC.Imposter, targetRequired: false),
             new BattleCard(537, "Snow Globe", 3, "When Played: Freeze an enemy legend", Element.Arctic, "SnowGlobe", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.SnowGlobe),
-            new BattleCard(544, "Serene Night", 6, "When Played: Your legends heal to full health. Until your next turn, they can't lose health and are immune to enemy attacks, hexes and battle cards", Element.Nature, "SereneNight", true, false, true, EC.SereneNight, targetRequired: false),
+            new BattleCard(544, "Serene Night", 6, "When Played: Your legends are cured and heal to full health. Until your next turn, they can't lose health and are immune to enemy attacks, hexes and battle cards", Element.Nature, "SereneNight", true, false, true, EC.SereneNight, targetRequired: false),
             new BattleCard(545, "The Test Lab", 3, "Play this on one of your legends. It gets a random While In Play effect", Element.Cosmic, "TestLab", oneTimeUse: false, stackable: true, friendlyFire: true, whenPlayedEffect: EC.TestLab),
             new BattleCard(EC.WantedId, "Intergalactic Outlaw", 3, "Play this on one of your legends. While a Wanted legend is in play, your opponent can only attack Wanted legends", Element.Wild, "Wanted", false, true, true),
         };

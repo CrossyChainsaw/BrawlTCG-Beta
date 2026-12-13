@@ -25,6 +25,10 @@ namespace BrawlTCG.UnityApp
         float _readyAt;
         int _lastTurn = -1;
         bool _disposed;
+        /// <summary>Extreme: the match, move by move, saved to persistentDataPath/BotGames when it ends, so the bot can
+        /// learn from the player's games (Tools/RL, rlsim gen --human).</summary>
+        MatchRecord _record;
+        bool _saved;
 
         public Bot.Level Level { get; }
         public int BotIndex => _bot.PlayerIndex;
@@ -38,7 +42,34 @@ namespace BrawlTCG.UnityApp
             {
                 NeuralNet net = Brain.Net;
                 if (net != null) _brain = Brain.Player(net, botIndex, _seeds.Next());
+#if !UNITY_WEBGL
+                _record = MatchRecord.Begin(game, botIndex);
+                game.Applied += OnApplied;
+#endif
             }
+        }
+
+        void OnApplied(GameCommand cmd)
+        {
+            _record.Moves.Add(cmd);
+            if (_game.IsOver) SaveRecord();
+        }
+
+        /// <summary>Saves the match once: when it ends, or when the player leaves it (an unfinished match still shows
+        /// the positions they play into).</summary>
+        void SaveRecord()
+        {
+            if (_record == null || _saved || _record.Moves.Count < 10) return;
+            _saved = true;
+            _game.Applied -= OnApplied;
+            _record.Winner = _game.IsOver && _game.Winner != null ? _game.Winner.Index : -1;
+            try
+            {
+                string dir = System.IO.Path.Combine(Application.persistentDataPath, "BotGames");
+                System.IO.Directory.CreateDirectory(dir);
+                _record.Save(System.IO.Path.Combine(dir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt"));
+            }
+            catch (Exception e) { Debug.LogWarning("Could not save the match record: " + e.Message); }
         }
 
         public override Task<string> ReadLineAsync(int timeoutMs = 20000) => Task.FromResult<string>(null);
@@ -46,7 +77,11 @@ namespace BrawlTCG.UnityApp
         /// <summary>The player's own moves: the bot reads the match itself, so there is nothing to send.</summary>
         public override bool Send(string line) => !_disposed;
 
-        public override void Dispose() => _disposed = true;
+        public override void Dispose()
+        {
+            SaveRecord();
+            _disposed = true;
+        }
 
         public override void Poll()
         {

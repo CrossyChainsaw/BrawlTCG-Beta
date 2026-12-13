@@ -79,6 +79,11 @@ class Shard:
         self.legends = g(take(m * legend, "<f2")).view(-1, int(legend))
         self.globals = g(take(n * globs, "<f2")).view(-1, int(globs))
         self.target = g(take(n, "<f4")); self.outcome = g(take(n, "<f4"))
+        for name in ("legends", "globals"):  # a number too big for half precision would ruin the network for good
+            v = getattr(self, name); bad = ~torch.isfinite(v)
+            if bad.any():
+                print(f"warning: {path}: {bad.sum().item()} numbers in {name} are not finite (columns {torch.nonzero(bad.any(0)).flatten().tolist()}), set to 0")
+                v[bad] = 0
         self.sparse_start = torch.cumsum(self.sparse_count, 0) - self.sparse_count
         self.legend_start = torch.cumsum(self.legend_count, 0) - self.legend_count
 
@@ -170,6 +175,13 @@ def main():
     p.add_argument("--passes", type=float, default=1.5, help="how often each new position is learned from, per iteration")
     p.add_argument("--lr", type=float, default=1e-3); p.add_argument("--lr-end", type=float, default=1.5e-4)
     p.add_argument("--lam", type=float, default=0.85); p.add_argument("--temp", type=float, default=0.2); p.add_argument("--temp-end", type=float, default=0.08)
+    p.add_argument("--stall", type=float, default=0.12, help="share of decks that stall under Leaves From the Vine")
+    p.add_argument("--short", type=float, default=0.12, help="share of games that start with thin decks (deck-out endgames)")
+    p.add_argument("--human", default=str(pathlib.Path.home() / "AppData/LocalLow/CrossyChainsaw/BrawlTCG/BotGames"),
+                   help="the player's matches against the Extreme bot, saved by the game: some games start partway through one")
+    p.add_argument("--human-share", type=float, default=0.15, help="share of games that start from the player's matches")
+    p.add_argument("--search-share", type=float, default=0.0, help="share of games where both sides plan with lookahead (much slower per game)")
+    p.add_argument("--plan-weight", type=float, default=0.5, help="how much a planned position learns from what the lookahead expected, next to the outcome")
     p.add_argument("--eval-every", type=int, default=5); p.add_argument("--init", help="checkpoint (.pt) to start from")
     p.add_argument("--check-every", type=int, default=10, help="early stopping: how often the network plays its older self")
     p.add_argument("--look-back", type=int, default=20, help="how many iterations older that self is")
@@ -228,7 +240,9 @@ def main():
         data = out / f"data{it}.bin"
         past = [str(out / f"net{i}.bin") for i in sorted({it - 4, it - 10, it - 20, it - 40, (it // 2)}) if 0 <= i < it - 1 and (out / f"net{i}.bin").exists()]
         info = sim("gen", "--net", out / f"net{it - 1}.bin", "--games", a.games, "--out", data, "--seed", 1000 + it,
-                   "--temp", f"{temp:.4f}", "--lambda", a.lam, "--past", ";".join(past))
+                   "--temp", f"{temp:.4f}", "--lambda", a.lam, "--past", ";".join(past),
+                   "--stall", a.stall, "--short", a.short, "--human", a.human, "--humanshare", a.human_share,
+                   "--searchshare", a.search_share, "--planweight", a.plan_weight)
         t1 = time.time()
         shard = Shard(data)
         fresh_loss, fresh_right = test(net, shard)

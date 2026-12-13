@@ -9,9 +9,15 @@ static class TrainDecks
     static readonly List<List<int>> Known = StarterDecks.Premade.Concat(StarterDecks.All).Select(s => s.Cards).ToList();
     static readonly Card[] Pool = CardCatalogue.All.Where(c => !(c is EssenceCard)).ToArray();
 
+    /// <summary>Decks that stall under Leaves From the Vine: long games, which the bot used to lose. Played more often.</summary>
+    static readonly List<List<int>> Stall = Known.Where(d => d.Contains(EffectCatalogue.LeavesFromTheVineId)).ToList();
+    public static double StallShare = 0; // set by gen only: the "unseen" test decks must stay the same
+
     public static List<int> Pick(Random rng)
     {
         double roll = rng.NextDouble();
+        if (roll < StallShare && Stall.Count > 0) return rng.Next(3) == 0 ? Mutate(Stall[rng.Next(Stall.Count)], rng) : Stall[rng.Next(Stall.Count)];
+        roll = rng.NextDouble();
         if (roll < 0.5) return Known[rng.Next(Known.Count)];
         if (roll < 0.85) return Mutate(Known[rng.Next(Known.Count)], rng);
         return Build(rng);

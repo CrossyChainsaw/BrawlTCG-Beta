@@ -36,6 +36,20 @@ cp work/patch/net60.bin ../../Assets/Resources/BrawlTCG/Bot/brain.bytes
 New or removed cards are carried over (`carry_over` in train.py): known cards keep what was learned, new ones start
 from the average card. Training stops by itself once it no longer beats its older self (`--min-gain`, `--patience`).
 
+## Learning from the player
+
+Every match against the Extreme bot is saved by the game (Windows: `%USERPROFILE%/AppData/LocalLow/CrossyChainsaw/BrawlTCG/BotGames`,
+one text file per match, see `MatchRecord`). `train.py` picks them up by itself (`--human`, `--human-share 0.15`): those games
+start partway through one of the player's matches, replayed move by move, and the bot plays on from there against
+itself, so it learns the positions the player steers into. Matches that no longer replay (the rules changed) are skipped.
+
+Lookahead: `--search-share 0.3` lets both sides of that share of games plan their turns like the real bot (cheap
+settings, `rlsim gen --search`), and a planned position learns half from what the plan expected (`--plan-weight 0.5`):
+the network learns to see what the lookahead sees. Those games are about 15 times slower.
+
+Long games: `--stall 0.12` plays the decks built on Leaves From the Vine more often, `--short 0.12` starts games with thin
+decks so that running out of cards is close.
+
 ## Tools
 
 - `rlsim duel --a X --b Y --pairs N [--decks premade|unseen|file] [--detail 1]`: X and Y are `Easy`..`Extreme` (the old
