@@ -116,7 +116,7 @@ namespace BrawlTCG.Core
             Legend(7000, "Snowman Kor", 4, Element.Arctic, "SnowmanKor", 0, 16, Weapon.Gauntlets, Weapon.Hammer, A(AC.Kor_Freeze), whenEliminated: EC.SnowmanKor_Snowball),
             Legend(7001, "Atlantean Ada", 2, Element.Arctic, "Atlantean_Ada", 2, 5, Weapon.Blasters, Weapon.Spear, A(AC.Blaster_Shot, AC.Spear_Stab, AC.Ada_SpawnAndPlayAtlantis)),
             Legend(7002, "Alpine Kaya", 4, Element.Arctic, "AlpineKaya", 2, 16, Weapon.Spear, Weapon.Bow, A(AC.Kaya_CraftSnowball, AC.Kaya_BuildASnowman)),
-            Legend(7003, "Owl Spirit", 4, Element.Arctic, "OwlSpirit", 5, 5, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
+            Legend(7003, "Owl Spirit", 3, Element.Arctic, "OwlSpirit", 4, 4, Weapon.Katars, null, A(AC.Owl_WingAttack, AC.Owl_IcicleThrow)),
             Legend(7004, "Snow Stalker", 6, Element.Arctic, "SnowStalker", 8, 20, Weapon.Spear, Weapon.Bow, A(AC.Spear_Stab, AC.Stalker_SnowArrow, AC.Stalker_SummonOwlSpirit)),
 
             // Weapons
@@ -219,7 +219,7 @@ namespace BrawlTCG.Core
             new BattleCard(523, "Cursed Kunai", 3, "When Played: Craft a random Katars legend and a random Katars weapon", Element.Shadow, "CursedKunai", true, false, false, EC.CursedKunai, targetRequired: false),
             new BattleCard(524, "Ymir's Breath", 8, "When Played: Freeze all enemy legends", Element.Arctic, "YmirsBreath", true, false, false, EC.YmirsBreath, targetRequired: false),
             new BattleCard(525, "Cody Travis", 5, "When Played: An enemy legend's power becomes 0", Element.Wild, "finger", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.The_Finger),
-            new BattleCard(526, "Scythe Forever", 3, "When Played: Craft 3 random Scythe weapons", Element.Cosmic, "sandstorm", true, false, false, EC.ScytheForever, targetRequired: false),
+            new BattleCard(526, "Scythe Forever", 3, "When Played: Craft 2 random Scythe weapons", Element.Cosmic, "sandstorm", true, false, false, EC.ScytheForever, targetRequired: false),
             new BattleCard(527, "Did Shaw Win Yet?", 3, "When Played: Craft 2 copies of The Rock", Element.Wild, "shaw", true, false, false, EC.DidShawWinYet, targetRequired: false),
             new BattleCard(528, "Tombstone", 6, "When Played: Eliminate an enemy legend", Element.Shadow, "Tombstone", oneTimeUse: true, stackable: false, friendlyFire: false, whenPlayedEffect: EC.Tombstone),
             new BattleCard(529, "A-Oooooo", 6, "When Played: Give all your Wild legends +4 power", Element.Wild, "AOooooo", true, false, true, EC.BoostHealthAndPowerAllYourLegends, powerModifier: 4, healthModifier: 0, targetElements: new[] { Element.Wild }, multiTarget: true),

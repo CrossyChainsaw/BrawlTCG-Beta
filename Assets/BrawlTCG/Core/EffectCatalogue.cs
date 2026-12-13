@@ -750,8 +750,8 @@ namespace BrawlTCG.Core
             });
 
         public static readonly Effect ScytheForever = new Effect(
-            "Craft 3 random Scythe weapons",
-            (target, card, game, played) => game.GenerateRandomWeaponCards(3, Weapon.Scythe));
+            "Craft 2 random Scythe weapons",
+            (target, card, game, played) => game.GenerateRandomWeaponCards(2, Weapon.Scythe));
 
         public static readonly Effect DidShawWinYet = new Effect(
             "Craft 2 copies of The Rock",

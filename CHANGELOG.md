@@ -2,20 +2,23 @@
 
 ## v1.20.0 Beta
 
-A new Extreme bot that learned the game by playing itself, seven Extreme decks to beat, and premade decks you can copy and change. **Can't play online with v1.19.x.**
+A new Extreme bot that learned the game by playing itself, eight Extreme decks to beat, and premade decks you can copy and change. **Can't play online with v1.19.x.**
 
 ### Extreme bot
 
 - **Extreme learned the game by playing itself.** It sees only what you see (your hand and deck stay hidden), plans its whole turn and thinks about your replies. It beats the old Extreme in about 70% of games.
-- **Seven Extreme decks**, the strongest when the new bot plays them: Scythe 2, Silent Starfall, Gauntlets 1, Endless Vigil, Chaos Workshop, Fangwild Stall and Midnight Blitz.
+- **Eight Extreme decks**, the strongest when the new bot plays them: Scythe 2, Endless Vigil, **Winter** (new), Chaos Workshop, Silent Starfall, Midnight Blitz, Gauntlets 1 and Scorch Axes.
 - **Extreme decks are locked again** (once), so the new Extreme has to be beaten from the start. Every other unlock stays.
-- **Seven Hard decks:** Hideout Gang, Scorch Axes, Frostbite Blades, Cody Control, Permafrost Lords, Lance Constellation and Fangwild Grove. Silent Commander is replaced by **Silent Starfall** (Shooting Stars instead of Cosmic Chests).
+- **Eight Hard decks:** **Mad Bats** (new), Frostbite Blades, Cody Control, Fangwild Stall, Hideout Gang, Permafrost Lords, Lance Constellation and Fangwild Grove. Silent Commander is replaced by **Silent Starfall** (Shooting Stars instead of Cosmic Chests).
 - **Choosing the bot's deck** in VS BOT now unlocks only once every bot deck is beaten, Extreme included.
 
 ### Card changes
 
 - **Bats** cost 2 (was 0) and start as 1/1 (was 2/2). On your turn their **power and health double** (was +2/+2).
 - **Magma Spear** costs 3 (was 2) and sets the target on fire.
+- **Owl Spirit** costs 3 (was 4) and is 4/4 (was 5/5).
+- **Scythe Forever** crafts 2 Scythes (was 3).
+- **Fireballs** and **Ymir's Breath** can't be played when the opponent has no legends on the field.
 
 ### Decks
 

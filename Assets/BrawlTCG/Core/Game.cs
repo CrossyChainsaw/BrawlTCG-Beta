@@ -382,6 +382,10 @@ namespace BrawlTCG.Core
                         return me.Deck.Any(c => c is LegendCard && c.Id == cmd.TargetIndex)
                             ? null : "Pick a legend from your deck.";
                     }
+                    // Fireballs and Ymir's Breath only touch enemy legends: with none on the field they would do nothing.
+                    if ((battle.WhenPlayedEffect == EffectCatalogue.Fireballs || battle.WhenPlayedEffect == EffectCatalogue.YmirsBreath)
+                        && enemy.PlayingField.Count == 0)
+                        return "No enemy legends";
                     if (!battle.TargetRequired) return null;
                     Player side = battle.FriendlyFire ? me : enemy;
                     if (!InRange(cmd.TargetIndex, side.PlayingField.Count))

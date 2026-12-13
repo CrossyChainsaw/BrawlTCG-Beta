@@ -200,40 +200,43 @@ namespace BrawlTCG.Core
         /// </summary>
         public static readonly IReadOnlyList<Starter> Premade = new[]
         {
-            // Extreme and Hard: the 14 strongest decks, ranked by 4,000 games among them with the Extreme bot (the learned
-            // one) on both sides (Tools/RL, 2026-12-11, Bats doubling and Magma Spear burning). The top 7 are Extreme, the
-            // next 7 Hard. Win rates (for the stars) are from games against every deck: the Extreme bot's for the Extreme
-            // decks and Cody Control, the Hard round robin for the other Hard decks and Silent Starfall.
+            // Extreme and Hard: the 16 strongest decks, ranked by 4,000 games among them with the Extreme bot (the learned
+            // one) on both sides (Tools/RL, 2026-12-13, Owl Spirit 3 cost 4/4, Scythe Forever crafts 2). The top 8 are
+            // Extreme, the next 8 Hard. Win rates (for the stars) are from games against every deck, from earlier runs;
+            // Winter and Mad Bats (the player's own decks) from the Extreme bot against every premade deck.
             Extreme(84.0f, "Scythe 2", Element.Shadow, "Necro Aura and Scythe Forever arm Artemis, Fait and Dark Mage; Mastermind locks the stage and Fallout resets the board.",
                 (0, 14), (111, 3), (526, 4), (530, 1), (3000, 3), (4001, 3), (4002, 2), (4004, 3), (5002, 3), (23005, 4)),
-            Extreme(83.5f, "Silent Starfall", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Shooting Star fetches Astro Commander and Aurora Brynn.",
-                (0, 14), (107, 4), (543, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
-            Extreme(68.0f, "Gauntlets 1", Element.Shadow, "Caspian and Kor punch with cheap Gauntlets; Atlantis and Death's Hour soften the board for Final Form Petra.",
-                (0, 16), (105, 2), (106, 3), (109, 1), (522, 2), (1004, 4), (4003, 2), (5000, 4), (5007, 2), (7000, 2), (17000, 4), (17001, 4)),
             Extreme(70.0f, "Endless Vigil", Element.Nature, "50 cards, walls and Leaves From the Vine: nobody deals damage until your deck runs out.",
                 (0, 15), (111, 4), (107, 4), (105, 1), (1004, 4), (1001, 3), (3008, 4), (6003, 2), (7000, 1), (510, 2), (507, 2), (544, 2), (537, 2), (524, 2), (528, 2)),
+            Extreme(68.0f, "Winter", Element.Arctic, "Snow Stalker summons Owl Spirits, Snow Globes and Ymir's Breath freeze, North Wind bows and Atlantis wear the enemy down.",
+                (0, 15), (106, 4), (109, 1), (515, 2), (524, 1), (531, 2), (537, 3), (3005, 3), (7002, 2), (7004, 4), (16000, 1), (16001, 4), (16002, 1), (24004, 2)),
             Extreme(84.0f, "Chaos Workshop", Element.Magic, "The Workshop crafts a random card every turn and chests craft more; Bats and Crows keep up the pressure.",
                 (0, 13), (103, 3), (506, 4), (513, 2), (516, 3), (517, 3), (523, 3), (5010, 4), (6002, 4), (5008, 2), (20000, 3)),
-            Extreme(67.0f, "Fangwild Stall", Element.Nature, "Stall under Leaves From the Vine, grow Faerie Queens with Fangwild, then flood the board with Nature legends and weapons.",
-                (0, 20), (101, 4), (111, 4), (521, 2), (533, 3), (1000, 2), (1001, 2), (1002, 2), (1004, 2), (1006, 2), (1007, 2), (1008, 4), (2007, 2), (4000, 2), (5006, 1), (18000, 4), (24001, 4), (24004, 2), (24006, 4)),
+            Extreme(83.5f, "Silent Starfall", Element.Cosmic, "Silent Galaxy stops every non-Cosmic legend; Shooting Star fetches Astro Commander and Aurora Brynn.",
+                (0, 14), (107, 4), (543, 2), (3001, 2), (3003, 3), (3004, 2), (3007, 2), (13003, 1), (13014, 1), (15004, 2), (15005, 1), (24002, 2), (24003, 2), (24008, 2)),
             Extreme(81.0f, "Midnight Blitz", Element.Shadow, "Evil Hideout, Bats and Dander: hit first, hit hard, win by turn 11.",
                 (0, 11), (104, 2), (5010, 4), (6002, 4), (5008, 2), (5004, 4), (5006, 2), (20000, 4), (25000, 3), (521, 2), (505, 2)),
-
-            Make(1, 65.3f, "Hideout Gang", Element.Shadow, "Evil Hideout gives Shadow and Wild legends +3 power; a swarm of cheap hitters.",
-                (0, 13), (104, 4), (513, 1), (516, 2), (5003, 2), (5004, 2), (5005, 2), (5008, 2), (6000, 1), (6002, 3), (15001, 2), (20000, 2), (20002, 2), (25000, 2)),
-            Make(2, 64.9f, "Scorch Axes", Element.Fire, "Big axe legends with Flashfire set every target on fire; Molten Kor brings Mustafar.",
+            Extreme(68.0f, "Gauntlets 1", Element.Shadow, "Caspian and Kor punch with cheap Gauntlets; Atlantis and Death's Hour soften the board for Final Form Petra.",
+                (0, 16), (105, 2), (106, 3), (109, 1), (522, 2), (1004, 4), (4003, 2), (5000, 4), (5007, 2), (7000, 2), (17000, 4), (17001, 4)),
+            Extreme(64.9f, "Scorch Axes", Element.Fire, "Big axe legends with Flashfire set every target on fire; Molten Kor brings Mustafar.",
                 (0, 14), (505, 2), (508, 1), (514, 2), (1003, 2), (2002, 2), (2003, 1), (2004, 3), (5001, 2), (13000, 2), (13002, 1), (13004, 2), (13009, 3), (13010, 2), (13013, 1)),
-            Make(3, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge lets Ninja Spirit freeze a legend by burning a sword; Dullahan Jiro makes more Ninja Spirits.",
+
+            Make(1, 71.0f, "Mad Bats", Element.Shadow, "Bats double their power and health every turn; Leaves From the Vine, <3 and Serene Night keep them alive, Afterlife brings them back.",
+                (0, 14), (104, 2), (105, 2), (113, 2), (507, 4), (521, 2), (533, 4), (543, 2), (544, 4), (5010, 4)),
+            Make(2, 75.4f, "Frostbite Blades", Element.Shadow, "Frozen Edge lets Ninja Spirit freeze a legend by burning a sword; Dullahan Jiro makes more Ninja Spirits.",
                 (0, 14), (511, 2), (523, 2), (524, 1), (533, 1), (537, 2), (5003, 4), (5004, 2), (5005, 3), (5006, 1), (15001, 2), (25000, 2), (25001, 1), (25002, 3)),
-            Make(4, 65.0f, "Cody Control", Element.Shadow, "Cody Travis and Tombstone remove threats; Mastermind locks the stage, Raymesis and Dark Mage win.",
+            Make(3, 65.0f, "Cody Control", Element.Shadow, "Cody Travis and Tombstone remove threats; Mastermind locks the stage, Raymesis and Dark Mage win.",
                 (0, 15), (500, 2), (517, 1), (525, 3), (528, 2), (530, 1), (535, 1), (4002, 2), (5001, 2), (5002, 2), (5006, 1), (13004, 2), (22001, 1), (22003, 1), (23005, 2), (24007, 1), (25000, 1)),
-            Make(5, 65.3f, "Permafrost Lords", Element.Arctic, "Axe legends with Chopsicle and Permafrost freeze every target they hit; Superfan Brynn pumps.",
+            Make(4, 67.0f, "Fangwild Stall", Element.Nature, "Stall under Leaves From the Vine, grow Faerie Queens with Fangwild, then flood the board with Nature legends and weapons.",
+                (0, 20), (101, 4), (111, 4), (521, 2), (533, 3), (1000, 2), (1001, 2), (1002, 2), (1004, 2), (1006, 2), (1007, 2), (1008, 4), (2007, 2), (4000, 2), (5006, 1), (18000, 4), (24001, 4), (24004, 2), (24006, 4)),
+            Make(5, 65.3f, "Hideout Gang", Element.Shadow, "Evil Hideout gives Shadow and Wild legends +3 power; a swarm of cheap hitters.",
+                (0, 13), (104, 4), (513, 1), (516, 2), (5003, 2), (5004, 2), (5005, 2), (5008, 2), (6000, 1), (6002, 3), (15001, 2), (20000, 2), (20002, 2), (25000, 2)),
+            Make(6, 65.3f, "Permafrost Lords", Element.Arctic, "Axe legends with Chopsicle and Permafrost freeze every target they hit; Superfan Brynn pumps.",
                 (0, 14), (531, 3), (1003, 3), (2004, 2), (3003, 2), (6000, 3), (13003, 2), (13005, 2), (13006, 3), (13007, 1), (13008, 2), (13011, 1), (13012, 2)),
-            Make(6, 63.3f, "Lance Constellation", Element.Cosmic, "Orion and Artemis with Galaxy Lances and Spark of Madness; Scythe Forever refills.",
+            Make(7, 63.3f, "Lance Constellation", Element.Cosmic, "Orion and Artemis with Galaxy Lances and Spark of Madness; Scythe Forever refills.",
                 (0, 14), (512, 2), (526, 2), (2000, 1), (3000, 3), (3001, 3), (3005, 2), (17003, 1), (21000, 3), (21001, 1), (21002, 1), (21003, 2), (23001, 1), (23002, 2), (24002, 2)),
-            Make(7, 60.9f, "Fangwild Grove", Element.Nature, "Fangwild grows Nature and Magic walls every turn; Forest Guardian swings for 7.",
+            Make(8, 60.9f, "Fangwild Grove", Element.Nature, "Fangwild grows Nature and Magic walls every turn; Forest Guardian swings for 7.",
                 (0, 14), (101, 4), (521, 2), (1000, 2), (1001, 3), (1004, 1), (1005, 2), (1008, 2), (4000, 2), (18000, 2), (18001, 2), (19000, 2), (24001, 2)),
-            // Rank 8 is left empty: Hard has 7 decks.
             // #9, 60.5%
             Make(9, 60.5f, "Double Tap", Element.Shadow, "Hellshot Hattori's Double Shot, then Psycho Power or Adrenaline to fire it again.",
                 (0, 14), (500, 2), (521, 2), (540, 2), (2001, 2), (3004, 1), (5004, 4), (5008, 2), (15000, 2), (15001, 3), (15003, 1), (15004, 2), (15005, 1), (25000, 2)),
